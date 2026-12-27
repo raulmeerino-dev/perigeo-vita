@@ -4,6 +4,12 @@
 #include <sys/stat.h>
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "stb_image_write.h"
+#ifdef HOST_ESCALA      /* capturas a varias veces el tamaño de la consola, para reducirlas después */
+#undef ANCHO
+#undef ALTO
+#define ANCHO (960 * HOST_ESCALA)
+#define ALTO (544 * HOST_ESCALA)
+#endif
 Entrada en;
 static u32 fb[ANCHO * ALTO]; static float zb[ANCHO * ALTO];
 static struct { int w, h, rep; u32 *px; } T[64]; static int nt = 1;

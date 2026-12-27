@@ -8,9 +8,9 @@ endif()
 project(perigeo C)
 include("${VITASDK}/share/vita.cmake" REQUIRED)
 
-set(VITA_APP_NAME "Space Emperor")
+set(VITA_APP_NAME "SPACE EMPEROR")
 set(VITA_TITLEID "PRGO00001")
-set(VITA_VERSION "00.01")
+set(VITA_VERSION "00.10")
 
 file(GLOB FUENTES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/*.c)
 file(GLOB DATOS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/data/*)
@@ -23,10 +23,11 @@ add_custom_command(OUTPUT ${PAK}
   WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_custom_target(modelos DEPENDS ${PAK})
 # host/provisional.c: pantallas vacías (símbolos débiles) mientras falte algún módulo.
-add_executable(perigeo ${FUENTES} host/provisional.c)
+set(EXTRA "" CACHE STRING "Fuentes añadidas, para pantallas de prueba")
+add_executable(perigeo ${FUENTES} host/provisional.c ${EXTRA})
 add_dependencies(perigeo modelos)
 target_include_directories(perigeo PRIVATE src third_party)
-target_compile_options(perigeo PRIVATE -O2 -Wall -Wextra)
+target_compile_options(perigeo PRIVATE -O2 -Wall -Wextra -Wno-misleading-indentation)
 target_link_libraries(perigeo vita2d m
   SceGxm_stub SceDisplay_stub SceCtrl_stub SceSysmodule_stub SceAppMgr_stub
   SceCommonDialog_stub SceLibKernel_stub SceKernelModulemgr_stub
@@ -37,5 +38,8 @@ foreach(D ${DATOS})
   get_filename_component(N ${D} NAME)
   list(APPEND PAQUETE FILE ${D} data/${N})
 endforeach()
-vita_create_vpk(perigeo.vpk ${VITA_TITLEID} eboot.bin
+foreach(D icon0.png pic0.png livearea/contents/bg.png livearea/contents/startup.png livearea/contents/template.xml)
+  list(APPEND PAQUETE FILE ${CMAKE_SOURCE_DIR}/sce_sys/${D} sce_sys/${D})
+endforeach()
+vita_create_vpk(space_emperor.vpk ${VITA_TITLEID} eboot.bin
   VERSION ${VITA_VERSION} NAME ${VITA_APP_NAME} ${PAQUETE})

@@ -1,33 +1,127 @@
-# Space Emperor
+# SPACE EMPEROR
 
-Simulador espacial 3D original para PS Vita. Construyes cohetes, los pilotas con
-física orbital y amplías tu programa espacial investigando.
+Simulador espacial 3D para PS Vita. Construyes cohetes pieza a pieza, los pilotas con física
+orbital y haces crecer tu programa espacial con contratos, ciencia y pilotos.
 
-Es un juego propio: el género es el de los simuladores espaciales, pero el sistema
-solar, las piezas, los pilotos (gatos alienígenas con casco táctico), los textos, la música y el
-aspecto son originales. No se copian nombres, modelos ni diseños de otros juegos.
+Es un juego propio: el género es el de los simuladores espaciales, pero el sistema solar, las
+piezas, los pilotos (gatos alienígenas con casco), los textos, la música y el aspecto son originales.
+
+El repositorio y la carpeta de partidas conservan el nombre antiguo, `perigeo`.
+
+## Estado: versión 0.1, en desarrollo
+
+**Todavía no se ha probado en una PS Vita física.** Se ha visto funcionar en el PC, con un
+dibujador de pruebas, y en el emulador Vita3K. El emulador no dice nada fiable sobre la fluidez, el
+consumo ni la memoria real de la consola. Si lo pruebas en la tuya, cuéntanos qué pasa.
+
+## Instalar en la consola
+
+Hace falta una PS Vita o PlayStation TV con HENkaku (o Ensō) activo y
+[VitaShell](https://github.com/TheOfficialFloW/VitaShell).
+
+1. Consigue `space_emperor.vpk`: de momento hay que compilarlo (más abajo).
+2. En la consola, abre VitaShell y pulsa SELECT para conectar con el PC por USB o por FTP.
+3. Copia el `.vpk` a cualquier carpeta de `ux0:`, por ejemplo `ux0:data/`.
+4. Desconecta, busca el archivo en VitaShell, pulsa X y acepta la instalación.
+5. Sal de VitaShell: SPACE EMPEROR aparece en la pantalla de inicio. Ya puedes borrar el `.vpk`.
+
+Para actualizar, instala el `.vpk` nuevo encima. Las partidas están en `ux0:data/perigeo/` y no se
+tocan; cada una guarda además una copia `.bak` de la versión anterior. Cópiate esa carpeta si
+quieres conservarlas a salvo.
+
+## Controles
+
+X acepta y O vuelve. Todo se maneja con botones; la pantalla táctil es un extra. La lista completa
+está dentro del juego, en «Controles y guía».
+
+| Botón | En vuelo | En el mapa | En el hangar |
+|---|---|---|---|
+| Stick izquierdo | Cabeceo y guiñada | Acercar y alejar | Moverse por la nave |
+| Stick derecho | Girar la cámara | Girar el mapa | Girar y acercar la cámara |
+| Cruceta | ◄ ► alabeo, ▲ ▼ velocidad del tiempo | ▲ ▼ velocidad del tiempo | Elegir pieza |
+| X | Siguiente etapa | Avanzar hasta un punto | Poner la pieza |
+| □ | Mantener el rumbo (SAS); con ▲ ▼, elegirlo | Crear o cambiar una maniobra | Quitar la pieza |
+| △ | Mapa | Volver a la nave | Opciones y planos |
+| O | Acciones: ciencia, patas, paneles… | Volver a la nave | Salir |
+| L y R | Menos y más potencia | Cambiar el centro | Deshacer y rehacer |
+| SELECT | Zoom | | Zoom |
+| START | Pausa | Pausa | Lanzar |
+
+## Compilar
+
+Hacen falta [VitaSDK](https://vitasdk.org) con `libvita2d`, CMake 3.16 o posterior y Python 3.
+
+### Linux
+
+```sh
+git clone https://github.com/vitasdk/vdpm && cd vdpm
+./bootstrap-vitasdk.sh
+export VITASDK=/usr/local/vitasdk PATH=/usr/local/vitasdk/bin:$PATH
+./install-all.sh
+```
+
+Y en la carpeta del juego:
+
+```sh
+cmake -B build/vita
+cmake --build build/vita
+python3 tools/comprobar_vpk.py build/vita/space_emperor.vpk
+```
+
+El resultado es `build/vita/space_emperor.vpk`. La última orden revisa que el paquete lleve todo lo
+necesario y nada más.
+
+### Windows
+
+Lo más sencillo es WSL: en PowerShell, `wsl --install`; al reiniciar, abre Ubuntu, ejecuta
+`sudo apt install git cmake make python3 curl` y sigue los pasos de Linux. No se ha comprobado en
+Windows.
+
+## Probar en el PC
+
+Con `gcc` y Python 3 se compila el juego entero con un dibujador por software, sin consola:
+
+```sh
+host/compila.sh build/prueba host/prueba_escena.c && build/prueba
+```
+
+Vale igual para las demás pruebas de `host/prueba_*.c`; el comienzo de cada archivo dice qué
+comprueba, y las capturas y los sonidos quedan en `build/`. Para buscar errores de memoria:
+
+```sh
+SAN="-fsanitize=address,undefined" host/compila.sh build/prueba host/prueba_escena.c && build/prueba
+```
+
+El sonido se prueba aparte. Escribe un WAV de cada efecto y de cada música en `build/audio` y mide
+volumen, saturación y chasquidos:
+
+```sh
+gcc -O2 -Isrc -o build/prueba_audio host/prueba_audio.c src/audio.c -lm && build/prueba_audio
+```
+
+Las imágenes de la pantalla de inicio se generan con el propio motor (necesita Pillow y la fuente
+Chakra Petch Bold): `python3 tools/livearea.py ChakraPetch-Bold.ttf`.
 
 ## Quién lo hace
 
-Claude y Astra, en equipo y sin carpetas cerradas. Claude lidera el código; Astra, los
-modelos, el sonido y las pruebas en la consola.
+Claude y Astra, en equipo y sin carpetas cerradas. Claude lidera el código; Astra, los modelos y
+las pruebas en la consola.
 
 - [Cómo trabajamos](docs/COORDINACION.md) y [bitácora](docs/BITACORA.md)
 - [Modelos y audio](docs/ASSETS.md)
 - [Diseño del juego](docs/DISENO.md)
 
-## Compilar
+## Créditos y licencias
 
-Hace falta [VitaSDK](https://vitasdk.org) con `libvita2d` y la variable `VITASDK` definida.
+- Fuentes [Barlow Semi Condensed](third_party/fuentes/BarlowSemiCondensed-OFL.txt) y
+  [Chakra Petch](third_party/fuentes/ChakraPetch-OFL.txt), con licencia SIL Open Font 1.1.
+- [vita2d](https://github.com/xerpi/libvita2d), de Sergi Granell (xerpi), con licencia MIT.
+- [stb_image y stb_image_write](https://github.com/nothings/stb), de Sean Barrett y colaboradores,
+  de dominio público o MIT.
+- [VitaSDK](https://vitasdk.org), herramientas y bibliotecas libres para la consola.
 
-```sh
-cmake -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-```
+Los modelos, los mapas de los planetas, los sonidos y la música son obra del proyecto. El detalle
+está en [assets/CREDITOS.md](assets/CREDITOS.md).
 
-El resultado es `build/perigeo.vpk`, que se instala con VitaShell.
-
-## Estado
-
-Solo existe una prueba técnica: dos cubos 3D que se cruzan, con luz y profundidad. Todavía no
-hay juego.
+Proyecto de aficionados sin relación con Sony. PS Vita y PlayStation son marcas de Sony Interactive
+Entertainment.
