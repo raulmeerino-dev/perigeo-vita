@@ -28,8 +28,6 @@ static void posa(Barco *b, int c, V3 n) { b->cuerpo = c; b->estado = S_POSADA; b
 
 static u32 huella(void) { u32 h = 2166136261u; FILE *f = fopen("build/campana.sav", "rb"); int c; if (!f) return 0; while ((c = fgetc(f)) != EOF) h = (h ^ c) * 16777619u; fclose(f); return h; }
 static void titulo_otra_vez(void) { ir_a(PT_TITULO); cuadros(40); }
-/* Sin hangar.c su pantalla está vacía y no tiene salida: se vuelve al centro. */
-static int quieta; static int hangar_vacio(void) { return ++quieta % 400 == 0; }
 
 static void flujo(void)
 {
@@ -55,7 +53,10 @@ static void flujo(void)
     double f1 = pa.fondos, t1 = pa.t; float ci = pa.ciencia; int fa = pa.fama; Partida *q = malloc(sizeof *q); ve(B_CIRC); *q = pa; partida_nueva(0); pa.fondos = 1; pa.t = 5; ve(B_CRUZ);
     ok(pa.fondos == f1 && pa.t == t1 && pa.ciencia == ci && pa.fama == fa, "continuar conserva fondos, tiempo, ciencia y fama"); q->volumen = pa.volumen; ok(!memcmp(q, &pa, sizeof pa), "continuar conserva la partida byte a byte"); free(q);
     int l0 = lanzadas; pulsa(B_ABA); cuadros(4); pulsa(B_CRUZ); ok(lanzadas == l0, "lanzar pide confirmación"); cuadros(12); ve(B_CIRC); ok(lanzadas == l0, "cancelar no lanza");
-    pa.fondos = 10; pulsa(B_CRUZ); cuadros(12); pulsa(B_CRUZ); ok(lanzadas == l0 && pa.fondos == 10, "sin fondos no se lanza"); pa.fondos = 22000; pulsa(B_CRUZ); cuadros(12); pulsa(B_CRUZ); if (!en_vuelo) ok(lanzadas == l0 + 1, "lanzar desde el centro"); else { printf("vuelo real: fin del flujo\n"); return; }
+    pa.fondos = 10; pulsa(B_CRUZ); cuadros(12); pulsa(B_CRUZ); ok(lanzadas == l0 && pa.fondos == 10, "sin fondos no se lanza"); pa.fondos = 22000; pulsa(B_CRUZ); cuadros(12); pulsa(B_CRUZ); if (!en_vuelo) ok(lanzadas == l0 + 1, "lanzar desde el centro"); else { /* con vuelo.c de verdad */
+        ok(pa.fondos < 22000, "el lanzamiento se cobra"); cuadros(60); ir_a(PT_CONTROLES); cuadros(40); ve(B_CIRC); ok(pantalla_antes == PT_CONTROLES && en_vuelo, "los controles vuelven al vuelo"); cuadros(20);
+        en_vuelo = 0; act.usada = 0; memset(pa.flota, 0, sizeof pa.flota); pa.flota[3] = nave(1, "Relevo", BRISA, 9e4, .01, 0, 1); ir_a(PT_SEGUIMIENTO); cuadros(40); double t2 = pa.t; for (int i = 0; i < 4; i++) pulsa(B_DER); cuadros(30); ok(pa.t > t2 + 1000 && pa.flota[3].usada, "el tiempo avanza con la flota real"); ve(B_CRUZ); ok(en_vuelo && !strcmp(act.nombre, "Relevo") && !pa.flota[3].usada, "pilotar desde seguimiento");
+        printf("con vuelo.c, el flujo acaba aquí\n"); return; }
     /* nueva campaña con otra guardada */
     ve(B_CIRC); u32 h0 = huella(); baja(1); ve(B_CRUZ); ve(B_CRUZ); ok(huella() == h0, "cancelar no borra la campaña"); ve(B_CRUZ); ve(B_CIRC); ok(huella() == h0, "círculo tampoco"); ve(B_CRUZ); pulsa(B_ARR); ve(B_CRUZ); ok(huella() != h0 && pa.vuelos == 0 && pa.fondos == 22000 && !pa.tec[1], "confirmar empieza de cero");
     /* modo libre aparte */
@@ -109,16 +110,16 @@ static void fotos(void)
 }
 static void al_azar(int n)
 {
-    juego_iniciar(); u32 z = 20261227; host_sin_dibujo = 1;
+    juego_iniciar(); u32 z = 20261227; int vistas[9] = {0}, volando = 0; host_sin_dibujo = 1;
     for (int i = 0; i < n; i++) {
         if (i % 3000 == 0) { agencia(i / 3000 % 4); if (i / 3000 % 5 == 4) { pa.libre = 1; memset(pa.con, 0, sizeof pa.con); } ir_a(i / 3000 % 9); if (i / 3000 % 9 == PT_HANGAR || i / 3000 % 9 == PT_VUELO) ir_a(PT_BASE); }
         if (azar(&z) % 4 == 0) { u32 b = 1u << azar(&z) % 12; if (b == B_CIRC && azar(&z) % 3) b = B_CRUZ; en.nue = en.rep = en.pul = b; if (azar(&z) % 9 == 0) en.nue |= 1u << azar(&z) % 12; } else if (azar(&z) % 6 == 0) en.pul = 0;
         if (azar(&z) % 11 == 0) { en.toque = en.toque_nuevo = 1; en.tx = azarf(&z) * ANCHO; en.ty = azarf(&z) * ALTO; } else en.toque = 0;
         en.lx = azarf(&z) * 2 - 1; en.ry = azarf(&z) * 2 - 1; host_cuadro(i % 7 ? 1 / 60.f : .05f); if (juego_salir) juego_salir = 0;
-        if (!en_vuelo && (hangar_vacio() || i % 3000 == 1500)) ir_a(PT_BASE);
-        if (!isfinite(pa.fondos) || !isfinite(pa.ciencia) || pa.ciencia < -1e-2f || !isfinite(pa.t)) { ok(0, "la agencia sigue teniendo sentido"); break; }
+        if (i % 3000 == 1500 && !en_vuelo) ir_a(PT_BASE);
+        vistas[pantalla_antes]++; volando += en_vuelo; if (!isfinite(pa.fondos) || !isfinite(pa.ciencia) || pa.ciencia < -1e-2f || !isfinite(pa.t)) { ok(0, "la agencia sigue teniendo sentido"); break; }
     }
-    host_sin_dibujo = 0; printf("%d cuadros al azar\n", n);
+    host_sin_dibujo = 0; printf("%d cuadros al azar, %d en vuelo; cuadros tras cada pantalla:", n, volando); for (int i = 0; i < 9; i++) printf(" %d", vistas[i]); puts("");
 }
 int main(int n, char **a)
 {
