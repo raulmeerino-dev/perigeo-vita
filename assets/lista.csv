@@ -56,3 +56,7 @@ camara_lince,Cámara Lince,lateral,,,0.6,800,2,óptica dual de ciencia y reconoc
 interceptor_azor,Interceptor Azor,lateral,,,2.4,950,2,modelo de ficción con soporte lateral
 puesto_nimbo,Puesto Nimbo,entorno,,,,2600,2,estación rival de escucha con antena
 piloto_arena,Frega,entorno,,,,1200,2,felina blanca y marrón claro con traje espacial arena y casco presurizado
+bodega_pionera,Bodega Pionera,pila,1.25,1.25,1.6,1800,2,kit de expedición plegable para actividades extravehiculares
+rover_tejon,Rover Tejón,entorno,,,,2700,2,seis ruedas con suspensión y cámaras estereoscópicas
+lab_refugio,Laboratorio Refugio,entorno,,,,2400,2,módulo científico presurizado
+solar_alba,Generador Alba,entorno,,,,1800,2,alas solares y batería de superficie

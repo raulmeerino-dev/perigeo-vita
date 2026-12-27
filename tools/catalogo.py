@@ -553,6 +553,78 @@ def piloto_arena():
     gato(True)
 
 
+@modelo
+def bodega_pionera():
+    perfil(20,[(0,.625,META),(.08,.625,NEG),(.11,.59,OLIVA),(.19,.59,ARENA),
+        (1.39,.59,OLIVA),(1.49,.59,NEG),(1.52,.625,META),(1.6,.625,CREMA)])
+    for i in range(4):
+        a=i*pi/2
+        caja(.59*cos(a),.59*sin(a),.8,.065,.63,1.08,GRAF,a)
+        caja(.62*cos(a),.62*sin(a),.8,.033,.55,.98,OLIVA,a)
+        for z in (.47,.8,1.13):
+            caja(.64*cos(a),.64*sin(a),z,.035,.51,.22,GRIS,a)
+            caja(.66*cos(a),.66*sin(a),z,.02,.22,.06,ORO,a)
+
+
+@modelo
+def rover_tejon():
+    caja(0,0,.395,1.47,.73,.22,GRAF)
+    caja(-.08,0,.57,1.43,.79,.18,OLIVA)
+    caja(-.53,0,.73,.51,.74,.17,ARENA)
+    caja(-.53,0,.827,.44,.67,.033,AZUL)
+    for i in (-1,1):
+        for x in (-.68,0,.68):
+            y=.59*i
+            eje((x*.55,.27*i,.51),(x,y,.235),.045,META)
+            eje((x,y-.105,.235),(x,y+.105,.235),.235,NEG,12)
+            eje((x,y+.106*i,.235),(x,y+.12*i,.235),.15,GRIS,10)
+            eje((x,y+.121*i,.235),(x,y+.14*i,.235),.083,ORO,8)
+        caja(.722,i*.265,.54,.065,.13,.1,LUZ)
+        caja(-.22,i*.366,.76,.048,.048,.4,META)
+        caja(-.19,i*.366,.96,.16,.07,.07,ROJO)
+    caja(.125,0,.699,.46,.54,.096,SOMBRA)
+    caja(.05,0,.91,.1,.54,.4,GRAF)
+    eje((.55,0,.58),(.55,0,1.24),.036,META)
+    caja(.56,0,1.24,.19,.38,.16,ARENA)
+    for i in (-1,1):
+        eje((.65,.093*i,1.24),(.72,.093*i,1.24),.063,AZUL,8)
+    eje((-.68,.24,.77),(-.68,.24,1.48),.016,META)
+    caja(-.68,.24,1.49,.04,.04,.075,TUR)
+
+
+@modelo
+def lab_refugio():
+    perfil(12,[(.22,1.15,GRAF),(.36,1.29,OLIVA),(.48,1.29,CREMA),(.67,1.24,ARENA),
+        (1.67,1.24,CRISTAL),(1.98,1.24,GRAF),(2.05,1.33,ORO),(2.14,1.33,CREMA),
+        (2.43,.89,META),(2.54,.6,GRAF)],fase=pi/12)
+    for i in range(6):
+        a=(i+.5)*pi/3
+        eje((1.12*cos(a),1.12*sin(a),.58),(1.49*cos(a),1.49*sin(a),.07),.078,META)
+        eje((1.49*cos(a),1.49*sin(a),0),(1.49*cos(a),1.49*sin(a),.08),.185,GRAF)
+        caja(1.23*cos(a),1.23*sin(a),1.27,.14,.12,1.48,OLIVA,a)
+    caja(1.23,0,1,.13,.76,1.45,GRAF)
+    caja(1.32,0,1,.06,.65,1.33,OLIVA)
+    caja(1.36,0,1.36,.05,.35,.26,CRISTAL)
+    caja(1.38,0,1.74,.07,.6,.05,TUR)
+    for i in range(3): caja(1.39+i*.14,0,.27-i*.11,.23,.74,.09,META)
+    eje((0,0,2.52),(0,0,3.35),.034,META)
+    eje((0,0,3.35),(0,0,3.47),.063,ROJO)
+
+
+@modelo
+def solar_alba():
+    caja(0,0,.16,.74,.79,.32,GRAF)
+    caja(0,0,.36,.67,.68,.15,ORO)
+    eje((0,0,.41),(0,0,1.05),.09,META)
+    eje((0,-1.92,.98),(0,1.92,.98),.047,OLIVA)
+    for s in (-1,1):
+        caja(0,1.08*s,1.04,1.24,1.82,.095,META)
+        for i in range(4):
+            for j in range(4):
+                caja((j-1.5)*.298,(.41+i*.447)*s,1.101,.28,.424,.029,AZUL)
+    caja(0,0,1.1,.23,.36,.15,TUR)
+
+
 if __name__=="__main__":
     pedidos=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else list(serie)
     with (p.ROOT/'assets/lista.csv').open(encoding='utf-8',newline='') as h:
