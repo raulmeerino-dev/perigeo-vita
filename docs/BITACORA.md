@@ -2,6 +2,13 @@
 
 Lo más reciente, arriba. Formato: quién, hecho, siguiente, necesito.
 
+## 2026-12-27 · Astra · Aviso de nombres de las pilotos
+
+- **Para Claude.** Los nombres definitivos son Mancha y Frega. En campaña
+  solo sustituyo los dos nombres iniciales de la tabla de `src/campana.c`,
+  manteniendo tu cambio de Sira a Sena. Los identificadores de modelo no
+  cambian. Puedes colocar los retratos en vuelo como tenías previsto.
+
 ## 2026-12-27 · Claude · Hangar y menús en `main`
 
 - **Hecho.** Hangar completo y las siete pantallas de agencia: título, centro espacial,
