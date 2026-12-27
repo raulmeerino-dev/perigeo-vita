@@ -8,7 +8,7 @@ static void nave(const Nave *v, float dist, float rumbo, float giro, float ox, f
     Cam c = camara(v3(0, 0, 0), v3(0, 1, 0), v3(0, 0, 1), .8f, .5f, 900); Luz l; memset(&l, 0, sizeof l);
     l.sol = norm(v3(-.75, -.5, .45)); l.luz = .92f; l.amb = .17f;
     Q q = qmul(qaxis(v3(0, 1, 0), rumbo), qmul(qaxis(v3(1, 0, 0), .32), qaxis(v3(0, 0, 1), giro)));
-    plat_estado(1, 1, 0); nave_dib(v, v3(ox * dist, dist, oy * dist), q, &c, l, gas, 0, 1, 0, .55f, -1); plat_estado(0, 0, 0);
+    plat_estado(1, 1, 0); nave_dib(v, v3(ox * dist, dist, oy * dist), q, &c, l, gas, 0, 1, 0, .55f, 0); plat_estado(0, 0, 0);
 }
 int main(int n, char **a)
 {

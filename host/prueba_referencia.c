@@ -1,5 +1,6 @@
 /* Probar con tools/referencia_vuelo.py --comparar. No requiere la interfaz. */
 #include "../src/nave.h"
+#include "pila.h"
 
 int main(void)
 {
@@ -12,14 +13,14 @@ int main(void)
         if (len(sub(r0,r1))>.01 || len(sub(v0,v1))>.001) return 1;
     }
     for (int pct=0; pct<=100; pct+=5) {
-        Plano prueba={.n=3,.h={{.p=P_GARZA},{.p=P_SEPS},{.p=P_S1}}};
+        Pila prueba={.n=3,.h={{.p=P_GARZA},{.p=P_SEPS},{.p=P_S1}}};
         prueba.h[1].sep=sep_ajuste(pct);
         Barco x={.estado=S_VUELO,.q={1,0,0,0}};
         nave_de_plano(&x.v,&prueba);
         neventos=0;
         double rel=sep_velocidad(&x.v,1);
         barco_separar(&x,1,0);
-        if (neventos!=2 || fabs(x.vel.z-eventos[0].vel.z-rel)>1e-6 || fabs(x.vel.z-2.4/.9*pct/100.)>1e-5 ||
+        if (neventos!=1 || fabs(x.vel.z-eventos[0].vel.z-rel)>1e-6 || fabs(x.vel.z-2.4/.9*pct/100.)>1e-5 ||
             fabs(.9*x.vel.z+1.17*eventos[0].vel.z)>1e-5) return 1;
     }
     double mu = cuerpos[BRISA].mu;
@@ -36,7 +37,7 @@ int main(void)
     Orbita oe = orbita(mu,p,v);
     kepler(mu,p,v,oe.per/2,&q,&u);
     if (fabs(len(q)-ra) > .01 || fabs(oe.pe-rp) > .01) return 1;
-    Plano plano = {.n=3, .h={{.p=P_GARZA},{.p=P_S1},{.p=P_YUNQUE}}};
+    Pila plano = {.n=3, .h={{.p=P_GARZA},{.p=P_S1},{.p=P_YUNQUE}}};
     Nave nave;
     Etapa etapa;
     nave_de_plano(&nave, &plano);
@@ -44,13 +45,13 @@ int main(void)
     Barco b = {.estado=S_VUELO, .q={1,0,0,0}, .vel={0,0,1700}};
     b.v.n=3;
     b.v.h[0].p=P_GARZA;
+    for (int i=0;i<3;i++) { b.v.h[i].num=1; if (i) { b.v.h[i].padre=i-1; b.v.h[i].como=J_DEBAJO; } }
     b.v.h[1].p=P_SEPS;
     b.v.h[2].p=P_S1;
     b.v.h[2].comb=.13f;
     neventos=0;
     barco_separar(&b,1,0);
-    if (b.v.n!=1 || neventos!=2 || eventos[0].tipo!=EV_SEPARA ||
-        len(sub(eventos[0].vel,eventos[1].vel)) > 1e-8) return 1;
+    if (b.v.n!=1 || neventos!=1 || eventos[0].tipo!=EV_SEPARA || eventos[0].v.n!=2) return 1; /* se va de una pieza */
     printf("{\n");
     printf("\"mu_brisa_m3_s2\":%.16g,\n",mu);
     printf("\"circular_80km_velocidad_m_s\":%.16g,\n",len(v3(0,.8*vc,.6*vc)));

@@ -15,7 +15,7 @@ typedef struct {
     u32 firma; int libre; double t; double fondos; float ciencia; int fama;
     u8 tec[NTEC], hechos[32]; u8 hecho[NEXP][NCUERPOS][NSIT][NZONAS];
     Contrato con[NCON]; Piloto pil[NPILOTOS]; Barco flota[NFLOTA]; Plano planos[NPLANOS]; int nplanos;
-    u32 azar; int vuelos; Plano actual; int fase_ayuda; float volumen;
+    u32 azar; int vuelos; Plano actual; int fase_ayuda, hangar; float volumen; /* hangar: 0 sin elegir, 1 fácil, 2 libre */
 } Partida;
 extern Partida pa;
 typedef struct { char linea[12][72]; int n; double fondos; float ciencia; int fama; } Informe;

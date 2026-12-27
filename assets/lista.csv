@@ -41,6 +41,7 @@ termometro,Termómetro,lateral,,,0.3,250,1,
 barometro,Barómetro,lateral,,,0.3,250,2,
 magnetometro,Magnetómetro,lateral,,,1.0,400,3,
 sismometro,Sismómetro,lateral,,,0.4,400,3,
+sep_lateral,Desacoplador lateral,lateral,,,0.9,600,1,origen en el fuselaje; sujeta la pieza a 0.25 m
 para_abierto,Campana de paracaídas,entorno,,,,900,1,origen donde se unen las cuerdas
 plataforma,Plataforma y torre,entorno,,,,3000,1,
 hangar,Hangar de montaje,entorno,,,,3000,2,

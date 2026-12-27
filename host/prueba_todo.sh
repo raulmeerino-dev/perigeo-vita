@@ -26,6 +26,7 @@ vuelo vuelo
 referencia referencia
 pil_salto pilotaje a
 pil_orbita pilotaje b
+pil_libre pilotaje z
 pil_entrada pilotaje c
 pil_guardar pilotaje dn
 pil_choque pilotaje eh

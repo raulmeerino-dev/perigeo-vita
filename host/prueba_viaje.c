@@ -1,8 +1,9 @@
 /* Viajes completos con piloto automático: comprueba que la campaña se puede volar con las piezas de cada nivel. */
 #include "../src/nave.h"
+#include "pila.h"
 static int mal; static void ver(int ok, const char *q, double x) { printf("%s %-64s %.6g\n", ok ? "OK " : "MAL", q, x); mal += !ok; }
 static double T; static const V3 CERO = {0, 0, 0}, Z = {0, 0, 1}; static Barco b; static double gastado; static int verboso;
-static void pon(Plano *p, int z, int l0, int n0, int l1, int n1) { int i = p->n++; p->h[i].p = z; p->h[i].lat[0] = n0 ? l0 + 1 : 0; p->h[i].nlat[0] = n0; p->h[i].lat[1] = n1 ? l1 + 1 : 0; p->h[i].nlat[1] = n1; }
+static void pon(Pila *p, int z, int l0, int n0, int l1, int n1) { int i = p->n++; p->h[i].p = z; p->h[i].lat[0] = n0 ? l0 + 1 : 0; p->h[i].nlat[0] = n0; p->h[i].lat[1] = n1 ? l1 + 1 : 0; p->h[i].nlat[1] = n1; }
 #define P0(z) pon(&p, z, 0, 0, 0, 0)
 static double mu(void) { return cuerpos[b.cuerpo].mu; }
 static double radio(void) { return cuerpos[b.cuerpo].radio; }
@@ -14,18 +15,18 @@ static void paso(double h) { neventos = 0; if (b.empuje > 0) gastado += b.empuje
 static void hasta(double t) { while (T < t - 1e-6 && viva()) { neventos = 0; if (b.estado == S_POSADA) { barco_posado(&b, t); T = t; } else if (barco_en_railes(&b)) { double d = barco_railes(&b, T, t - T); T += d; } else paso(fmin(t - T, 1 / 30.)); } }
 static void apunta(V3 d) { V3 z = norm(d), y = norm(cross(z, v3(0.01, 0.02, 1))); b.sas = SAS_FIJO; V3 zz = qrot(b.q, Z), e = cross(zz, z); double s = len(e); b.qsas = s < 1e-9 ? b.q : qmul(qaxis(mul(e, 1 / s), atan2(s, dot(zz, z))), b.q); (void)y; }
 static int reaviva(void) { if (b.empuje > 0) return 1; int a = siguiente_accion(&b.v); if (a == ACC_PARACAIDAS || a == ACC_NADA) return 0; barco_etapa(&b, T); return 1; }
-static void laterales(void) { for (int i = seg_inicio(&b.v); i < b.v.n; i++) if (b.v.h[i].est & E_LENC && b.v.h[i].lcomb <= 0) { barco_etapa(&b, T); return; } }
+static void laterales(void) { if (siguiente_accion(&b.v) == ACC_LATERALES && etapa_gastada(&b.v)) barco_etapa(&b, T); }
 /* Maniobra: centra la quemada en t y gasta dv (vector inercial) con el motor de verdad. */
 static int quema(double t, V3 dv)
 {
-    double am = 0; Etapa e[8]; int n = etapas(&b.v, 9.81, e, 8); if (n) { const Pieza *m = &piezas[b.v.h[b.v.n - 1].p]; am = m->empuje / masa(); } if (am <= 0) am = 5;
+    double am = 0; Etapa e[8]; int n = etapas(&b.v, 9.81, e, 8); if (n) { const Pieza *m = &piezas[b.v.h[de_abajo(&b.v)].p]; am = m->empuje / masa(); } if (am <= 0) am = 5;
     double tb = len(dv) / am; hasta(t - tb / 2 - 60); b.gas = 0; while (T < t - tb / 2 && viva()) { apunta(dv); paso(1 / 30.); } b.nodo = b.nodo_inic = 1; b.nodo_resto = dv; b.gas = 1; int sin = 0;
     for (int i = 0; i < 60 * 1500 && viva(); i++) { double q = len(b.nodo_resto); if (q < 0.05 || dot(b.nodo_resto, dv) <= 0) break; if (q > 1) apunta(b.nodo_resto); b.gas = clampd(q / (0.4 * am), 0.02, 1); paso(1 / 60.); if (b.empuje <= 0) { if (++sin > 2 && !reaviva()) { b.gas = 0; b.nodo = 0; return 0; } } else sin = 0; }
     b.gas = 0; paso(1 / 60.); b.nodo = b.nodo_inic = 0; if (verboso) printf("      quemados %.0f m/s, quedan %.0f\n", len(dv), dv_queda()); return viva();
 }
 static int sube(double obj, double h0, double escala, double e)
 {
-    b.gas = 1; b.sas = SAS_FIJO; if (b.empuje <= 0 && !(b.v.h[b.v.n - 1].est & E_ENC)) barco_etapa(&b, T); double ini = T;
+    b.gas = 1; b.sas = SAS_FIJO; if (b.empuje <= 0 && !(b.v.h[de_abajo(&b.v)].est & E_ENC)) barco_etapa(&b, T); double ini = T;
     while (T - ini < 900 && viva()) {
         double alt = barco_altura(&b, T); V3 up = norm(b.r), este = norm(cross(Z, up)); if (b.cuerpo != BRISA) up = norm(b.r); Orbita o = orb(); double ang = alt < h0 ? 0 : 88 * pow(clampd((alt - h0) / escala, 0, 1), e) * M_PI / 180; apunta(add(mul(up, cos(ang)), mul(este, sin(ang))));
         if (o.ap - radio() > obj) break;
@@ -86,13 +87,13 @@ static int captura(double alt) { if (!periapsis(radio() + alt)) return 0; Orbita
 static int desciende(void)
 {
     Orbita o = orb(); V3 r, v; kepler(mu(), b.r, b.vel, 200, &r, &v); double rp = radio() - 0.1 * radio(), va = sqrt(2 * mu() * (1 / len(r) - 1 / (len(r) + rp))); (void)o; if (!quema(T + 200, mul(norm(v), va - len(v)))) return 0;
-    for (int k = 0; k < 3; k++) { int pata = 0; for (int i = seg_inicio(&b.v); i < b.v.n; i++) pata |= b.v.h[i].lat[0] == P_PATA + 1; if (!pata) barco_etapa(&b, T); } /* se posa la etapa con patas */
+    for (int k = 0; k < 3; k++) { int pata = 0; for (int i = 0; i < b.v.n; i++) pata |= b.v.h[i].p == P_PATA && nave_geo(&b.v)->reg[i] == nave_geo(&b.v)->reg[de_abajo(&b.v)]; if (!pata) barco_etapa(&b, T); } /* se posa la etapa con patas */
     b.sas = SAS_RETRO; b.patas = 1; double i0 = T; int on = 0;
     while (b.estado == S_VUELO && T - i0 < 6000) {
         if (barco_en_railes(&b)) { neventos = 0; T += barco_railes(&b, T, 0.5); continue; }
-        if (b.v.n && seg_inicio(&b.v) > 3 && dv_queda() < 0) return 0;
+        if (b.v.n && nave_marca(&b.v, F_SEP) == 1 && dv_queda() < 0) return 0;
         b.sas = SAS_RETRO; double al = barco_altura(&b, T) - 4, vm = len(barco_vsup(&b)), g = mu() / dot(b.r, b.r), am = empuje_disponible(&b) / masa(), up = -dot(barco_vsup(&b), norm(b.r)); if (am <= 0) { if (!reaviva()) return 0; paso(1 / 60.); continue; }
-        if (!(b.v.h[b.v.n - 1].est & E_ENC)) barco_etapa(&b, T);
+        if (!(b.v.h[de_abajo(&b.v)].est & E_ENC)) barco_etapa(&b, T);
         double c = fmax(0.2, up / fmax(vm, 0.1)), nec = vm * vm * c / (2 * fmax(al - 3 * vm, 1)) + g * c; /* aceleración para parar a ras */
         if (al > 25) { if (nec > 0.65 * am) on = 1; if (nec < 0.4 * am) on = 0; b.gas = on ? clampd(nec / am * 1.05, 0, 1) : 0; }
         else { double q = 1.5 + 0.25 * fmax(al, 0); b.gas = clampd((vm - q) * 1.5 + g / am, 0, 1); if (up < 0.5) b.gas = clampd(0.6 * g / am, 0, 1); if (al < -3.6) b.gas = 0; }
@@ -105,7 +106,7 @@ static int entra(void)
 {
     b.sas = SAS_RETRO; double i0 = T; int pa = 0; if (barco_en_railes(&b)) { while (barco_en_railes(&b) && len(b.r) > radio() + 3e5 && T - i0 < 2e7) { neventos = 0; T += barco_railes(&b, T, 100); } } while (siguiente_accion(&b.v) == ACC_SEPARAR || siguiente_accion(&b.v) == ACC_ENCENDER) barco_etapa(&b, T); b.sas = SAS_RETRO; for (int i = 0; i < 1200; i++) { paso(1 / 30.); b.sas = SAS_RETRO; }
     while (b.estado == S_VUELO && T - i0 < 3e7) { if (barco_en_railes(&b)) { neventos = 0; T += barco_railes(&b, T, 5); b.sas = SAS_RETRO; continue; } if (!pa && barco_altura(&b, T) < 5000 && len(barco_vsup(&b)) < 280) { pa = 1; barco_etapa(&b, T); b.sas = SAS_NO; } paso(1 / 60.); }
-    if (verboso) printf("      entrada: %s, piezas %d, escudo %.0f\n", b.estado == S_POSADA ? "en tierra" : "PERDIDA", b.v.n, b.v.n > 2 ? b.v.h[2].abla : 0); return b.estado == S_POSADA;
+    if (verboso) printf("      entrada: %s, piezas %d, escudo %.0f\n", b.estado == S_POSADA ? "en tierra" : "PERDIDA", b.v.n, busca_pieza(&b.v, P_ESCS) >= 0 ? b.v.h[busca_pieza(&b.v, P_ESCS)].abla : 0); return b.estado == S_POSADA;
 }
 static void a_casa_desde_orbita(void) { Orbita o = orb(); V3 r, v; kepler(mu(), b.r, b.vel, 200, &r, &v); double rp = radio() + 25000; quema(T + 200, mul(norm(v), sqrt(2 * mu() * (1 / len(r) - 1 / (len(r) + rp)) * rp / len(r)) - len(v))); (void)o; }
 /* De una luna a casa: barre punto y dv de salida hasta que la trayectoria roza el aire. */
@@ -115,34 +116,34 @@ static int volver_de_luna(void)
     for (int i = 0; i < 120; i++) for (int k = 0; k < 40; k++) { double t = 120 + i * per / 120, x = 40 + k * 8; if (x > mejor) break; V3 r, v; kepler(mu(), b.r, b.vel, t, &r, &v); V3 d = mul(norm(v), sqrt(2 * mu() / len(r)) - len(v) + x - 40); int n = trayectoria(b.cuerpo, r, add(v, d), T + t, tr, 2); if (n > 1 && tr[1].cuerpo == BRISA && tr[1].o.pe > 4.0e5 && tr[1].o.pe < 4.45e5 && x < mejor) { mejor = x; mt = T + t; md = d; } }
     if (mejor > 1e29) return 0; if (!quema(mt, md) || !espera_cuerpo(BRISA, 3e6)) return 0; return periapsis(radio() + 26000);
 }
-static void lanza(const Plano *p) { gastado = 0; barco_en_rampa(&b, p, T); Nave v; Etapa e[8]; nave_de_plano(&v, p); int n = etapas(&v, 9.81, e, 8); double d = 0; for (int i = 0; i < n; i++) d += e[i].dv; printf("\n%s: %.1f t, %d fondos, dv %.0f m/s, TWR %.2f%s%s\n", p->nombre, nave_masa(&v, NULL, NULL, NULL), plano_precio(p), d, e[0].twr, plano_aviso(p) ? ", " : "", plano_aviso(p) ? plano_aviso(p) : ""); }
-static int nivel(const Plano *p) { int t = 0; for (int i = 0; i < p->n; i++) { if (piezas[p->h[i].p].tec > t) t = piezas[p->h[i].p].tec; for (int k = 0; k < 2; k++) if (p->h[i].lat[k] && piezas[p->h[i].lat[k] - 1].tec > t) t = piezas[p->h[i].lat[k] - 1].tec; } return t; }
-static void nuevo(Plano *p, const char *n) { memset(p, 0, sizeof *p); snprintf(p->nombre, sizeof p->nombre, "%s", n); }
+static void lanza(const Pila *p) { gastado = 0; barco_en_rampa(&b, p, T); Nave v; Etapa e[8]; nave_de_plano(&v, p); int n = etapas(&v, 9.81, e, 8); double d = 0; for (int i = 0; i < n; i++) d += e[i].dv; printf("\n%s: %.1f t, %d fondos, dv %.0f m/s, TWR %.2f%s%s\n", p->nombre, nave_masa(&v, NULL, NULL, NULL), plano_precio(p), d, e[0].twr, plano_aviso(p) ? ", " : "", plano_aviso(p) ? plano_aviso(p) : ""); }
+static int nivel(const Pila *p) { int t = 0; for (int i = 0; i < p->n; i++) { if (piezas[p->h[i].p].tec > t) t = piezas[p->h[i].p].tec; for (int k = 0; k < 2; k++) if (p->h[i].lat[k] && piezas[p->h[i].lat[k] - 1].tec > t) t = piezas[p->h[i].lat[k] - 1].tec; } return t; }
+static void nuevo(Pila *p, const char *n) { memset(p, 0, sizeof *p); snprintf(p->nombre, sizeof p->nombre, "%s", n); }
 #define CASA (dv_queda())
-static Plano golondrina(void) { Plano p; nuevo(&p, "Golondrina"); P0(P_PARA); pon(&p, P_GORRION, 0, 0, P_TERMO, 1); P0(P_ESCS); P0(P_SEPS); P0(P_S2); P0(P_S1); P0(P_CHISPA); P0(P_SEPS); P0(P_S3); pon(&p, P_S3, P_ALETA, 4, 0, 0); P0(P_YUNQUE); return p; }
-static Plano ciguena(void) { Plano p; nuevo(&p, "Cigüeña"); P0(P_PARA); pon(&p, P_GORRION, 0, 0, P_TERMO, 1); P0(P_ESCS); P0(P_SEPS); pon(&p, P_S3, P_PATA, 4, P_SOLAR, 2); P0(P_CHISPA); P0(P_SEPS); P0(P_S3); P0(P_CHISPA); P0(P_SEPS); P0(P_S3); pon(&p, P_S3, P_LTRU, 2, 0, 0); pon(&p, P_S2, P_ALETAM, 4, 0, 0); P0(P_YUNQUE); return p; }
-static Plano travesia(void) { Plano p; nuevo(&p, "Travesía"); P0(P_PARA); pon(&p, P_GORRION, 0, 0, P_TERMO, 1); P0(P_ESCS); P0(P_SEPS); pon(&p, P_S2, 0, 0, P_SOLAR, 2); pon(&p, P_S3, P_PATA, 4, P_ANT, 1); P0(P_CHISPA); P0(P_SEPS); P0(P_ADAPT); P0(P_M1); P0(P_COMETA); P0(P_SEPM); P0(P_M2); pon(&p, P_M3, P_ALETAM, 4, 0, 0); P0(P_TITAN); return p; }
+static Pila golondrina(void) { Pila p; nuevo(&p, "Golondrina"); P0(P_PARA); pon(&p, P_GORRION, 0, 0, P_TERMO, 1); P0(P_ESCS); P0(P_SEPS); P0(P_S2); P0(P_S1); P0(P_CHISPA); P0(P_SEPS); P0(P_S3); pon(&p, P_S3, P_ALETA, 4, 0, 0); P0(P_YUNQUE); return p; }
+static Pila ciguena(void) { Pila p; nuevo(&p, "Cigüeña"); P0(P_PARA); pon(&p, P_GORRION, 0, 0, P_TERMO, 1); P0(P_ESCS); P0(P_SEPS); pon(&p, P_S3, P_PATA, 4, P_SOLAR, 2); P0(P_CHISPA); P0(P_SEPS); P0(P_S3); P0(P_CHISPA); P0(P_SEPS); P0(P_S3); pon(&p, P_S3, P_LTRU, 2, 0, 0); pon(&p, P_S2, P_ALETAM, 4, 0, 0); P0(P_YUNQUE); return p; }
+static Pila travesia(void) { Pila p; nuevo(&p, "Travesía"); P0(P_PARA); pon(&p, P_GORRION, 0, 0, P_TERMO, 1); P0(P_ESCS); P0(P_SEPS); pon(&p, P_S2, 0, 0, P_SOLAR, 2); pon(&p, P_S3, P_PATA, 4, P_ANT, 1); P0(P_CHISPA); P0(P_SEPS); P0(P_ADAPT); P0(P_M1); P0(P_COMETA); P0(P_SEPM); P0(P_M2); pon(&p, P_M3, P_ALETAM, 4, 0, 0); P0(P_TITAN); return p; }
 static int despega(void) { return sube(75000, 300, 42000, 0.52); }
 
 static void espacio(void)
 {
-    Plano p; nuevo(&p, "Salto al espacio"); P0(P_PARA); P0(P_GORRION); P0(P_S1); P0(P_S1); pon(&p, P_S1, P_ALETA, 3, 0, 0); P0(P_YUNQUE); lanza(&p); ver(nivel(&p) <= 1, "   solo piezas del segundo nivel", nivel(&p)); b.gas = 1; barco_etapa(&b, T); double ap = 0, i0 = T; int pa = 0;
+    Pila p; nuevo(&p, "Salto al espacio"); P0(P_PARA); P0(P_GORRION); P0(P_S1); P0(P_S1); pon(&p, P_S1, P_ALETA, 3, 0, 0); P0(P_YUNQUE); lanza(&p); ver(nivel(&p) <= 1, "   solo piezas del segundo nivel", nivel(&p)); b.gas = 1; barco_etapa(&b, T); double ap = 0, i0 = T; int pa = 0;
     while (b.estado != S_PERDIDA && T - i0 < 1500) { if (b.estado == S_POSADA && T - i0 > 5) break; if (orb().ap > radio() + 62000) b.gas = 0; if (b.gas <= 0) b.sas = dot(b.r, b.vel) > 0 ? SAS_PRO : SAS_RETRO; if (barco_en_railes(&b)) { neventos = 0; T += barco_railes(&b, T, 1); ap = fmax(ap, len(b.r) - radio()); continue; } double al = barco_altura(&b, T), v = len(barco_vsup(&b)); if (!pa && T - i0 > 60 && dot(b.r, b.vel) < 0 && al < 6000 && v < 290) { pa = 1; barco_etapa(&b, T); } if (pa) { b.sas = SAS_NO; b.gas = al < 200 && v > 5 ? 0.12f : 0; } ap = fmax(ap, len(b.r) - radio()); paso(1 / 60.); }
     ver(ap > 50000 && b.estado == S_POSADA, "sale de la atmósfera y vuelve con el piloto (m)", ap);
 }
-static void orbita_casa(void) { Plano p = golondrina(); lanza(&p); ver(nivel(&p) <= 5, "   nivel de investigación", nivel(&p)); int ok = despega(); ver(ok, "órbita de casa, dv gastado", gastado); double q = CASA; ver(q > 900, "   sobra para pasar por la luna (m/s)", q); a_casa_desde_orbita(); ver(entra(), "   y vuelve", b.v.n); }
-static void pasar_luna(void) { Plano p = golondrina(); lanza(&p); int ok = despega() && salir_a(GUIJA, 0); ok = ok && espera_cuerpo(GUIJA, 2e5); ver(ok, "pasa por la luna con la nave de órbita, dv gastado", gastado); ver(CASA > 100, "   margen (m/s)", CASA); }
+static void orbita_casa(void) { Pila p = golondrina(); lanza(&p); ver(nivel(&p) <= 5, "   nivel de investigación", nivel(&p)); int ok = despega(); ver(ok, "órbita de casa, dv gastado", gastado); double q = CASA; ver(q > 900, "   sobra para pasar por la luna (m/s)", q); a_casa_desde_orbita(); ver(entra(), "   y vuelve", b.v.n); }
+static void pasar_luna(void) { Pila p = golondrina(); lanza(&p); int ok = despega() && salir_a(GUIJA, 0); ok = ok && espera_cuerpo(GUIJA, 2e5); ver(ok, "pasa por la luna con la nave de órbita, dv gastado", gastado); ver(CASA > 100, "   margen (m/s)", CASA); }
 static void luna(int c, const char *q, double alt)
 {
-    Plano p = ciguena(); char s[90]; lanza(&p); ver(nivel(&p) <= 8, "   nivel de investigación", nivel(&p)); int ok = despega() && salir_a(c, 0); if (ok && c == NACAR) { hasta(T + 0.4 * (t_llegada - T)); ok = corrige(c); } ok = ok && espera_cuerpo(c, 1e6); snprintf(s, sizeof s, "%s: llega", q); ver(ok, s, gastado); if (!ok) return; ok = captura(alt); snprintf(s, sizeof s, "%s: en órbita", q); ver(ok, s, gastado); if (!ok) return;
+    Pila p = ciguena(); char s[90]; lanza(&p); ver(nivel(&p) <= 8, "   nivel de investigación", nivel(&p)); int ok = despega() && salir_a(c, 0); if (ok && c == NACAR) { hasta(T + 0.4 * (t_llegada - T)); ok = corrige(c); } ok = ok && espera_cuerpo(c, 1e6); snprintf(s, sizeof s, "%s: llega", q); ver(ok, s, gastado); if (!ok) return; ok = captura(alt); snprintf(s, sizeof s, "%s: en órbita", q); ver(ok, s, gastado); if (!ok) return;
     ok = desciende(); snprintf(s, sizeof s, "%s: posada, queda dv", q); ver(ok, s, CASA); if (!ok) return; hasta(T + 3000); ok = sube(alt, 60, c == NACAR ? 6000 : 9000, 0.5); snprintf(s, sizeof s, "%s: despega y orbita, queda dv", q); ver(ok, s, CASA); if (!ok) return;
     ok = volver_de_luna(); snprintf(s, sizeof s, "%s: rumbo a casa, queda dv", q); ver(ok, s, CASA); double qd = CASA; if (!ok) return; ok = entra(); snprintf(s, sizeof s, "%s: en casa. dv total gastado", q); ver(ok && qd > 0, s, gastado); snprintf(s, sizeof s, "%s: margen (m/s)", q); ver(qd > 150, s, qd);
 }
 static int crucero(int c) { if (!espera_cuerpo(LUMBRE, 1e6)) return 0; hasta(T + 1e5); if (!corrige(c)) return 0; hasta(T + 0.6 * (t_llegada - T)); if (!corrige(c)) return 0; return espera_cuerpo(c, 1e8); }
-static void planeta_lejano(int c, const char *q) { Plano p = golondrina(); if (c != CENIZA) p = ciguena(); char s[90]; lanza(&p); int ok = despega() && salir_a(c, 4e7) && crucero(c); snprintf(s, sizeof s, "%s: pasa cerca. dv gastado", q); ver(ok, s, gastado); snprintf(s, sizeof s, "%s: margen (m/s)", q); ver(CASA > 100, s, CASA); }
+static void planeta_lejano(int c, const char *q) { Pila p = golondrina(); if (c != CENIZA) p = ciguena(); char s[90]; lanza(&p); int ok = despega() && salir_a(c, 4e7) && crucero(c); snprintf(s, sizeof s, "%s: pasa cerca. dv gastado", q); ver(ok, s, gastado); snprintf(s, sizeof s, "%s: margen (m/s)", q); ver(CASA > 100, s, CASA); }
 static void helado(void)
 {
-    Plano p = travesia(); lanza(&p); ver(nivel(&p) <= 13, "   nivel de investigación", nivel(&p)); int ok = despega() && salir_a(COBALTO, 2.5e7) && crucero(COBALTO); ver(ok, "planeta helado: llega. dv gastado", gastado); if (!ok) return; ok = captura(45000); ver(ok, "planeta helado: en órbita, queda dv", CASA); if (!ok) return; ok = desciende(); ver(ok, "planeta helado: posada en aire tenue, queda dv", CASA); if (!ok) return;
+    Pila p = travesia(); lanza(&p); ver(nivel(&p) <= 13, "   nivel de investigación", nivel(&p)); int ok = despega() && salir_a(COBALTO, 2.5e7) && crucero(COBALTO); ver(ok, "planeta helado: llega. dv gastado", gastado); if (!ok) return; ok = captura(45000); ver(ok, "planeta helado: en órbita, queda dv", CASA); if (!ok) return; ok = desciende(); ver(ok, "planeta helado: posada en aire tenue, queda dv", CASA); if (!ok) return;
     hasta(T + 1e5); ok = sube(45000, 200, 16000, 0.5); ver(ok, "planeta helado: despega y orbita, queda dv", CASA); if (!ok) return; ok = salir_a(BRISA, 3e7) && crucero(BRISA) && periapsis(radio() + 24000); ver(ok, "planeta helado: vuelta a casa, queda dv", CASA); if (!ok) return; double qd = CASA; ok = entra(); ver(ok, "planeta helado: en tierra. dv total gastado", gastado); ver(qd > 100, "planeta helado: margen (m/s)", qd);
 }
 static void f_luna(void) { luna(GUIJA, "luna", 20000); } static void f_menor(void) { luna(NACAR, "luna menor", 15000); } static void f_ceniza(void) { planeta_lejano(CENIZA, "planeta interior"); } static void f_gigante(void) { planeta_lejano(VENDAVAL, "gigante"); }

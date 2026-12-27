@@ -20,19 +20,20 @@ static int consejo; static float t_consejo;
 static double techo(int c) { return cuerpos[c].atm > 0 ? cuerpos[c].atm : 6000; }
 static double alt_mar(void) { return len(act.r) - cuerpos[act.cuerpo].radio; }
 static V3 eje_nave(void) { return qrot(act.q, v3(0, 0, 1)); }
-static int tripulada(const Barco *b) { int s = 0; for (int i = 0; i < b->v.n; i++) s += piezas[b->v.h[i].p].tripu; return s; }
-static const Pieza *lateral(const Hueco *h, int k) { return h->lat[k] && h->nlat[k] ? &piezas[h->lat[k] - 1] : NULL; }
+static int tripulada(const Barco *b) { return nave_tripu(&b->v); }
+/* Algún motor de combustible sólido entre los que tiran o, si aún no tira nada, entre los que se van a encender. */
+static int con_solido(void) { int s = siguiente_etapa(&act.v), r = 0; for (int f = 0; f < 2 && !r; f++) for (int i = 0; i < act.v.n; i++) if (piezas[act.v.h[i].p].empuje > 0 && es_motor_activo(&act.v, i) && (f ? act.v.h[i].eta[0] == s : motor_tira(&act.v, i))) r |= piezas[act.v.h[i].p].marcas & F_SOLIDO ? 2 : 1; return r; } /* 1: líquidos, 2: sólidos */
 static int lleva(int marca)
 {
-    for (int i = 0; i < act.v.n; i++) { if (piezas[act.v.h[i].p].marcas & marca) return 1; for (int k = 0; k < 2; k++) { const Pieza *l = lateral(&act.v.h[i], k); if (l && l->marcas & marca) return 1; } }
-    return 0;
+    return nave_marca(&act.v, marca);
+
 }
 static int para_cerrado(void)
 {
-    for (int i = 0; i < act.v.n; i++) { const Hueco *h = &act.v.h[i]; const Pieza *l = lateral(h, 1); if ((piezas[h->p].marcas & F_PARA && !(h->est & (E_ABIERTO | 16))) || (l && l->marcas & F_PARA && !(h->est & E_LABIERTO))) return 1; }
+    for (int i = 0; i < act.v.n; i++) if (piezas[act.v.h[i].p].marcas & F_PARA && !(act.v.h[i].est & (E_ABIERTO | E_ROTO))) return 1;
     return 0;
 }
-static float capacidad(void) { float s = 0; for (int i = 0; i < act.v.n; i++) { const Hueco *h = &act.v.h[i]; if (piezas[h->p].cat == C_MANDO) s += piezas[h->p].extra; if (h->lat[1] == P_BAT + 1) s += piezas[P_BAT].extra * h->nlat[1]; } return s; }
+static float capacidad(void) { return nave_energia(&act.v); }
 /* Con mucha presión y velocidad el aire rasga el paracaídas; se avisa con margen. */
 static int para_arriesga(void) { double v = len(barco_vsup(&act)); return cuerpos[act.cuerpo].atm > 0 && ((v > PARA_V * .9 && act.qdin > PARA_Q * .8) || v > 700 || alt_mar() > cuerpos[act.cuerpo].atm); }
 static int viva(void) { return act.energia > 0.01f || tripulada(&act); }
@@ -118,9 +119,9 @@ int lanzar(const Plano *q)
     char s[120], d[32]; Plano p = *q; const char *w = p.n < 0 || p.n > MAXP ? "El plano está dañado" : plano_aviso(&p); int leve = w && !strncmp(w, "Aviso", 5);
     if (en_vuelo) return no_lanza("Ya hay un vuelo en marcha");
     if (w && !leve) return no_lanza(w);
-    for (int i = 0; i < p.n; i++) for (int k = 0; k < 3; k++) {
-        int z = k == 2 ? p.h[i].p : p.h[i].nlat[k] ? p.h[i].lat[k] - 1 : -1; if (z < 0) continue;
-        if (z >= NPIEZAS) return no_lanza("El plano está dañado");
+    if (!plano_sano(&p)) return no_lanza("El plano está dañado");
+    for (int i = 0; i < p.n; i++) {
+        int z = p.h[i].p;
         if (!pieza_libre(z)) { snprintf(s, sizeof s, "Falta investigar: %s", piezas[z].nombre); return no_lanza(s); }
     }
     int precio = plano_precio(&p); if (!pa.libre && pa.fondos < precio) { dinero(d, sizeof d, ceil(precio - pa.fondos)); snprintf(s, sizeof s, "Faltan %s fondos para este cohete", d); return no_lanza(s); }
@@ -181,7 +182,7 @@ static void sucesos(int desde, double v0, double agl)
         Evento *e = &eventos[i]; int s = e->tipo < LEN(son) ? son[e->tipo] : -1; if (s >= 0 && !(ya >> s & 1)) { sonido(s); ya |= 1u << s; }
         if (e->tipo == EV_EXPLOTA && agl < 60) e->vel = add(v3(-cuerpos[act.cuerpo].giro * e->pos.y, cuerpos[act.cuerpo].giro * e->pos.x, 0), mul(norm(e->pos), 4)); /* el suelo para el fuego */
         if (e->tipo == EV_EXPLOTA && !causa[0]) { if (agl < nave_alto(&act.v) + 25) snprintf(causa, sizeof causa, "Chocó contra el suelo a %.0f m/s", v0); else snprintf(causa, sizeof causa, "El calor del aire a %.0f m/s la deshizo", v0); if (act.estado != S_PERDIDA) { aviso(ROJO_, "%s", agl < nave_alto(&act.v) + 25 ? "¡Golpe! Ha perdido piezas" : "¡El calor ha destruido una pieza!"); causa[0] = 0; } }
-        if (e->tipo == EV_ROTURA) { if (e->z > 0) aviso(ROJO_, "El aire ha arrancado el paracaídas"); else { snprintf(causa, sizeof causa, "Se partió por ponerse de lado a %.0f m/s", v0); aviso(ROJO_, "Se ha partido por ponerse de lado"); } }
+        if (e->tipo == EV_ROTURA) { int q = e->v.n ? piezas[e->v.h[0].p].marcas : 0; if (q & F_PARA) aviso(ROJO_, "El aire ha arrancado el paracaídas"); else if (q & F_PATA) aviso(ROJO_, "Han cedido las patas"); else { snprintf(causa, sizeof causa, "Se partió por ponerse de lado a %.0f m/s", v0); aviso(ROJO_, "Se ha partido por ponerse de lado"); } }
         if (e->tipo == EV_PARA) aviso(TURQ_, "Paracaídas fuera: se abre cerca del suelo");
         if (e->tipo == EV_POSADA || e->tipo == EV_AGUA) { sucio = 1; act.gas = 0; aviso(TURQ_, e->tipo == EV_AGUA ? "%s flota en el agua" : "%s se ha posado", act.nombre); baja_nivel(0, NULL); guarda_vuelo(); }
         if (e->tipo == EV_SOI) { act.qsas = act.q; if (act.sas > SAS_FIJO && act.sas != SAS_NODO) act.sas = SAS_FIJO; sucio = 1; escena_reiniciar(); vmapa.foco = act.cuerpo; vmapa.dist = fmax(cuerpos[act.cuerpo].radio * 5, fmin(len(act.r) * 2.4, 3e10)); baja_nivel(0, NULL); aviso(TURQ_, "Entras en la esfera de %s", cuerpos[act.cuerpo].nombre); }
@@ -191,7 +192,7 @@ static void sucesos(int desde, double v0, double agl)
 static V3 mando_de(float cab, float gui, float ala)
 {
     V3 e = v3(cab, gui, ala); if (act.sas == SAS_NO) { V3 m = e; if (fabs(act.w.x) > 1.6 && m.x * act.w.x > 0) m.x = 0; if (fabs(act.w.y) > 1.6 && m.y * act.w.y > 0) m.y = 0; if (fabs(act.w.z) > 2.5 && m.z * act.w.z > 0) m.z = 0; return m; }
-    float it, ia, rueda = 0; nave_masa(&act.v, NULL, &it, &ia); for (int i = 0; i < act.v.n; i++) if (piezas[act.v.h[i].p].cat == C_MANDO) rueda += 5 + 4 * piezas[act.v.h[i].p].masa;
+    float it, ia, rueda = 0; nave_masa(&act.v, NULL, &it, &ia); for (int i = 0; i < act.v.n; i++) if (piezas[act.v.h[i].p].cat == C_MANDO) rueda += (5 + 4 * piezas[act.v.h[i].p].masa) * nave_geo(&act.v)->cop[i];
     double mx = rueda + act.empuje * .045 * nave_alto(&act.v) * .45 + 1, mz = mx * .5;
     return v3(clampd((e.x * .75 - act.w.x) * it * 5 / mx, -1, 1), clampd((e.y * .75 - act.w.y) * it * 5 / mx, -1, 1), clampd((e.z * 1.4 - act.w.z) * ia * 5 / mz, -1, 1));
 }
@@ -259,9 +260,8 @@ static int no(const char *s) { aviso(ORO_, "%s", s); sonido(SO_NO); return 0; }
 static int confirma(int id, const char *s) { if (pide == id && t_pide > 0) { pide = 0; return 1; } pide = id; t_pide = 2.5f; if (s) aviso(ORO_, "%s", s); sonido(SO_NO); return 0; }
 static float comb_etapa(void)
 {
-    float c = 0, m = 0; int a = seg_inicio(&act.v); for (int i = a; i < act.v.n; i++) { const Hueco *h = &act.v.h[i]; const Pieza *l = lateral(h, 0); c += h->comb; m += piezas[h->p].comb; if (l && l->empuje > 0) { c += h->lcomb * h->nlat[0]; m += l->comb * h->nlat[0]; } } return m > 0 ? c / m : 0;
+    float m, c = nave_comb(&act.v, &m); return m > 0 ? c / m : 0;
 }
-static float comb_lat(void) { float c = 0; for (int i = seg_inicio(&act.v); i < act.v.n; i++) if (lateral(&act.v.h[i], 0)) c += act.v.h[i].lcomb; return c; }
 static void etapa(void)
 {
     int a = siguiente_accion(&act.v); double vs = len(barco_vsup(&act)), atm = cuerpos[act.cuerpo].atm;
@@ -269,8 +269,8 @@ static void etapa(void)
     if (a == ACC_NADA) { no("No quedan etapas"); return; }
     if (!viva()) { no("Sin energía: la sonda no responde"); return; }
     if ((a == ACC_SEPARAR || a == ACC_LATERALES) && act.t0 < 0 && !confirma(1, "Aún no has despegado: {X} otra vez para soltar")) return;
-    if (a == ACC_LATERALES && comb_lat() > .02f && !confirma(1, "Los laterales aún empujan: {X} otra vez")) return;
-    if (a == ACC_SEPARAR && comb_etapa() > .02f && !confirma(1, "Aún queda combustible: {X} otra vez para soltar")) return;
+    if (a == ACC_LATERALES && !etapa_gastada(&act.v) && !confirma(1, "Los laterales aún empujan: {X} otra vez")) return;
+    if (a == ACC_SEPARAR && !etapa_gastada(&act.v) && !confirma(1, "Aún queda combustible: {X} otra vez para soltar")) return;
     if (a == ACC_PARACAIDAS && act.estado != S_POSADA) {
         if (atm <= 0) { if (!confirma(1, "Aquí no hay aire: {X} otra vez para abrirlo")) return; }
         else if (para_arriesga() && !confirma(1, "Muy rápido o muy alto: {X} otra vez")) return;
@@ -281,7 +281,7 @@ static void etapa(void)
 }
 static void abre_para(void)
 {
-    for (int i = 0; i < act.v.n; i++) { Hueco *h = &act.v.h[i]; const Pieza *l = lateral(h, 1); if (piezas[h->p].marcas & F_PARA) h->est |= E_ABIERTO; if (l && l->marcas & F_PARA) h->est |= E_LABIERTO; }
+    for (int i = 0; i < act.v.n; i++) if (piezas[act.v.h[i].p].marcas & F_PARA && !(act.v.h[i].est & E_ROTO)) act.v.h[i].est |= E_ABIERTO;
     int ev = neventos; mete_evento(EV_PARA); sucesos(ev, 0, 1e9);
 }
 static void mas_tiempo(int d)
@@ -376,8 +376,8 @@ static void cadencia(float dt)
 {
     t_cad += dt; if (t_cad < .25f) return;
     t_cad = 0; net = etapas(&act.v, 9.80665, et, LEN(et)); dvt = 0; for (int i = 0; i < net; i++) dvt += et[i].dv;
-    float lat_e = 0, m = nave_masa(&act.v, NULL, NULL, NULL); for (int i = seg_inicio(&act.v); i < act.v.n; i++) { const Pieza *l = lateral(&act.v.h[i], 0); if (l && l->empuje > 0 && act.v.h[i].lcomb > 0) lat_e += l->empuje * act.v.h[i].nlat[0] * (l->isp + (l->isp0 - l->isp) * densidad(act.cuerpo, alt_mar()) / 1.225) / l->isp; }
-    twr_f = (empuje_disponible(&act) + lat_e) / (m * cuerpos[act.cuerpo].g);
+    float m = nave_masa(&act.v, NULL, NULL, NULL);
+    twr_f = empuje_disponible(&act) / (m * cuerpos[act.cuerpo].g);
     comb_f = comb_etapa(); sit_v = situacion(&act); zona_v = sit_v == 2 || sit_v == 4 ? -1 : zona(act.cuerpo, a_fijo(act.cuerpo, norm(act.r), pa.t));
     calor = 0; for (int i = 0; i < act.v.n; i++) { const Pieza *p = &piezas[act.v.h[i].p]; float m = p->marcas & F_ESCUDO ? 3000 : p->cat == C_MANDO ? 1450 : 1200; calor = fmaxf(calor, (act.v.h[i].temp - 300) / (m - 300)); }
     calor = clampf(calor, 0, 1); if (act.estado == S_POSADA) act.g = cuerpos[act.cuerpo].g / 9.80665;
@@ -471,7 +471,7 @@ static void esfera_dib(void)
     double alt = alt_mar(); int orb = alt >= fmax(cuerpos[act.cuerpo].atm * .7, 9000); if (orb != orbital) { orbital = orb; t_modo = 0; } double v = orb ? len(act.vel) : len(barco_vsup(&act)); if (act.estado == S_POSADA && !orb) v = 0;
     u32 c = t_modo < 2 && fmod(reloj, .5) < .3 ? ORO_ : CREMA_; panel(390, 352, 180, 34); texto(T_NOR, 400, 356, c, IZQ, v < 99.95 ? "%.1f m/s" : "%.0f m/s", v); texto(T_PEQ, 560, 359, c == ORO_ ? c : GRIS_, DER, orb ? "Órbita" : "Suelo");
     esfera_actitud(&act, pa.t, 480, 464, 64);
-    panel(362, 398, 34, 138); rect(371, 406, 16, 100, 0xff201610u); float g = act.gas; int solido = act.empuje > 0 && act.v.n && piezas[act.v.h[act.v.n - 1].p].marcas & F_SOLIDO; if (solido) g = 1; rect(371, 506 - 100 * g, 16, 100 * g, act.empuje > 0 ? CORAL_ : GRIS_); for (int i = 1; i < 4; i++) rect(371, 406 + i * 25, 5, 1, CREMA_); texto(T_PEQ, 379, 511, act.empuje > 0 ? CREMA_ : GRIS_, CEN, "%.0f", g * 100);
+    panel(362, 398, 34, 138); rect(371, 406, 16, 100, 0xff201610u); float g = act.gas; int solido = act.empuje > 0 && con_solido() == 2; if (solido) g = 1; rect(371, 506 - 100 * g, 16, 100 * g, act.empuje > 0 ? CORAL_ : GRIS_); for (int i = 1; i < 4; i++) rect(371, 406 + i * 25, 5, 1, CREMA_); texto(T_PEQ, 379, 511, act.empuje > 0 ? CREMA_ : GRIS_, CEN, "%.0f", g * 100);
     V3 up = norm(act.r), z = eje_nave(), no_ = norm(sub(v3(0, 0, 1), mul(up, up.z))), es = cross(no_, up); double cab = asin(clampd(dot(z, up), -1, 1)) * 180 / M_PI, ru = atan2(dot(z, es), dot(z, no_)) * 180 / M_PI; if (ru < 0) ru += 360;
     panel(560, 440, 152, 96); texto(T_PEQ, 570, 443, GRIS_, IZQ, "Rumbo"); if (fabs(cab) > 86) texto(T_PEQ, 702, 443, GRIS_, DER, "vertical"); else texto(T_PEQ, 702, 443, CREMA_, DER, "%03.0f°", fmod(ru, 359.5)); texto(T_PEQ, 570, 464, GRIS_, IZQ, "Cabeceo"); texto(T_PEQ, 702, 464, CREMA_, DER, "%.0f°", cab);
     texto(T_PEQ, 570, 487, viva() ? GRIS_ : ROJO_, IZQ, viva() ? "{C} SAS" : "Sin energía"); texto(T_NOR, 702, 506, !viva() ? GRIS_ : act.sas == SAS_NO ? ORO_ : t_modo < 1 ? CORAL_ : TURQ_, DER, "%s", nombre_sas[act.sas]);
@@ -496,7 +496,7 @@ enum { AY_DESPEGA, AY_INCLINA, AY_ETAPA, AY_CAE, AY_PARA, AY_BAJA, AY_RECUPERA, 
 #define APRENDE(c) (pa.fase_ayuda |= 1 << (8 + (c)))
 static void consejos(const Orbita *o, float dt)
 {
-    char s[240] = ""; int c = -1; double alt = alt_mar(), R = cuerpos[BRISA].radio, atm = cuerpos[BRISA].atm, vv = dot(barco_vsup(&act), norm(act.r)), cab = dot(eje_nave(), norm(act.r)); int a = siguiente_accion(&act.v), casa = act.cuerpo == BRISA, liq = act.v.n && !(piezas[act.v.h[act.v.n - 1].p].marcas & F_SOLIDO), llega = dvt > 1500 || pa.hechos[2];
+    char s[240] = ""; int c = -1; double alt = alt_mar(), R = cuerpos[BRISA].radio, atm = cuerpos[BRISA].atm, vv = dot(barco_vsup(&act), norm(act.r)), cab = dot(eje_nave(), norm(act.r)); int a = siguiente_accion(&act.v), casa = act.cuerpo == BRISA, liq = con_solido() & 1, llega = dvt > 1500 || pa.hechos[2];
     if (pa.vuelos > 30) return;
     if (act.t0 >= 0) APRENDE(AY_DESPEGA);
     if (act.semi > .02f) APRENDE(AY_PARA);
@@ -514,7 +514,7 @@ static void consejos(const Orbita *o, float dt)
         else if (liq && llega && act.empuje > 0 && alt > 1500 && alt < 40000 && !SABE(AY_INCLINA)) { c = AY_INCLINA; snprintf(s, sizeof s, "Empuja {A} hacia arriba para inclinarte al este poco a poco: unos 45° a 12 km de altura."); }
         else if (liq && llega && act.empuje <= 0 && o->ap - R > atm && o->pe - R < atm && vv > 0 && dvt > 200 && !SABE(AY_CIRCULA)) { c = AY_CIRCULA; snprintf(s, sizeof s, "Cerca del Ap, pon el SAS en Progrado con {C} y enciende con {R} hasta que Pe pase de %.0f km.", atm / 1000); }
         else if (o->pe - R > atm && isfinite(o->ap) && !SABE(AY_ORBITA)) { c = AY_ORBITA; snprintf(s, sizeof s, "¡En órbita! Para volver, SAS en Retrógrado y frena hasta dejar Pe en unos 30 km. En {T} tienes el mapa."); }
-        else if (vv > 0 && act.empuje <= 0 && !llega && !SABE(AY_PARA)) { c = AY_CAE; snprintf(s, sizeof s, "El motor se ha gastado y sigues subiendo. Al caer usarás el paracaídas con {X}."); }
+        else if (vv > 0 && act.empuje <= 0 && !llega && a == ACC_PARACAIDAS && !SABE(AY_PARA)) { c = AY_CAE; snprintf(s, sizeof s, "El motor se ha gastado y sigues subiendo. Al caer usarás el paracaídas con {X}."); }
     }
     if (c != consejo) { consejo = c; t_consejo = 0; } t_consejo += dt;
     if (c < 0 || t_consejo < .3f || t_consejo > 24) return;
@@ -636,7 +636,7 @@ static void mapa_dib(const Orbita *o)
 /* --- cuadro --- */
 static void sonido_motor(int mudo)
 {
-    float m = 0, a = clampf(densidad(act.cuerpo, alt_mar()) / 1.225f, 0, 1); int s = 0; if (!mudo && act.empuje > 0 && act.v.n) { m = clampf(.35f + act.empuje / 900, .35f, 1) * fmaxf(.25f, act.gas); const Hueco *u = &act.v.h[act.v.n - 1]; s = piezas[u->p].marcas & F_SOLIDO; for (int i = seg_inicio(&act.v); i < act.v.n; i++) if (act.v.h[i].est & E_LENC && act.v.h[i].lcomb > 0) { const Pieza *l = lateral(&act.v.h[i], 0); s |= l && l->marcas & F_SOLIDO; } if (s) m = fmaxf(m, .6f); }
+    float m = 0, a = clampf(densidad(act.cuerpo, alt_mar()) / 1.225f, 0, 1); int s = 0; if (!mudo && act.empuje > 0 && act.v.n) { m = clampf(.35f + act.empuje / 900, .35f, 1) * fmaxf(.25f, act.gas); s = con_solido() & 2; if (s) m = fmaxf(m, .6f); }
     audio_vuelo(m, a, s != 0, mudo ? 0 : clampf(act.qdin / 30000, 0, 1));
 }
 static int sana(void) { double x = act.r.x + act.r.y + act.r.z + act.vel.x + act.vel.y + act.vel.z + act.w.x + act.w.y + act.w.z + act.q.w + act.q.x + act.q.y + act.q.z + pa.t; return isfinite(x) && len(act.r) > 1; }

@@ -5,6 +5,7 @@
 #include <assert.h>
 #include <unistd.h>
 #include <sys/stat.h>
+#include "pila.h"
 extern void host_limpia(void);
 
 int main(void)

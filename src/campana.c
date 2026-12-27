@@ -1,6 +1,6 @@
 #include "campana.h"
 #include "juego.h"
-#define VERSION 2   /* súbela si cambia el orden de piezas, cuerpos, técnicas o experimentos */
+#define VERSION 3   /* súbela si cambia el orden de piezas, cuerpos, técnicas o experimentos */
 #define FIRMA (0x50524730u + (VERSION << 24) + (u32)sizeof(Partida))
 #define AYUDA 2500  /* nadie se queda sin poder lanzar la nave más sencilla, de unos 1500 */
 Partida pa; Informe informe; static int embarcados; /* se ha lanzado algo desde el último repaso de la caja */
@@ -82,16 +82,18 @@ int embarcar(Barco *b)
     for (int i = 0; i < NPILOTOS && k < plazas; i++) if (pa.pil[i].estado == 1) { pa.pil[i].estado = 2; b->piloto[k++] = i + 1; }
     return 1;
 }
-static void pon(Plano *p, int z, int l0, int n0, int l1, int n1) { int i = p->n++; p->h[i].p = z; p->h[i].lat[0] = n0 ? l0 + 1 : 0; p->h[i].nlat[0] = n0; p->h[i].lat[1] = n1 ? l1 + 1 : 0; p->h[i].nlat[1] = n1; }
+static Pila pila_;
+static void pon(Pila *p, int z, int l0, int n0, int l1, int n1) { int i = p->n++; p->h[i].p = z; p->h[i].lat[0] = n0 ? l0 + 1 : 0; p->h[i].nlat[0] = n0; p->h[i].lat[1] = n1 ? l1 + 1 : 0; p->h[i].nlat[1] = n1; }
 #define P0(z) pon(p, z, 0, 0, 0, 0)
 void planos_base(void)
 {
-    memset(pa.planos, 0, sizeof pa.planos); pa.nplanos = 0; Plano *p;
-    #define NUEVO(n) p = &pa.planos[pa.nplanos++]; snprintf(p->nombre, sizeof p->nombre, "%s", n)
-    NUEVO("Primer salto"); P0(P_PARA); P0(P_GORRION); pon(p, P_PETARDO, P_ALETA, 3, 0, 0);
-    NUEVO("Golondrina"); P0(P_PARA); pon(p, P_GORRION, 0, 0, P_TERMO, 1); P0(P_ESCS); P0(P_SEPS); P0(P_S2); P0(P_S1); P0(P_CHISPA); P0(P_SEPS); P0(P_S3); pon(p, P_S3, P_ALETA, 4, 0, 0); P0(P_YUNQUE);
-    NUEVO("Cigüeña"); P0(P_PARA); pon(p, P_GORRION, 0, 0, P_TERMO, 1); P0(P_ESCS); P0(P_SEPS); pon(p, P_S3, P_PATA, 4, P_SOLAR, 2); P0(P_CHISPA); P0(P_SEPS); P0(P_S3); P0(P_CHISPA); P0(P_SEPS); P0(P_S3); pon(p, P_S3, P_LTRU, 2, 0, 0); pon(p, P_S2, P_ALETAM, 4, 0, 0); P0(P_YUNQUE);
-    NUEVO("Correo orbital"); P0(P_NARIZ); pon(p, P_MIRLO, 0, 0, P_ANT, 1); pon(p, P_S1, 0, 0, P_SOLAR, 2); P0(P_CHISPA); P0(P_SEPS); P0(P_S3); pon(p, P_S2, P_ALETA, 4, 0, 0); P0(P_YUNQUE);
+    memset(pa.planos, 0, sizeof pa.planos); pa.nplanos = 0; Pila *p = &pila_;
+    #define NUEVO(n) memset(p, 0, sizeof *p); snprintf(p->nombre, sizeof p->nombre, "%s", n)
+    #define LISTO plano_de_pila(&pa.planos[pa.nplanos++], p)
+    NUEVO("Primer salto"); P0(P_PARA); P0(P_GORRION); pon(p, P_PETARDO, P_ALETA, 3, 0, 0); LISTO;
+    NUEVO("Golondrina"); P0(P_PARA); pon(p, P_GORRION, 0, 0, P_TERMO, 1); P0(P_ESCS); P0(P_SEPS); P0(P_S2); P0(P_S1); P0(P_CHISPA); P0(P_SEPS); P0(P_S3); pon(p, P_S3, P_ALETA, 4, 0, 0); P0(P_YUNQUE); LISTO;
+    NUEVO("Cigüeña"); P0(P_PARA); pon(p, P_GORRION, 0, 0, P_TERMO, 1); P0(P_ESCS); P0(P_SEPS); pon(p, P_S3, P_PATA, 4, P_SOLAR, 2); P0(P_CHISPA); P0(P_SEPS); P0(P_S3); P0(P_CHISPA); P0(P_SEPS); P0(P_S3); pon(p, P_S3, P_LTRU, 2, 0, 0); pon(p, P_S2, P_ALETAM, 4, 0, 0); P0(P_YUNQUE); LISTO;
+    NUEVO("Correo orbital"); P0(P_NARIZ); pon(p, P_MIRLO, 0, 0, P_ANT, 1); pon(p, P_S1, 0, 0, P_SOLAR, 2); P0(P_CHISPA); P0(P_SEPS); P0(P_S3); pon(p, P_S2, P_ALETA, 4, 0, 0); P0(P_YUNQUE); LISTO;
 }
 void partida_nueva(int libre)
 {
@@ -104,13 +106,7 @@ void partida_nueva(int libre)
 typedef struct { Partida p; u32 crc, no; } Fichero;
 static const char *archivo(int libre) { return libre ? "libre.sav" : "campana.sav"; }
 static u32 suma(const void *d, int n) { const u8 *p = d; u32 c = ~0u; while (n--) { c ^= *p++; for (int k = 0; k < 8; k++) c = c >> 1 ^ (0xedb88320u & (0u - (c & 1))); } return ~c; }
-static int hueco_ok(int p, const u8 *l, u8 *n)
-{
-    if (p >= NPIEZAS || piezas[p].cat == C_LATERAL || piezas[p].lado) return 0;
-    for (int k = 0; k < 2; k++) { if (!l[k]) { n[k] = 0; continue; } if (l[k] > NPIEZAS || piezas[l[k] - 1].lado != k + 1 || n[k] > 8) return 0; }
-    return 1;
-}
-static int plano_ok(Plano *p) { p->nombre[sizeof p->nombre - 1] = 0; if (p->n < 0 || p->n > MAXP) return 0; for (int i = 0; i < p->n; i++) if (!hueco_ok(p->h[i].p, p->h[i].lat, p->h[i].nlat)) return 0; return 1; }
+static int plano_ok(Plano *p) { return plano_sano(p); }
 static int finito(V3 a) { return isfinite(a.x) && isfinite(a.y) && isfinite(a.z); }
 static int giro_ok(Q *q) { double l = q->w * q->w + q->x * q->x + q->y * q->y + q->z * q->z; if (!(l > 0.25 && l < 4)) return 0; if (fabs(l - 1) > 1e-6) *q = qnorm(*q); return 1; }
 static float en_rango(float x, float a, float b) { return x >= a && x <= b ? x : x > b ? b : a; } /* NaN va al mínimo */
@@ -118,10 +114,8 @@ static int barco_ok(Barco *b)
 {
     Nave *v = &b->v; b->nombre[sizeof b->nombre - 1] = 0; if (v->n < 1 || v->n > MAXP || b->cuerpo < 0 || b->cuerpo >= NCUERPOS || (b->estado != S_VUELO && b->estado != S_POSADA) || b->nexp < 0 || b->nexp > LEN(b->dat) || !isfinite(b->t0)) return 0;
     if (!finito(b->r) || !finito(b->vel) || !finito(b->w) || !finito(b->rf) || !giro_ok(&b->q) || len(b->r) > 1e13 || len(b->vel) > 1e7 || len(b->w) > 1e3 || len(b->rf) > 1e13 || (b->estado == S_POSADA ? !giro_ok(&b->qf) || len(b->rf) < cuerpos[b->cuerpo].radio * 0.9 : len(b->r) < cuerpos[b->cuerpo].radio * 0.9)) return 0;
-    b->tripu = 0; for (int i = 0; i < v->n; i++) {
-        Hueco *h = &v->h[i]; if (!hueco_ok(h->p, h->lat, h->nlat)) return 0;
-        const Pieza *p = &piezas[h->p]; b->tripu += p->tripu; h->comb = en_rango(h->comb, 0, p->comb); h->lcomb = en_rango(h->lcomb, 0, h->lat[0] ? piezas[h->lat[0] - 1].comb : 0); h->temp = en_rango(h->temp, 200, 3000); h->abla = en_rango(h->abla, 0, 1000);
-    }
+    if (!nave_sana(v)) return 0;
+    b->tripu = nave_tripu(v); for (int i = 0; i < v->n; i++) { Hueco *h = &v->h[i]; const Pieza *p = &piezas[h->p]; h->comb = en_rango(h->comb, 0, p->comb); h->temp = en_rango(h->temp, 200, 3000); h->abla = en_rango(h->abla, 0, 1000); }
     for (int i = 0; i < b->nexp; i++) { if (b->dat[i].exp >= NEXP || b->dat[i].cuerpo >= NCUERPOS || b->dat[i].sit >= NSIT || b->dat[i].zona >= NZONAS) return 0; b->dat[i].valor = en_rango(b->dat[i].valor, 0, 1000); }
     for (int i = 0; i < 4; i++) if (b->piloto[i] > NPILOTOS) return 0;
     if (b->sas < 0 || b->sas >= NSAS) b->sas = SAS_FIJO;
@@ -180,10 +174,10 @@ int situacion(const Barco *b)
 static int zona_de(const Barco *b, double t, int sit) { return sit == 0 || sit == 1 || sit == 3 ? zona(b->cuerpo, a_fijo(b->cuerpo, norm(b->r), t)) : Z_LLANO; }
 int barco_tiene_exp(const Barco *b, int e)
 {
-    int trip = 0; for (int i = 0; i < b->v.n; i++) trip += piezas[b->v.h[i].p].tripu;
+    int trip = nave_tripu(&b->v);
     if (e == 0) return trip > 0;
     if (e == 1) return trip > 0 && (pa.libre || pa.tec[4]);
-    for (int i = 0; i < b->v.n; i++) { if (piezas[b->v.h[i].p].exp == e + 1) return 1; int l = b->v.h[i].lat[1]; if (l && piezas[l - 1].exp == e + 1) return 1; }
+    for (int i = 0; i < b->v.n; i++) if (piezas[b->v.h[i].p].exp == e + 1) return 1;
     return 0;
 }
 /* Las piezas guardan exp + 1; los dos primeros experimentos no necesitan pieza. */
@@ -226,7 +220,7 @@ static float cobrar_datos(Barco *b, int envio)
 }
 float transmitir(Barco *b, char *msg, int n)
 {
-    int ant = 0, nue = 0; for (int i = 0; i < b->v.n; i++) if (b->v.h[i].lat[1] == P_ANT + 1 && b->v.h[i].nlat[1]) ant = 1;
+    int ant = 0, nue = 0; for (int i = 0; i < b->v.n; i++) if (b->v.h[i].p == P_ANT) ant = 1;
     if (!ant) { snprintf(msg, n, "Hace falta una antena"); return 0; }
     for (int i = 0; i < b->nexp; i++) nue += !(b->enviados >> i & 1);
     if (!nue) { snprintf(msg, n, b->nexp ? "Todo está enviado: el resto se cobra al volver" : "No hay datos que enviar"); return 0; }
@@ -282,7 +276,7 @@ static void pagar(Contrato *c, char *msg, int n)
 int contratos_revisar(Barco *b, double t, char *msg, int n)
 {
     const Cuerpo *k = &cuerpos[b->cuerpo]; double h = len(b->r) - k->radio; Orbita o = orbita(k->mu, b->r, b->vel); (void)t;
-    int orb = b->estado == S_VUELO && o.e < 1 && o.pe > k->radio + (k->atm > 0 ? k->atm : 5000) && o.ap < k->soi, trip = 0; for (int i = 0; i < b->v.n; i++) trip += piezas[b->v.h[i].p].tripu;
+    int orb = b->estado == S_VUELO && o.e < 1 && o.pe > k->radio + (k->atm > 0 ? k->atm : 5000) && o.ap < k->soi, trip = nave_tripu(&b->v);
     if (b->t0 < 0) return 0;
     if (b->cuerpo != BRISA || h > k->atm) b->hitos |= 1u << b->cuerpo;           /* ha estado */
     if (orb) b->hitos |= 1u << (8 + b->cuerpo);
@@ -315,9 +309,9 @@ static const char *ayuda_texto(void) { static char s[64]; char d[16]; dinero(d, 
 static void socorro(void) { if (en_apuros()) anota("%s", ayuda_texto()); }
 void recuperar(Barco *b, double t)
 {
-    char s[96]; memset(&informe, 0, sizeof informe); double f0 = pa.fondos; float c0 = pa.ciencia; int r0 = pa.fama, trip = 0; for (int i = 0; i < b->v.n; i++) trip += piezas[b->v.h[i].p].tripu;
+    char s[96]; memset(&informe, 0, sizeof informe); double f0 = pa.fondos; float c0 = pa.ciencia; int r0 = pa.fama, trip = nave_tripu(&b->v);
     double d = len(sub(a_fijo(BRISA, norm(b->r), t), base_dir)) * cuerpos[BRISA].radio / 1000, k = clampd(0.95 - d / 1600, 0.35, 0.95); int val = 0;
-    for (int i = 0; i < b->v.n; i++) { val += piezas[b->v.h[i].p].precio; for (int j = 0; j < 2; j++) if (b->v.h[i].lat[j]) val += piezas[b->v.h[i].lat[j] - 1].precio * b->v.h[i].nlat[j]; }
+    for (int i = 0; i < b->v.n; i++) val += piezas[b->v.h[i].p].precio * nave_geo(&b->v)->cop[i];
     anota("%s aterrizó a %.0f km del centro espacial", b->nombre, d);
     if (b->t0 < 0) k = 1;
     if (!pa.libre) { pa.fondos += val * k; dinero(s, sizeof s, val * k); anota("Piezas recuperadas al %.0f %%: %s fondos", k * 100, s); }

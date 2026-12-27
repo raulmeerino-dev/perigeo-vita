@@ -191,6 +191,23 @@ def sep_s():
     radial(4,.617,.1,.055,.086,.084,ROJO,pi/8)
 
 
+def sep_lateral():
+    # Se apoya en el fuselaje (x=0) y sujeta el acelerador en x=.25.
+    caja(.02,0,0,.04,.30,.88,GRAF)
+    caja(.055,0,0,.05,.22,.78,SOMBRA)
+    for s in (-1,1):
+        eje((.06,0,.27*s),(.205,0,.27*s),.062,META,10)
+        eje((.10,0,.27*s),(.135,0,.27*s),.078,ORO,10)
+        caja(.12,.085*s,0,.10,.028,.70,GRAF)
+        for z in (-.36,0,.36):
+            caja(.176,.085*s,z,.026,.046,.09,ORO)
+    caja(.105,0,0,.07,.10,.20,ROJO)
+    caja(.142,0,0,.012,.066,.13,NEG)
+    caja(.226,0,0,.048,.24,.84,CREMA)
+    for z in (-.31,-.155,.155,.31):
+        caja(.226,0,z,.052,.246,.045,GRAF)
+
+
 def aleta():
     caja(.035,0,0,.07,.092,.998,GRAF)
     caja(.072,0,-.016,.031,.105,.914,SOMBRA)
@@ -322,8 +339,15 @@ def acabado(me, radio, suavizado=.77):
     me.update()
     # Visibilidad hemisférica de corto alcance. No hay fuente de luz direccional.
     bvh=BVHTree.FromPolygons([v.co for v in me.vertices],[p.vertices[:] for p in me.polygons],all_triangles=True)
+    if bpy.app.version<(4,1,0):
+        # Hasta la 4.0 las aristas vivas solo cuentan con el suavizado automático.
+        me.use_auto_smooth=True
+        me.auto_smooth_angle=pi
+        me.calc_normals_split()
+        normals=[l.normal.copy() for l in me.loops]
+    else:
+        normals=[n.vector.copy() for n in me.corner_normals]
     colors=me.color_attributes["Color"].data
-    normals=[n.vector.copy() for n in me.corner_normals]
     cache={}
     for i,loop in enumerate(me.loops):
         normal=normals[i]
@@ -343,6 +367,7 @@ def acabado(me, radio, suavizado=.77):
             cache[key]=1-.69*occ/32
         colors[i].color=(*[x*cache[key] for x in colors[i].color[:3]],1)
     me.color_attributes.active_color_index=0
+    me.color_attributes.render_color_index=0
 
 
 def exportar(f):
@@ -382,9 +407,9 @@ def exportar(f):
             s.region_3d.view_location=sum((Vector(p) for p in ob.bound_box),Vector())/8
             s.region_3d.view_rotation=Vector((-.5,1,-.28)).to_track_quat('-Z','Y')
     bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/'assets/blend'/f'{nombre}.blend'),compress=True)
+    color=dict(export_colors=True) if bpy.app.version<(4,2,0) else dict(export_vertex_color='ACTIVE',export_active_vertex_color_when_no_material=True)
     bpy.ops.export_scene.gltf(filepath=str(ROOT/'assets/modelos'/f'{nombre}.glb'),export_format='GLB',
-        use_selection=True,export_yup=True,export_normals=True,export_materials='NONE',
-        export_vertex_color='ACTIVE',export_active_vertex_color_when_no_material=True,export_texcoords=False)
+        use_selection=True,export_yup=True,export_normals=True,export_materials='NONE',export_texcoords=False,**color)
 
 
 if __name__=="__main__":

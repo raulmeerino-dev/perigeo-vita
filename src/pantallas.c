@@ -77,22 +77,21 @@ static int dialogo(float dt)           /* id * 4 + opción al elegir; -1 si no *
 /* --- partidas guardadas --- */
 enum { G_NO, G_BIEN, G_MAL };
 static struct { int estado, vuelos, fama; double t, fondos; } guardada[2];
-static int hueco_sano(int p, const u8 *lat, const u8 *nlat) { return p < NPIEZAS && lat[0] <= NPIEZAS && lat[1] <= NPIEZAS && nlat[0] <= 16 && nlat[1] <= 16; }
-static int plano_sano(const Plano *p) { if (p->n < 0 || p->n > MAXP || !memchr(p->nombre, 0, sizeof p->nombre)) return 0; for (int i = 0; i < p->n; i++) if (!hueco_sano(p->h[i].p, p->h[i].lat, p->h[i].nlat)) return 0; return 1; }
+static int plano_bien(const Plano *p) { Plano q = *p; return memchr(p->nombre, 0, sizeof p->nombre) && plano_sano(&q); }
 static int barco_sano(const Barco *b)
 {
     if (!b->usada) return 1;
     if (!memchr(b->nombre, 0, sizeof b->nombre) || b->v.n < 1 || b->v.n > MAXP || b->cuerpo < 0 || b->cuerpo >= NCUERPOS || b->estado < 0 || b->estado > S_PERDIDA || b->nexp < 0 || b->nexp > LEN(b->dat) || b->sas < 0 || b->sas >= NSAS) return 0;
     if (!isfinite(len(b->r) + len(b->vel) + len(b->w) + len(b->rf) + b->q.w + b->q.x + b->q.y + b->q.z + b->t0 + b->energia) || (b->estado == S_VUELO && len(b->r) < 1)) return 0;
-    for (int i = 0; i < b->v.n; i++) if (!hueco_sano(b->v.h[i].p, b->v.h[i].lat, b->v.h[i].nlat)) return 0;
+    Nave v = b->v; if (!nave_sana(&v)) return 0;
     for (int i = 0; i < 4; i++) if (b->piloto[i] > NPILOTOS) return 0;
     for (int i = 0; i < b->nexp; i++) if (b->dat[i].exp >= NEXP || b->dat[i].cuerpo >= NCUERPOS || b->dat[i].sit >= NSIT || b->dat[i].zona >= NZONAS) return 0;
     return 1;
 }
 static int partida_sana(const Partida *q)
 {
-    if (!isfinite(q->t) || q->t < 0 || !isfinite(q->fondos) || !isfinite(q->ciencia) || !isfinite(q->volumen) || q->nplanos < 0 || q->nplanos > NPLANOS || !plano_sano(&q->actual)) return 0;
-    for (int i = 0; i < NPLANOS; i++) if (!plano_sano(&q->planos[i])) return 0;
+    if (!isfinite(q->t) || q->t < 0 || !isfinite(q->fondos) || !isfinite(q->ciencia) || !isfinite(q->volumen) || q->nplanos < 0 || q->nplanos > NPLANOS || !plano_bien(&q->actual)) return 0;
+    for (int i = 0; i < NPLANOS; i++) if (!plano_bien(&q->planos[i])) return 0;
     for (int i = 0; i < NFLOTA; i++) if (!barco_sano(&q->flota[i])) return 0;
     for (int i = 0; i < NPILOTOS; i++) if (q->pil[i].estado > 3 || !memchr(q->pil[i].nombre, 0, sizeof q->pil[i].nombre)) return 0;
     for (int i = 0; i < NCON; i++) { const Contrato *c = &q->con[i]; if (c->activo && (c->tipo > CT_REGRESAR || c->cuerpo >= NCUERPOS || c->hito > LEN(q->hechos) || !isfinite(c->a + c->b) || (c->tipo == CT_CIENCIA && !(c->a >= 0 && c->a < NSIT)))) return 0; }
@@ -211,7 +210,7 @@ void base_cuadro(float dt)
     const float fx = 716, fw = 228, fy = 56; static const char *ti[N] = {"Hangar", "Plataforma", "Investigación", "Control de misión", "Seguimiento"};
     static const char *tx[N] = {"Elige un diseño o monta el tuyo pieza a pieza. Desde aquí mismo se lanza.", "No hay ninguna nave preparada. Pasa antes por el hangar.", "Cambia ciencia por piezas nuevas y consulta el archivo.", "Los encargos en marcha. Varios caben en un mismo vuelo.", "Tus naves siguen ahí fuera. Aquí las pilotas o las recuperas."};
     if (sel == RAMPA && pa.actual.n) {
-        caja(fx, fy, fw, 304, PANEL); texto(T_NOR, fx + 14, fy + 9, CREMA_, IZQ, "%s", corta(T_NOR, nom, fw - 28)); nave_mini(&nv, fx + 14, fy + 44, fw - 28, 152, reloj * .5); Etapa e[8]; int n = etapas(&nv, cuerpos[BRISA].g, e, 8), tri = 0; float dv = 0; for (int i = 0; i < n; i++) dv += e[i].dv; for (int i = 0; i < nv.n; i++) tri += piezas[nv.h[i].p].tripu;
+        caja(fx, fy, fw, 304, PANEL); texto(T_NOR, fx + 14, fy + 9, CREMA_, IZQ, "%s", corta(T_NOR, nom, fw - 28)); nave_mini(&nv, fx + 14, fy + 44, fw - 28, 152, reloj * .5); Etapa e[8]; int n = etapas(&nv, cuerpos[BRISA].g, e, 8), tri = nave_tripu(&nv); float dv = 0; for (int i = 0; i < n; i++) dv += e[i].dv;
         struct { const char *a, *b; u32 c; } l[4] = {{"Precio", pa.libre ? "Gratis" : fon(precio), pa.libre || pa.fondos >= precio ? ORO_ : ROJO_}, {"Masa", fmt("%.1f t", nave_masa(&nv, NULL, NULL, NULL)), CREMA_}, {"Delta-v total", fmt("%s m/s", fon(dv)), CREMA_}, {"Tripulación", tri ? fmt("%d", tri) : "Ninguna", CREMA_}};
         for (int i = 0; i < 4; i++) { texto(T_PEQ, fx + 14, fy + 206 + i * 23, GRIS_, IZQ, "%s", l[i].a); texto(T_PEQ, fx + fw - 14, fy + 206 + i * 23, l[i].c, DER, "%s", l[i].b); }
     } else if (ti[sel]) { float h = 54 + lineas(T_PEQ, tx[sel], fw - 28) * 21; caja(fx, fy, fw, h, PANEL); texto(T_NOR, fx + 14, fy + 9, CREMA_, IZQ, "%s", ti[sel]); parrafo(T_PEQ, fx + 14, fy + 42, fw - 28, 0xffd0c4b8u, tx[sel]); }
@@ -390,7 +389,7 @@ void contratos_cuadro(float dt)
 
 /* --- seguimiento --- */
 static const double ritmo[] = {0, 10, 60, 600, 3600, 21600, 216000};
-static float energia_max(const Nave *v) { float s = 0; for (int i = 0; i < v->n; i++) { if (piezas[v->h[i].p].cat == C_MANDO) s += piezas[v->h[i].p].extra; if (v->h[i].lat[1] == P_BAT + 1) s += piezas[P_BAT].extra * v->h[i].nlat[1]; } return s; }
+static float energia_max(const Nave *v) { return nave_energia(v); }
 static double lejos(const Barco *b, int f) { if (f < 0) return clampd(len(b->r) * 2.6, cuerpos[b->cuerpo].radio * 3, 1e11); double d = cuerpos[f].radio * 5; for (int i = 1; i < NCUERPOS; i++) if (cuerpos[i].padre == f && f != LUMBRE) d = fmax(d, cuerpos[i].a * 2.3); return f == LUMBRE ? cuerpos[BRISA].a * 2.7 : d; }
 static double cerca_de(const Barco *b) { return b->estado == S_VUELO ? clampd(len(b->r) * 5, cuerpos[b->cuerpo].radio * 5, 1e11) : cuerpos[b->cuerpo].radio * 5; }
 /* Giro con el que el cuerpo se ve por su lado iluminado. */
@@ -479,7 +478,7 @@ void informe_cuadro(float dt)
 typedef struct { const char *b, *s; } Tecla;
 static const Tecla t_vuelo[] = {{"{A}", "Cabeceo y guiñada"}, {"{<} {>}", "Alabeo: girar sobre el eje"}, {"{R}", "Más potencia. Dos veces: toda"}, {"{L}", "Menos potencia. Dos veces: corta"}, {"{X}", "Siguiente etapa"}, {"{C}", "Mantener el rumbo (SAS). Con {^} {v}: elegirlo"}, {"{O}", "Acciones: ciencia, patas, paneles…"}, {"{T}", "Mapa"}, {"{^} {v}", "Velocidad del tiempo"}, {"{B}", "Girar la cámara"}, {"{E}", "Zoom de la cámara"}, {"{S}", "Pausa"}};
 static const Tecla t_mapa[] = {{"{C}", "Crear o cambiar una maniobra"}, {"{X}", "Avanzar el tiempo hasta un punto"}, {"{^} {v}", "Velocidad del tiempo"}, {"{L} {R}", "Cambiar lo que hay en el centro"}, {"{A}", "Acercar y alejar"}, {"{B}", "Girar el mapa"}, {"{T}", "Volver a la nave"}, {"{S}", "Pausa"}};
-static const Tecla t_hangar[] = {{"{+}", "Elegir una pieza del catálogo"}, {"{A}", "Moverse por las piezas de la nave"}, {"{X}", "Poner la pieza"}, {"{C}", "Quitar la pieza"}, {"{L} {R}", "Deshacer y rehacer"}, {"{T}", "Opciones de la pieza y planos"}, {"{B}", "Girar y acercar la cámara"}, {"{E}", "Zoom"}, {"{S}", "Lanzar"}, {"{O}", "Volver al centro espacial"}};
+static const Tecla t_hangar[] = {{"{+}", "Elegir en el catálogo. Con una pieza: otro hueco, girar"}, {"{A}", "Mover el cursor o la pieza"}, {"{X}", "Coger y poner"}, {"{T}", "Opciones. Con una pieza: poner y repetir"}, {"{C}", "Quitar"}, {"{L} {R}", "Simetría. Sin pieza: deshacer y rehacer"}, {"{B}", "Girar la cámara"}, {"{E}", "Ajuste fino. Sin pieza: zoom"}, {"{S}", "Lanzar"}, {"{O}", "Cancelar o volver"}};
 void controles_cuadro(float dt)
 {
     enum { PG = 5 }; static const char *ti[PG] = {"Vuelo", "Mapa", "Hangar", "Llegar a órbita", "Volver a casa"}; static const struct { const Tecla *t; int n; } pt[3] = {{t_vuelo, LEN(t_vuelo)}, {t_mapa, LEN(t_mapa)}, {t_hangar, LEN(t_hangar)}}; static int p, vuelve;
