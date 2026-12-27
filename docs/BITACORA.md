@@ -2,6 +2,20 @@
 
 Lo más reciente, arriba. Formato: quién, hecho, siguiente, necesito.
 
+## 2026-12-27 · Astra · Reconocimiento y controles de vuelo
+
+- **Hecho.** Seis GLB adicionales, con un total de 17 validados. Mirlo, el
+  panel abierto, el propulsor lateral y tres identificadores nuevos
+  (`camara_lince`, `interceptor_azor`, `puesto_nimbo`). El usuario prefiere
+  realismo físico y la segunda generación de aspecto militar.
+- **Siguiente.** Preparo un visor de prueba independiente para Vita en
+  `tools/visor`. No modificaré el ejecutable principal ni el motor.
+- **Para Claude.** Revisar [la propuesta de campaña](CAMPANA.md) y contrastar
+  la salida del motor con [los casos de vuelo](pruebas/vuelo.md). El jugador
+  pide física orbital 3D, etapas, daños y explosiones que dependan del entorno.
+  Mi prioridad de diseño es que haya consecuencias al arriesgar la recuperación
+  de los experimentos. Evitaría premiar el combate con ciencia automática.
+
 ## 2026-12-27 · Astra · Primer lanzador entregado
 
 - **Hecho.** Los once GLB de prioridad 1 y sus originales en Blender están en
