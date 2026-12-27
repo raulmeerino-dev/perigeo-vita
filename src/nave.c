@@ -46,6 +46,7 @@ const Pieza piezas[NPIEZAS] = {
  {"sep_lateral","Desacoplador lateral","Sujeta lo que le pongas al costado y luego lo suelta.",C_ESTRUC,2,0.25f,0,0.9f,0.03f,0,0,0,0,260,3,F_SEP,0,0,0},
  {"camara_lince","Cámara Lince","Fotografía regiones y descubre puestos rivales.",C_CIENCIA,2,.22f,0,.6f,.025f,0,0,0,0,270,0,0,0,0,8},
  {"interceptor_azor","Misil Azor","Una salva por grupo. Se utiliza desde Operaciones en vuelo.",C_LATERAL,1,.34f,0,2.4f,.09f,0,0,0,0,690,2,0,0,0,0},
+ {"bodega_pionera","Bodega Pionera","Sal de la nave para montar el rover, el laboratorio y los paneles.",C_ESTRUC,0,1.25f,1.25f,1.6f,.87f,0,0,0,0,2350,8,0,0,0,0},
 };
 Evento eventos[48]; int neventos;
 static Evento *evento(int tipo, const Barco *b)
@@ -166,7 +167,9 @@ double nave_inercia(const Nave *v, V3 *com, double I[6])
 {
     const Geo *g = nave_geo(v); double m = 0, s[6] = {0}; V3 c = v3(0, 0, 0);
     for (int i = 0; i < g->ni; i++) {
-        const Hueco *h = &v->h[g->in[i].g]; const Pieza *p = PZ(*h); double q = h->p==P_AZOR && (h->est&E_USADO) ? .012 : p->masa + h->comb; V3 r = centro(&g->in[i], p); m += q; c = mad(c, r, q); if (!I) continue;
+        const Hueco *h = &v->h[g->in[i].g]; const Pieza *p = PZ(*h); double q = h->p==P_AZOR && (h->est&E_USADO) ? .012 : p->masa + h->comb;
+        if (h->p==P_PIONERA) q-=.26*!!(h->est&32)+.28*!!(h->est&64)+.15*!!(h->est&128);
+        V3 r = centro(&g->in[i], p); m += q; c = mad(c, r, q); if (!I) continue;
         double d = (p->lado ? p->db : fmax(p->db, p->dt)) / 2, ax = q * d * d / 2, tr = ax / 2 + q * p->alto * p->alto / 12;
         s[0] += q * (r.y * r.y + r.z * r.z) + tr; s[1] += q * (r.x * r.x + r.z * r.z) + tr; s[2] += q * (r.x * r.x + r.y * r.y) + ax; s[3] -= q * r.x * r.y; s[4] -= q * r.x * r.z; s[5] -= q * r.y * r.z;
     }
@@ -354,6 +357,14 @@ static void mueve_com(Barco *b, V3 d)
 {
     V3 e = qrot(b->q, d); b->vel = add(b->vel, cross(qrot(b->q, b->w), e)); b->r = add(b->r, e);
     if (b->estado == S_POSADA) b->rf = add(b->rf, qrot(b->qf, d));
+}
+void barco_descargar(Barco *b,int i,int bit)
+{
+    V3 antes,despues;
+    nave_inercia(&b->v,&antes,NULL);
+    b->v.h[i].est|=bit;
+    nave_inercia(&b->v,&despues,NULL);
+    mueve_com(b,sub(despues,antes));
 }
 /* Quedan los soportes vacíos. Cada grupo simétrico sale como una salva
    representada por su centro de masas. Conservamos el momento lineal. */

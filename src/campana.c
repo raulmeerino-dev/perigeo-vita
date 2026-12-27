@@ -1,7 +1,7 @@
 #include "campana.h"
 #include <stddef.h>
 #include "juego.h"
-#define VERSION 3   /* súbela si cambia el orden de piezas, cuerpos, técnicas o experimentos */
+#define VERSION 4   /* súbela si cambia el orden de piezas, cuerpos, técnicas o experimentos */
 #define FIRMA (0x50524730u + (VERSION << 24) + (u32)sizeof(Partida))
 #define AYUDA 2500  /* nadie se queda sin poder lanzar la nave más sencilla, de unos 1500 */
 Partida pa; Informe informe; static int embarcados; /* se ha lanzado algo desde el último repaso de la caja */
@@ -14,7 +14,7 @@ const Tec tecs[NTEC] = {
  {"Rumbo a la órbita", "Motor de vacío y tanque largo.", 40, {3, 2}, 3, 2},
  {"Vuelo estable", "Aletas móviles, cono y lateral grande.", 36, {3, -1}, 3, 0.4f},
  {"Energía a bordo", "Sonda, paneles solares y antena.", 55, {4, -1}, 3, 4},
- {"Posarse lejos", "Cabina Garza, patas y motor Colibrí.", 100, {5, -1}, 4, 2.6f},
+ {"Posarse lejos", "Cabina Garza, patas, motor Colibrí y bodega Pionera para montar un puesto en superficie.", 100, {5, -1}, 4, 2.6f},
  {"Ciencia orbital", "Semillas en órbita y magnetismo.", 110, {7, -1}, 4, 4},
  {"Cohetes pesados", "Diámetro grande y motor Titán.", 170, {6, 5}, 4, 1},
  {"Tripulación grande", "Cápsula Albatros y paracaídas laterales.", 180, {8, -1}, 5, 2.6f},
@@ -164,6 +164,13 @@ static int barco_ok(Barco *b)
 static int repara(Partida *q)
 {
     if (!isfinite(q->t) || q->t < 0 || !isfinite(q->fondos) || !isfinite(q->ciencia) || q->nplanos < 0 || q->nplanos > NPLANOS) return 0;
+    for (int i=0;i<NPUESTOS;i++) {
+        Puesto *p=q->puestos+i;
+        if (p->tipo<EX_ROVER || p->tipo>EX_SOL || p->cuerpo<=0 || p->cuerpo>=NCUERPOS ||
+            !finito(p->suelo) || fabs(len(p->suelo)-1)>.001 || !isfinite(p->rumbo) || !isfinite(p->bateria))
+            memset(p,0,sizeof *p);
+        else p->bateria=clampf(p->bateria,0,100);
+    }
     q->libre = !!q->libre; q->volumen = en_rango(q->volumen, 0, 1); if (!q->azar) q->azar = 1;
     if (q->fama < 0) q->fama = 0;
     if (q->ciencia < 0) q->ciencia = 0;
@@ -258,6 +265,17 @@ static Fichero *leer(int libre)
 {
     Fichero *f = malloc(sizeof *f); if (!f) return NULL;
     int n = plat_cargar(archivo(libre), f, sizeof *f); if ((n == (int)sizeof *f && f->no == ~f->crc && f->crc == suma(&f->p, sizeof f->p)) || n == (int)sizeof f->p) if (f->p.firma == FIRMA && repara(&f->p)) { f->p.libre = !!libre; planos_extra(&f->p); return f; }
+    /* 0.12 terminaba antes de los módulos de superficie. */
+    int base=(int)offsetof(Partida,puestos);
+    if ((n==base+8 || n==base) && f->p.firma==0x53524730u+(u32)base) {
+        u32 sello[2]={0};
+        if (n>base) memcpy(sello,(u8*)f+base,8);
+        if (n==base || (sello[0]==suma(f,base) && sello[1]==~sello[0])) {
+            memset(f->p.puestos,0,sizeof f->p.puestos);
+            f->p.firma=FIRMA;
+            if (repara(&f->p)) { f->p.libre=!!libre; planos_extra(&f->p); return f; }
+        }
+    }
     if (n==(int)sizeof(Partida11)+8 && f->p.firma==0x52524730u+sizeof(Partida11)) {
         u32 sello[2]; memcpy(sello,(u8*)f+sizeof(Partida11),8);
         if (sello[0]==suma(f,sizeof(Partida11)) && sello[1]==~sello[0]) {

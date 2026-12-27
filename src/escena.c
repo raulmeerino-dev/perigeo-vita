@@ -1,5 +1,6 @@
 #include "juego.h"
 #include "operaciones.h"
+#include "exterior.h"
 #include "escena.h"
 #include "terreno.h"
 static int tp[NCUERPOS], tnubes, tactitud; static VT *esf[2]; static u16 *esfi[2]; static int esfn[2], esfv[2]; static const int EU[2] = {28, 72}, EV[2] = {14, 36};
@@ -332,7 +333,8 @@ void escena_vuelo(const Barco *b, double t, Vista *vi, int precarga)
 {
     tic(); preparar(); int c = b->cuerpo; V3 up = norm(b->r), sol = dir_sol(c, b->r, t), es = norm(cross(v3(0, 0, 1), up)), no = cross(up, es);
     V3 h = add(mul(es, cos(vi->giro)), mul(no, sin(vi->giro))), mira = norm(add(mul(h, cos(vi->alza)), mul(up, -sin(vi->alza)))); if (sacudida > 0) mira = norm(add(mira, azv(.018f * sacudida)));
-    V3 pos = mad(b->r, mira, -vi->dist); const Cuerpo *k = &cuerpos[c]; double alt = len(pos) - k->radio; if (alt < 9000 && hay_terreno(c)) { double s = suelo(c, a_fijo(c, norm(pos), t)) + 1.8; if (alt < s) { pos = mul(norm(pos), k->radio + s); alt = s; mira = norm(sub(b->r, pos)); } }
+    V3 foco=b==&act && eva_activa()?eva_foco():b->r;
+    V3 pos = mad(foco, mira, -vi->dist); const Cuerpo *k = &cuerpos[c]; double alt = len(pos) - k->radio; if (alt < 9000 && hay_terreno(c)) { double s = suelo(c, a_fijo(c, norm(pos), t)) + 1.8; if (alt < s) { pos = mul(norm(pos), k->radio + s); alt = s; mira = norm(sub(foco, pos)); } }
     float ce = clampf(vi->dist * .06f, .3f, 40); Cam lej = camara(pos, mira, up, .95f, .05f, 5000), cer = camara(pos, mira, up, .95f, ce, 290000);
     /* entre 36 y 52 km el terreno se funde sobre la esfera con textura */
     float f = hay_terreno(c) ? 1 - suave(36000, 52000, alt) : 0; fondo(&lej, c, pos, t, sol, f < 1); Luz l = luz_de(c, b->r, sol);
@@ -343,6 +345,7 @@ void escena_vuelo(const Barco *b, double t, Vista *vi, int precarga)
         V3 vs = barco_vsup(b); double ve = len(vs), rho = densidad(c, len(b->r) - k->radio); if (ve > 900 && rho > 1e-5) { float q = clampf(sqrt(rho) * pow(ve / 1000, 3) * .32, 0, 1); if (q > .03f) plasma(&cer, b, pos, mul(vs, 1 / ve), q); } }
     for (int i = 0; i < NFLOTA; i++) if (pa.flota[i].usada && pa.flota[i].cuerpo == c) { Barco *o = &pa.flota[i]; if (o->estado == S_POSADA) barco_posado(o, t); V3 d = sub(o->r, pos); if (len(d) < 12000) nave_dib(&o->v, d, o->q, &cer, l, -1, o->patas, o->solares, 0, 0, 0); }
     for (int i = 0; i < LEN(restos); i++) if (restos[i].usado) { Resto *r = &restos[i]; nave_dib(&r->n, sub(r->p, pos), r->q, &cer, l, -1, 0, 0, 0, 1, 0); }
+    eva_dib(b,&cer,pos,l,t);
     if (en_vuelo && b==&act) op_escena(b,t,&cer,pos,l);
     particulas(&cer, pos, clampf(l.luz + l.amb, 0, 1)); plat_estado(0, 0, 0);
 }

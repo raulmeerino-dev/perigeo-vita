@@ -11,11 +11,14 @@ extern const char *situaciones[NSIT];
 enum { CT_ALTURA, CT_ESPACIO, CT_ORBITA, CT_VOLVER, CT_PASAR, CT_POSAR, CT_SATELITE, CT_CIENCIA, CT_VELOCIDAD, CT_REGRESAR };
 typedef struct { u8 activo, tipo, cuerpo, hito; float a, b; int pago, cien, rep; u32 barco; } Contrato; /* hito + 1 si es de la historia */
 typedef struct { char nombre[14]; u8 estado; u16 vuelos; } Piloto;                                    /* 0 vacío, 1 libre, 2 volando, 3 perdido */
+enum { EX_ROVER=1, EX_LAB, EX_SOL, NPUESTOS=24 };
+typedef struct { V3 suelo; double rumbo; int tipo,cuerpo; float bateria; int analizado; } Puesto;
 typedef struct {
     u32 firma; int libre; double t; double fondos; float ciencia; int fama;
     u8 tec[NTEC], hechos[32]; u8 hecho[NEXP][NCUERPOS][NSIT][NZONAS];
     Contrato con[NCON]; Piloto pil[NPILOTOS]; Barco flota[NFLOTA]; Plano planos[NPLANOS]; int nplanos;
     u32 azar; int vuelos; Plano actual; int fase_ayuda, hangar; float volumen; /* hangar: 0 sin elegir, 1 fácil, 2 libre */
+    Puesto puestos[NPUESTOS]; /* coordenadas fijas respecto al astro, incluso sin nave */
 } Partida;
 extern Partida pa;
 typedef struct { char linea[12][72]; int n; double fondos; float ciencia; int fama; } Informe;

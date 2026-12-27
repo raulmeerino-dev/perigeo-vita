@@ -2,6 +2,7 @@
 #include "../src/juego.h"
 #include "host.h"
 #include "plataforma.h"
+#include "../src/exterior.h"
 #include "../src/operaciones.h"
 #include <assert.h>
 #include <sys/stat.h>
@@ -100,6 +101,16 @@ int main(int argc,char **argv)
         for (int i=0;i<act.v.n;i++) if (act.v.h[i].p==P_AZOR) grupos++;
         assert(en_vuelo && grupos==2 && act.solares && act.energia>0);
         puts("OK: Bastión desde el hangar, ascenso, órbita, guardado y reanudación");
+        return 0;
+    }
+    if (argc>1 && !strcmp(argv[1],"eva")) {
+        assert(eva_permitida());
+        pulsa(B_CIRC); pulsa(B_CRUZ); cuadros(10); assert(eva_activa());
+        foto("paseo");
+        en.ly=-1; cuadros(35); en.ly=0; cuadros(35);
+        assert(len(sub(eva_foco(),act.r))>4); foto("paseo2");
+        pulsa(B_CUAD); cuadros(170); pulsa(B_CIRC); assert(!eva_activa() && act.piloto[0]);
+        puts("OK: salida en órbita, propulsión, cable y regreso");
         return 0;
     }
     en.toque_nuevo=en.toque=1; en.tx=480; en.ty=464; cuadros(1); en.toque=0; cuadros(1);
