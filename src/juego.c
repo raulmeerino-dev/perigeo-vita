@@ -2,7 +2,7 @@
 #include "juego.h"
 #include <stdarg.h>
 int juego_salir, pantalla_antes = PT_TITULO, pantalla_nueva = 1; double reloj; /* pantalla_nueva: primer cuadro de la pantalla */
-static int pantalla = PT_TITULO, sigue = -1; static float fundido = 1;
+int pantalla = PT_TITULO; static int sigue = -1; static float fundido = 1;
 static struct { char s[200]; u32 c; float t; } av[4];
 void ir_a(int p) { if (sigue < 0) sigue = p; }
 void aviso(u32 c, const char *f, ...) { char s[200]; va_list a; va_start(a, f); vsnprintf(s, sizeof s, f, a); va_end(a); for (int i = 0; i < 4; i++) if (av[i].t > 0 && !strcmp(av[i].s, s)) { av[i].t = 4.5f; return; } memmove(&av[1], &av[0], sizeof av[0] * 3); snprintf(av[0].s, sizeof av[0].s, "%s", s); av[0].c = c; av[0].t = 4.5f; }
