@@ -334,7 +334,7 @@ static int selector(float dt)
 {
     if (hud.rueda_tactil) {
         int s = -1;
-        if (toque_breve(744,81,202,43)) act.objetivo = (cuerpo_objetivo(&act)+1)%NCUERPOS+1;
+        if (toque_breve(744,81,202,43)) op_ciclar(&act);
         else if (toque_breve(744,124,202,32)) s = SAS_OBJ;
         else if (toque_breve(744,156,202,31)) s = SAS_OPOST;
         else if (toque_breve(744,187,202,46)) act.referencia = (act.referencia+1)%3;
@@ -370,7 +370,7 @@ static int selector(float dt)
         return 1;
     }
     hud.demora += dt;
-    if (en.nue & B_L) act.objetivo = (cuerpo_objetivo(&act) + 1) % NCUERPOS + 1;
+    if (en.nue & B_L) op_ciclar(&act);
     if (en.nue & B_R) act.referencia = (act.referencia + 1) % 3;
     if (en.nue & (B_L | B_R)) hud.demora = .25f;
     int d = !!(en.rep & B_ABA) - !!(en.rep & B_ARR);
@@ -429,7 +429,8 @@ static void dib_selector(void)
     texto(T_TIT, x, y - 34, CREMA_, CEN, "SAS");
     texto(T_PEQ, x, y + 5, TURQ_, CEN, "%s", nombre_sas[act.sas]);
     vidrio(744, 81, 202, 152);
-    texto(T_NOR, 757, 91, CREMA_, IZQ, "{L}  %s", cuerpos[cuerpo_objetivo(&act)].nombre);
+    const char *blanco=op_rumbo(&act,pa.t,NULL);
+    texto(blanco?T_PEQ:T_NOR,757,91,blanco?CORAL_:CREMA_,IZQ,"{L}  %s",blanco?blanco:cuerpos[cuerpo_objetivo(&act)].nombre);
     texto(T_PEQ, 757, 129, hud.elegido == SAS_OBJ ? ORO_ : GRIS_, IZQ, "{>}  Objetivo");
     texto(T_PEQ, 757, 157, hud.elegido == SAS_OPOST ? ORO_ : GRIS_, IZQ, "{<}  Antiobjetivo");
     texto(T_PEQ, 757, 196, TURQ_, IZQ, "{R}  %s", act.referencia == REF_ORB ? "Órbita" : act.referencia == REF_SUP ? "Superficie" : "Automático");
@@ -1059,7 +1060,13 @@ void vuelo_cuadro(float dt)
         if (eva_activa() && eva_paso(pa.t-previo)) {
             sucio=1; suelta_x=1; guarda_vuelo(); aviso(TURQ_,"De vuelta a bordo");
         }
-        if (op_avanza(&act,pa.t)) guarda_vuelo();
+        if (op_avanza(&act,pa.t)) {
+            if (act.objetivo>NCUERPOS && !op_rumbo(&act,pa.t,NULL)) {
+                act.objetivo=0;
+                if (act.sas==SAS_OBJ || act.sas==SAS_OPOST) pon_sas(SAS_FIJO);
+            }
+            guarda_vuelo();
+        }
         if (!sana()) { act = buena; act.w = v3(0, 0, 0); act.gas = act.empuje = 0; pa.t = t_buena; neventos = 0; sucio = 1; }   /* nunca se sigue con números rotos */
         t_tray += dt; int cambia = act.estado == S_VUELO && (act.empuje > 0 || act.qdin > .5 || (alt_mar() < techo(act.cuerpo) && !barco_en_railes(&act))); if (cambia && t_tray > (mapa || act.nodo ? .3f : 1)) sucio = 1;
         if (nt && act.estado == S_VUELO && tr[0].cuerpo == act.cuerpo) { tr[0].r = act.r; tr[0].v = act.vel; tr[0].t0 = pa.t; tr[0].o = orbita(cuerpos[act.cuerpo].mu, act.r, act.vel); if (tr[0].fin == FIN_NADA && !solapa) tr[0].t1 = pa.t + (isfinite(tr[0].o.per) ? tr[0].o.per : 1e9); else if (pa.t > tr[0].t1 + 5 && t_tray > .5f) sucio = 1; }
@@ -1078,6 +1085,7 @@ void vuelo_cuadro(float dt)
     } else if (mapa) {
         mapa_dib(&o);
         if (!edita && !listado) {
+            eva_mapa(vmapa.foco<0?act.cuerpo:vmapa.foco);
             op_mapa(&act,pa.t);
             if (!act.nodo) op_hud(&act,1);
         }

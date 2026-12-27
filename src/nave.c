@@ -1,4 +1,5 @@
 #include "nave.h"
+#include "operaciones.h"
 #define G0 9.80665
 const char *categorias[NCATS] = {"Mando", "Tanques", "Motores", "Estructura", "Laterales", "Ciencia"};
 const char *nombre_sas[NSAS] = {"Manual", "Estable", "Progrado", "Retrógrado", "Normal", "Antinormal", "Radial fuera", "Radial dentro", "Maniobra", "Objetivo", "Antiobjetivo"};
@@ -516,7 +517,8 @@ V3 barco_objetivo(const Barco *b, double t, int s)
     if (s == SAS_RETRO && sup && vm < 4) return dot(v, b->r) >= 0 ? arriba(b) : norm(sub(mul(arriba(b), 4 - vm), v));
     switch (s) {
     case SAS_OBJ: case SAS_OPOST: {
-        V3 d = sub(sub(cuerpo_abs(cuerpo_objetivo(b), t), cuerpo_abs(b->cuerpo, t)), b->r);
+        V3 d;
+        if (!op_rumbo(b,t,&d)) d=sub(sub(cuerpo_abs(cuerpo_objetivo(b),t),cuerpo_abs(b->cuerpo,t)),b->r);
         return mul(norm(d), s == SAS_OBJ ? 1 : -1);
     }
     case SAS_PRO: return p; case SAS_RETRO: return mul(p, -1); case SAS_NORMAL: return n; case SAS_ANTI: return mul(n, -1);

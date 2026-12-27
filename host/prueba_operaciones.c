@@ -89,7 +89,10 @@ int main(void)
     assert(barco_guardar_flota(&b)==0); toca(122,238); pulsa(B_CRUZ); foto("bastion");
     assert(partida_cargar(1)); pulsa(B_TRI); cuadros(18); assert(en_vuelo);
     cuadros(122); foto("estacion"); float m=nave_masa(&act.v,NULL,NULL,NULL);
-    assert(op_empezar(&act,0)); cuadros(6); foto("salva"); cuadros(460);
+    op_ciclar(&act); V3 d;
+    assert(op_rumbo(&act,pa.t,&d) && dot(norm(d),barco_objetivo(&act,pa.t,SAS_OBJ))>.999);
+    assert(op_empezar(&act,0)); cuadros(6); foto("salva");
+    pulsa(B_TRI); cuadros(5); foto("intercepcion"); pulsa(B_TRI); cuadros(460);
     assert(nave_masa(&act.v,NULL,NULL,NULL)<m && !op_en_curso());
     assert(partida_cargar(1) && pa.flota[0].usada);
     int usados=0;
@@ -98,6 +101,14 @@ int main(void)
         if (h->p==P_AZOR && (h->est&E_USADO)) usados++;
     }
     assert(usados==1 && (pa.fase_ayuda&(1<<25)));
-    puts("OK: campaña, ciencia, silo, abordajes, Nix y plataforma persistente");
+    /* Una suelta libre desde órbita circular no puede bajar a la base por arte de magia. */
+    partida_nueva(1); pa.hechos[OP_INICIO]=1;
+    barco_en_rampa(&b,pa.planos+6,pa.t); b.estado=S_VUELO; b.t0=0;
+    op_contacto(1,pa.t,&r,&v); b.r=mul(norm(r),cuerpos[BRISA].radio+70000);
+    b.vel=mul(norm(v),sqrt(cuerpos[BRISA].mu/len(b.r)));
+    assert(op_empezar(&b,1));
+    pa.t+=181; op_avanza(&b,pa.t);
+    assert(!op_en_curso() && op_actual()==1 && !op_empezar(&b,0));
+    puts("OK: campaña, ciencia, silo, abordajes, Nix, plataforma y caída libre");
     return 0;
 }

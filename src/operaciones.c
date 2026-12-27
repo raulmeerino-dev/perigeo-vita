@@ -13,8 +13,8 @@ static const Orden orden[]={
     {"Silencio de radio","Puesto Nimbo","Las imágenes confirman una estación de escucha. Inutilízala con una salva Azor.","Cernícalo",ATAQUE,BRISA,0,115,0,4600,14,.045},
     {"Huella de hielo","Satélite Velo","El puesto enviaba datos a un repetidor. Usa Lince para identificarlo desde el espacio.","Gavilán",FOTO,BRISA,104,300,1,7100,25,1.3},
     {"Cielo cerrado","Satélite Velo","Interrumpe las transmisiones de Velo. Lanza una salva Azor cuando entre en alcance.","Gavilán",ATAQUE,BRISA,104,225,2,9800,38,1.3},
-    {"Carga fantasma","Carguero Mota","Aborda el carguero con una lanzadera tripulada. Elige entre robar los planos del motor o recuperar su carga.","Gavilán",ABORDAJE,BRISA,118,75,3,15500,40,2.1},
-    {"La ruta de Nix","Transporte Sable","Sable abastece la colonia rival. Aborda la nave para apoderarte de su archivo de rutas o de sus reservas.","Argos",ABORDAJE,BRISA,162,65,4,21000,60,4.4},
+    {"Carga fantasma","Carguero Mota","Aborda el carguero con una lanzadera tripulada. Elige entre robar los planos del motor o recuperar su carga.","Gavilán",ABORDAJE,BRISA,118,8,3,15500,40,2.1},
+    {"La ruta de Nix","Transporte Sable","Sable abastece la colonia rival. Aborda la nave para apoderarte de su archivo de rutas o de sus reservas.","Argos",ABORDAJE,BRISA,162,7,4,21000,60,4.4},
     {"Cara oculta","Estación Umbral","La ruta termina en Nix. Fotografía la antena de Umbral con Lince durante un sobrevuelo bajo.","Gavilán",FOTO,GUIJA,0,140,5,32000,90,.85},
     {"Última señal","Estación Umbral","Regresa a Umbral con un Azor y destruye el último enlace de la red Nimbo.","Gavilán",ATAQUE,GUIJA,0,105,5,51000,145,.85},
     {"Defensa","Radar Coral","","",ATAQUE,BRISA,0,180,0,0,0,-.16},
@@ -150,8 +150,12 @@ static const char *impedimento(const Barco *b,const Orden *o,double t,int lanzad
     if (o->tipo==FOTO && pieza(b,P_LINCE)<0) return "Falta Lince";
     if (o->tipo==ATAQUE && !nave_tripu(&b->v) && !tiene(2)) return "Intercepción orbital";
     if (o->tipo==ATAQUE && !lanzado && pieza(b,P_AZOR)<0) return "Falta Azor";
-    if (o->tipo==ATAQUE && !lanzado && !nave_tripu(&b->v) && !op_plataforma(b))
-        return "Revisa la plataforma";
+    if (o->tipo==ATAQUE && !lanzado && !nave_tripu(&b->v)) {
+        if (pieza(b,P_ANT)<0) return "Falta antena";
+        if (pieza(b,P_BAT)<0) return "Falta batería";
+        if (pieza(b,P_SOLAR)<0) return "Faltan paneles";
+        if (!op_plataforma(b)) return "Estabiliza la órbita";
+    }
     if (o->tipo==ABORDAJE && (!nave_tripu(&b->v) || !nave_marca(&b->v,F_ANTENA))) return "Faltan piloto o antena";
     double h=altura_local(b->cuerpo,b->r,t);
     if (o->alt && h<cuerpos[b->cuerpo].atm) return "Sal al espacio";
@@ -163,12 +167,29 @@ static const char *impedimento(const Barco *b,const Orden *o,double t,int lanzad
     if (altura_local(b->cuerpo,mad(b->r,d,f),t)<-1) return "Sin visibilidad";
     if (!o->alt) for (int j=1;j<8;j++)
         if (altura_local(b->cuerpo,mad(b->r,d,j/8.),t)<0) return "Terreno interpuesto";
-    if (o->tipo==ABORDAJE && len(sub(v,b->vel))>260) return "Iguala velocidad";
+    if (o->tipo==ABORDAJE && len(sub(v,b->vel))>30) return "Iguala velocidad";
     return NULL;
 }
 static int equipado(const Barco *b)
 {
     return pieza(b,P_LINCE)>=0 || pieza(b,P_AZOR)>=0 || (nave_tripu(&b->v) && nave_marca(&b->v,F_ANTENA));
+}
+/* Se guarda la identidad del contacto, para no orientar la nave al blanco
+   siguiente al completar una operación. Los primeros índices son planetas. */
+const char *op_rumbo(const Barco *b,double t,V3 *d)
+{
+    int id=(int)b->objetivo-NCUERPOS-1;
+    if (id<0 || id>=LEN(orden) || id!=objetivo() || b->cuerpo!=orden[id].astro) return NULL;
+    if (d) { V3 r,v; op_contacto(id,t,&r,&v); *d=sub(r,b->r); }
+    return orden[id].nombre;
+}
+void op_ciclar(Barco *b)
+{
+    int id=objetivo();
+    if ((!b->objetivo || b->objetivo==NCUERPOS) && id<LEN(orden) && b->cuerpo==orden[id].astro && equipado(b))
+        b->objetivo=NCUERPOS+1+id;
+    else if (b->objetivo>NCUERPOS) b->objetivo=1;
+    else b->objetivo=(cuerpo_objetivo(b)+1)%NCUERPOS+1;
 }
 const char *op_accion(const Barco *b,int alternativa)
 {
@@ -497,9 +518,18 @@ void op_mapa(const Barco *b,double t)
 {
     int id=objetivo(); V3 r,v;
     if (!op_contacto(id,t,&r,&v) || (!equipado(b) && !op_en_curso()) || b->cuerpo!=orden[id].astro) return;
-    float x,y,a,d;
-    if (!mapa_punto(b->cuerpo,r,&x,&y)) return;
-    if (op_en_curso() && mapa_punto(b->cuerpo,transito(r,t),&a,&d)) {
+    float x=0,y=0,a=0,d=0;
+    if (orden[id].alt) {
+        int previo=0;
+        for (int j=0;j<=96;j++) {
+            V3 q=rotz(r,j*(2*M_PI/96));
+            int visible=mapa_punto(b->cuerpo,q,&x,&y);
+            if (visible && previo && j%3) linea(a,d,x,y,1.3f,0x985881ef);
+            previo=visible; a=x; d=y;
+        }
+    }
+    int visible_obj=mapa_punto(b->cuerpo,r,&x,&y);
+    if (op_en_curso() && orden[id].tipo!=FOTO && mapa_punto(b->cuerpo,transito(r,t),&a,&d)) {
         disco(a,d,5,ORO_);
         if (orden[id].tipo==ATAQUE) {
             Capsula copia=carga;
@@ -512,8 +542,9 @@ void op_mapa(const Barco *b,double t)
                 if (fin) break;
                 antes=visible;
             }
-        } else linea(a,d,x,y,2,ORO_);
+        } else if (visible_obj) linea(a,d,x,y,2,ORO_);
     }
+    if (!visible_obj) return;
     marco(x-9,y-9,18,18,2,CORAL_); disco(x,y,3,CORAL_);
     texto(T_PEQ,clampf(x,95,865),y+11,CORAL_,CEN,"%s",orden[id].nombre);
 }
@@ -533,7 +564,8 @@ void op_hud(const Barco *b,int mapa)
     panel(x,y,216,alto);
     rect(x,y,3,alto,efecto?TURQ_:CORAL_);
     texto(T_PEQ,x+12,y+5,CREMA_,IZQ,"%s",o->nombre);
-    texto(T_PEQ,x+204,y+5,ORO_,DER,"%.1f km",len(sub(r,disparo?carga.r:b->r))*.001);
+    double km=len(sub(r,disparo?carga.r:b->r))*.001;
+    texto(T_PEQ,x+204,y+5,ORO_,DER,km>=100?"%.0f km":"%.1f km",km);
     if (accion || efecto) {
         float p=efecto?1:clampf((pa.t-curso.inicio)/(curso.fin-curso.inicio),0,1);
         if (disparo) p=clampf(1-len(sub(r,carga.r))/fmax(1,len(sub(r,curso.salida))),0,1);
@@ -551,7 +583,7 @@ void op_hud(const Barco *b,int mapa)
             (o->tipo==ATAQUE?(curso.botin?"Caída libre":"Azor en vuelo"):o->tipo==FOTO?"Reconociendo":"Abordando"));
         rect(x+8,y+157,200*p,3,TURQ_);
     } else {
-        if (o->tipo==ABORDAJE) texto(T_PEQ,x+12,y+30,GRIS_,IZQ,"Relativa   %.0f / 260 m/s",len(sub(v,b->vel)));
+        if (o->tipo==ABORDAJE) texto(T_PEQ,x+12,y+30,GRIS_,IZQ,"Relativa   %.0f / 30 m/s",len(sub(v,b->vel)));
         else if (o->tipo==ATAQUE) texto(T_PEQ,x+12,y+30,GRIS_,IZQ,"%.0f km   ·   Salvas   %d",alcance(o)*.001,salvas(b));
         else texto(T_PEQ,x+12,y+30,GRIS_,IZQ,"Alcance   %.0f km",alcance(o)*.001);
         texto(T_PEQ,x+12,y+56,f?ORO_:TURQ_,IZQ,"%s",f?f:"{O} Acciones");

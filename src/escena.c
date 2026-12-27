@@ -473,6 +473,12 @@ void esfera_actitud(const Barco *b, double t, float x, float y, float r)
         if (i == 6) { tri2(a, c - s * 1.3f, a - s, c, a + s, c, k); tri2(a, c + s * 1.3f, a - s, c, a + s, c, k); disco(a, c, s * .4f, 0xff20140eu); continue; }
         if (i == 2) { linea(a - s, c + s * .7f, a, c - s, 2.4f, k); linea(a, c - s, a + s, c + s * .7f, 2.4f, k); linea(a - s, c + s * .7f, a + s, c + s * .7f, 2.4f, k); continue; } if (i == 3) { linea(a - s, c - s * .7f, a, c + s, 2.4f, k); linea(a, c + s, a + s, c - s * .7f, 2.4f, k); linea(a - s, c - s * .7f, a + s, c - s * .7f, 2.4f, k); continue; }
         arco(a, c, s * .75f, s * .75f + 2.4f, 0, 6.2832f, k); if (i == 0) { disco(a, c, 2, k); linea(a - s * 1.6f, c, a - s * .8f, c, 2.4f, k); linea(a + s * .8f, c, a + s * 1.6f, c, 2.4f, k); linea(a, c - s * 1.6f, a, c - s * .8f, 2.4f, k); } if (i == 1) { linea(a - s * .5f, c - s * .5f, a + s * .5f, c + s * .5f, 2.4f, k); linea(a + s * .5f, c - s * .5f, a - s * .5f, c + s * .5f, 2.4f, k); } if (i == 4) for (int j = 0; j < 4; j++) { float an = .785f + j * 1.571f; linea(a + cosf(an) * s * .8f, c + sinf(an) * s * .8f, a + cosf(an) * s * 1.5f, c + sinf(an) * s * 1.5f, 2.2f, k); } if (i == 5) disco(a, c, s * .35f, k); }
+    V3 contacto;
+    if (op_rumbo(b,t,&contacto)) {
+        V3 q=qrot(iq,norm(contacto));
+        if (q.z<0) q=norm(v3(q.x,q.y,0));
+        marco(x-q.x*r*.92f-6,y-q.y*r*.92f-6,12,12,2,CORAL_);
+    }
     linea(x - r * .34f, y, x - r * .13f, y, 3.4f, ORO_); linea(x + r * .13f, y, x + r * .34f, y, 3.4f, ORO_); linea(x - r * .13f, y, x, y + r * .10f, 3.4f, ORO_); linea(x, y + r * .10f, x + r * .13f, y, 3.4f, ORO_); disco(x, y, 2.4f, ORO_); d2_fin();
 }
 
