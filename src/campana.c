@@ -1,7 +1,9 @@
 #include "campana.h"
 #include <stddef.h>
 #include "juego.h"
-#define VERSION 4   /* súbela si cambia el orden de piezas, cuerpos, técnicas o experimentos */
+/* El identificador de pareja ocupa relleno del barco de 0.13. */
+_Static_assert(sizeof(Barco)==((offsetof(Barco,enlace)+7)&~(size_t)7),"tamaño del barco anterior");
+#define VERSION 5   /* súbela si cambia el orden de piezas, cuerpos, técnicas o experimentos */
 #define FIRMA (0x50524730u + (VERSION << 24) + (u32)sizeof(Partida))
 #define AYUDA 2500  /* nadie se queda sin poder lanzar la nave más sencilla, de unos 1500 */
 Partida pa; Informe informe; static int embarcados; /* se ha lanzado algo desde el último repaso de la caja */
@@ -13,7 +15,7 @@ const Tec tecs[NTEC] = {
  {"Medir el aire", "Barómetro y baterías.", 14, {2, -1}, 2, 4},
  {"Rumbo a la órbita", "Motor de vacío y tanque largo.", 40, {3, 2}, 3, 2},
  {"Vuelo estable", "Aletas móviles, cono y lateral grande.", 36, {3, -1}, 3, 0.4f},
- {"Energía a bordo", "Sonda, paneles solares y antena.", 55, {4, -1}, 3, 4},
+ {"Energía a bordo", "Sonda, paneles solares, antena y puerto Nexo.", 55, {4, -1}, 3, 4},
  {"Posarse lejos", "Cabina Garza, patas, motor Colibrí y bodega Pionera para montar un puesto en superficie.", 100, {5, -1}, 4, 2.6f},
  {"Ciencia orbital", "Semillas en órbita y magnetismo.", 110, {7, -1}, 4, 4},
  {"Cohetes pesados", "Diámetro grande y motor Titán.", 170, {6, 5}, 4, 1},
@@ -171,6 +173,7 @@ static int repara(Partida *q)
             memset(p,0,sizeof *p);
         else p->bateria=clampf(p->bateria,0,100);
     }
+    if (!isfinite(q->observacion) || q->observacion<0 || q->observacion>12) q->observacion=0;
     q->libre = !!q->libre; q->volumen = en_rango(q->volumen, 0, 1); if (!q->azar) q->azar = 1;
     if (q->fama < 0) q->fama = 0;
     if (q->ciencia < 0) q->ciencia = 0;
@@ -184,6 +187,15 @@ static int repara(Partida *q)
     /* Un piloto solo está de viaje si va en alguna nave, y en una sola. */
     int va[NPILOTOS] = {0};
     for (int i = 0; i < NFLOTA; i++) { Barco *b = &q->flota[i]; if (!b->usada) continue; if (!barco_ok(b)) { memset(b, 0, sizeof *b); continue; } for (int k = 0; k < 4; k++) if (b->piloto[k] && (va[b->piloto[k] - 1]++ || !q->pil[b->piloto[k] - 1].nombre[0])) b->piloto[k] = 0; }
+    for (int i=0;i<NFLOTA;i++) {
+        Barco *b=q->flota+i; if (!b->usada || !b->enlace) continue;
+        int n=0;
+        for (int j=0;j<NFLOTA;j++) {
+            Barco *o=q->flota+j;
+            if (o->usada && o->enlace==b->enlace && o->cuerpo==b->cuerpo && o->estado==S_VUELO) n++;
+        }
+        if (n!=2 || b->enlace>NFLOTA || b->estado!=S_VUELO) b->enlace=0;
+    }
     for (int i = 0; i < NPILOTOS; i++) { Piloto *p = &q->pil[i]; p->nombre[sizeof p->nombre - 1] = 0; if (p->estado > 3 || !p->nombre[0]) memset(p, 0, sizeof *p); else if (va[i]) p->estado = 2; else if (p->estado == 2) p->estado = 1; }
     return 1;
 }
@@ -256,6 +268,7 @@ static int convertir11(Partida *d,const Partida11 *q)
                 h->comb=x->lcomb; if (x->est&4) h->est|=E_ENC;
             } else if ((piezas[h->p].marcas&F_PARA) && (x->est&8)) h->est|=E_ABIERTO;
         }
+        v->enlace=0;
         if (!barco_ok(v)) return 0;
     }
     return 1;
@@ -265,13 +278,15 @@ static Fichero *leer(int libre)
 {
     Fichero *f = malloc(sizeof *f); if (!f) return NULL;
     int n = plat_cargar(archivo(libre), f, sizeof *f); if ((n == (int)sizeof *f && f->no == ~f->crc && f->crc == suma(&f->p, sizeof f->p)) || n == (int)sizeof f->p) if (f->p.firma == FIRMA && repara(&f->p)) { f->p.libre = !!libre; planos_extra(&f->p); return f; }
-    /* 0.12 terminaba antes de los módulos de superficie. */
-    int base=(int)offsetof(Partida,puestos);
-    if ((n==base+8 || n==base) && f->p.firma==0x53524730u+(u32)base) {
+    /* Importaciones por prefijo. La 0.13 termina después de los puestos. */
+    int base12=offsetof(Partida,puestos),base13=offsetof(Partida,logros);
+    int base=f->p.firma==0x54524730u+(u32)base13?base13:base12;
+    if ((n==base+8 || n==base) && (base==base13 || f->p.firma==0x53524730u+(u32)base12)) {
         u32 sello[2]={0};
         if (n>base) memcpy(sello,(u8*)f+base,8);
         if (n==base || (sello[0]==suma(f,base) && sello[1]==~sello[0])) {
-            memset(f->p.puestos,0,sizeof f->p.puestos);
+            memset((u8*)&f->p+base,0,sizeof f->p-base);
+            for (int i=0;i<NFLOTA;i++) f->p.flota[i].enlace=0;
             f->p.firma=FIRMA;
             if (repara(&f->p)) { f->p.libre=!!libre; planos_extra(&f->p); return f; }
         }

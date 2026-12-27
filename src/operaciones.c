@@ -1,3 +1,4 @@
+#include "nexo.h"
 /* Frente de Nimbo. El tiempo, los vuelos y el presupuesto son los de la agencia. */
 #include "juego.h"
 #include "operaciones.h"
@@ -178,6 +179,7 @@ static int equipado(const Barco *b)
    siguiente al completar una operación. Los primeros índices son planetas. */
 const char *op_rumbo(const Barco *b,double t,V3 *d)
 {
+    if (b->objetivo>=128) return nexo_rumbo(b,d);
     int id=(int)b->objetivo-NCUERPOS-1;
     if (id<0 || id>=LEN(orden) || id!=objetivo() || b->cuerpo!=orden[id].astro) return NULL;
     if (d) { V3 r,v; op_contacto(id,t,&r,&v); *d=sub(r,b->r); }

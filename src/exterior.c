@@ -1,3 +1,4 @@
+#include "nexo.h"
 /* Actividad extravehicular. El vehículo y la flota avanzan en vuelo.c.
    En órbita el traje tiene su propio estado inercial. En superficie se usa
    la dirección planetocéntrica fija para que el terreno gire con la base. */
@@ -65,6 +66,7 @@ void eva_salir(int piloto)
     act.gas=0; act.sas=SAS_FIJO; act.qsas=act.q;
     e.reserva=100;
     if (e.espacio) {
+        faro(FARO_EVA);
         V3 lado=qrot(act.q,v3(1,0,0));
         e.r=mad(puerta(),lado,1.3);
         e.v=add(act.vel,cross(qrot(act.q,act.w),sub(e.r,act.r)));
@@ -163,6 +165,7 @@ static void campo(void)
     if (cerca(EX_SOL,p->suelo,16)<0) { aviso(ORO_,"Monta un generador a menos de 16 m"); return; }
     if (!alimentado(p->suelo,16)) { aviso(ORO_,"Espera a que amanezca"); return; }
     for (int i=0;i<act.nexp;i++) if (act.dat[i].exp==1 && act.dat[i].cuerpo==act.cuerpo && !(act.enviados>>i&1)) {
+        if (act.cuerpo==GUIJA) faro(FARO_LAB);
         p->analizado=1; pa.ciencia+=act.cuerpo==GUIJA?35:10;
         act.enviados|=1u<<i;
         aviso(TURQ_,"Análisis terminado   +%d ciencia",act.cuerpo==GUIJA?35:10);

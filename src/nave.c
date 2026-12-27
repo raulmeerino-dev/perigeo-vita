@@ -48,6 +48,7 @@ const Pieza piezas[NPIEZAS] = {
  {"camara_lince","Cámara Lince","Fotografía regiones y descubre puestos rivales.",C_CIENCIA,2,.22f,0,.6f,.025f,0,0,0,0,270,0,0,0,0,8},
  {"interceptor_azor","Misil Azor","Una salva por grupo. Se utiliza desde Operaciones en vuelo.",C_LATERAL,1,.34f,0,2.4f,.09f,0,0,0,0,690,2,0,0,0,0},
  {"bodega_pionera","Bodega Pionera","Sal de la nave para montar el rover, el laboratorio y los paneles.",C_ESTRUC,0,1.25f,1.25f,1.6f,.87f,0,0,0,0,2350,8,0,0,0,0},
+ {"puerto_nexo","Puerto Nexo","Móntalo en la punta para acoplar dos vehículos y transferir combustible.",C_ESTRUC,0,1.25f,1.25f,.44f,.13f,0,0,0,0,1250,7,0,0,0,0},
 };
 Evento eventos[48]; int neventos;
 static Evento *evento(int tipo, const Barco *b)

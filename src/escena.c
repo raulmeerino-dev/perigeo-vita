@@ -1,4 +1,5 @@
 #include "juego.h"
+#include "nexo.h"
 #include "operaciones.h"
 #include "exterior.h"
 #include "escena.h"
@@ -329,11 +330,35 @@ static void sombra(const Cam *k, const Barco *b, V3 pos, double t, V3 sol)
     for (int i = 0; i < 12; i++) { int j = z[i] / 3, l = z[i] % 3 - 1; V3 s = mul(sub(mad(p[j], q, l * an * bo), pos), .996); VC w = {s.x, s.y, s.z, l ? 0 : co}; v[i] = w; }
     plat_estado(1, 0, 0); plat_color(&k->vp, v, NULL, 12); plat_estado(1, 1, 0);
 }
+static void balizas(const Barco *b,const Cam *k,V3 pos,double t)
+{
+    if (b->energia<=0 || len(sub(b->r,pos))>140 || !nexo_puerto(b)) return;
+    V3 com; nave_inercia(&b->v,&com,NULL);
+    double z=hueco_z(&b->v,nave_geo(&b->v)->cab[0])+.15;
+    VC *v=plat_cuadro(8*24*sizeof(VC)); if (!v) return;
+    int n=0;
+    for (int i=0;i<8;i++) {
+        double a=i*M_PI/4;
+        V3 p=add(sub(b->r,pos),qrot(b->q,sub(v3(.65*cos(a),.65*sin(a),z),com)));
+        u32 col=b->enlace?TURQ_:i%2?ORO_:CREMA_;
+        float r=.118f+.035f*cosf(4*t-a);
+        for (int j=0;j<8;j++) {
+            v[n++]=(VC){p.x,p.y,p.z,col};
+            for (int h=0;h<2;h++) {
+                double d=(j+h)*M_PI/4;
+                V3 q=mad(mad(p,k->d,cos(d)*r),k->ar,sin(d)*r);
+                v[n++]=(VC){q.x,q.y,q.z,col&0xffffff};
+            }
+        }
+    }
+    plat_estado(1,0,1); plat_color(&k->vp,v,NULL,n); plat_estado(1,1,0);
+}
 void escena_vuelo(const Barco *b, double t, Vista *vi, int precarga)
 {
     tic(); preparar(); int c = b->cuerpo; V3 up = norm(b->r), sol = dir_sol(c, b->r, t), es = norm(cross(v3(0, 0, 1), up)), no = cross(up, es);
     V3 h = add(mul(es, cos(vi->giro)), mul(no, sin(vi->giro))), mira = norm(add(mul(h, cos(vi->alza)), mul(up, -sin(vi->alza)))); if (sacudida > 0) mira = norm(add(mira, azv(.018f * sacudida)));
-    V3 foco=b==&act && eva_activa()?eva_foco():b->r;
+    int servicio=b==&act && en_vuelo && (act.enlace || nexo_automatico());
+    V3 foco=b==&act && eva_activa()?eva_foco():servicio?nexo_foco():b->r;
     V3 pos = mad(foco, mira, -vi->dist); const Cuerpo *k = &cuerpos[c]; double alt = len(pos) - k->radio; if (alt < 9000 && hay_terreno(c)) { double s = suelo(c, a_fijo(c, norm(pos), t)) + 1.8; if (alt < s) { pos = mul(norm(pos), k->radio + s); alt = s; mira = norm(sub(foco, pos)); } }
     float ce = clampf(vi->dist * .06f, .3f, 40); Cam lej = camara(pos, mira, up, .95f, .05f, 5000), cer = camara(pos, mira, up, .95f, ce, 290000);
     /* entre 36 y 52 km el terreno se funde sobre la esfera con textura */
@@ -341,10 +366,27 @@ void escena_vuelo(const Barco *b, double t, Vista *vi, int precarga)
     if (alt < 80000) terreno_dib(&cer, c, pos, t, sol, precarga, f);
     if (c == BRISA && f > 0) { const Sol1 *s = sol_en(c, dot(up, sol)); float q = fmaxf(dot(up, sol), 0); plat_estado(0, 0, 0); nubes(&lej, mul(pos, -1), t, f * clampf((alt - 9000) / 20000, 0, 1), rgbaf(s->a[0] * 1.5f + s->s[0] * q, s->a[1] * 1.5f + s->s[1] * q, s->a[2] * 1.5f + s->s[2] * q, 0)); }
     plat_estado(1, 1, 0); if (c == BRISA && alt < 12000) { base_dib(&cer, pos, t, l); focos(&cer, pos, t, sol); }
+    if (servicio) {
+        /* Luz de trabajo de las cámaras de atraque durante el eclipse. */
+        float f=1-suave(.05f,.52f,l.luz);
+        l.amb+=.15f*f;
+        if (f>0) {
+            l.sol=norm(lerp3(l.sol,norm(mad(mul(mira,-1),cer.ar,.6)),f));
+            l.luz+=.41f*f;
+        }
+    }
     if (b->estado != S_PERDIDA) { sombra(&cer, b, pos, t, sol); nave_dib(&b->v, sub(b->r, pos), b->q, &cer, l, b->empuje > 0 ? b->gas : 0, b->patas, b->solares, b->semi, clampf(densidad(c, len(b->r) - k->radio) / 1.225f, 0, 1), 0);
         V3 vs = barco_vsup(b); double ve = len(vs), rho = densidad(c, len(b->r) - k->radio); if (ve > 900 && rho > 1e-5) { float q = clampf(sqrt(rho) * pow(ve / 1000, 3) * .32, 0, 1); if (q > .03f) plasma(&cer, b, pos, mul(vs, 1 / ve), q); } }
     for (int i = 0; i < NFLOTA; i++) if (pa.flota[i].usada && pa.flota[i].cuerpo == c) { Barco *o = &pa.flota[i]; if (o->estado == S_POSADA) barco_posado(o, t); V3 d = sub(o->r, pos); if (len(d) < 12000) nave_dib(&o->v, d, o->q, &cer, l, -1, o->patas, o->solares, 0, 0, 0); }
     for (int i = 0; i < LEN(restos); i++) if (restos[i].usado) { Resto *r = &restos[i]; nave_dib(&r->n, sub(r->p, pos), r->q, &cer, l, -1, 0, 0, 0, 1, 0); }
+    if (servicio) {
+        balizas(&act,&cer,pos,t);
+        for (int i=0;i<NFLOTA;i++) {
+            const Barco *o=pa.flota+i;
+            if (o->usada && o->cuerpo==act.cuerpo && (act.enlace?o->enlace==act.enlace:act.objetivo==128+i))
+                balizas(o,&cer,pos,t);
+        }
+    }
     eva_dib(b,&cer,pos,l,t);
     if (en_vuelo && b==&act) op_escena(b,t,&cer,pos,l);
     particulas(&cer, pos, clampf(l.luz + l.amb, 0, 1)); plat_estado(0, 0, 0);

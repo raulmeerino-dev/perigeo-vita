@@ -19,6 +19,8 @@ typedef struct {
     Contrato con[NCON]; Piloto pil[NPILOTOS]; Barco flota[NFLOTA]; Plano planos[NPLANOS]; int nplanos;
     u32 azar; int vuelos; Plano actual; int fase_ayuda, hangar; float volumen; /* hangar: 0 sin elegir, 1 fácil, 2 libre */
     Puesto puestos[NPUESTOS]; /* coordenadas fijas respecto al astro, incluso sin nave */
+    u32 logros, cobrados; /* Programa Faros, un bit por objetivo */
+    double observacion; /* ciencia acumulada por los observatorios en la flota */
 } Partida;
 extern Partida pa;
 typedef struct { char linea[12][72]; int n; double fondos; float ciencia; int fama; } Informe;

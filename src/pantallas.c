@@ -1,3 +1,4 @@
+#include "nexo.h"
 #include "operaciones.h"
 /* Título, centro espacial, investigación, contratos, seguimiento, informe y ayuda. */
 #include "juego.h"
@@ -212,6 +213,13 @@ void base_cuadro(float dt)
     texto(T_PEQ,292,392,TURQ_,DER,"%d / %d",frente,OP_TOTAL);
     if ((en.nue&B_TRI) || tocado(16,380,292,44)) ir_a(PT_OPERACIONES);
 
+    if (!pa.libre) {
+        int n=faros_pendientes();
+        rect(16,431,292,44,PANEL); rect(16,431,4,44,TURQ_);
+        texto(T_NOR,32,439,CREMA_,IZQ,"{C} Programa Faros");
+        if (n) texto(T_PEQ,292,443,ORO_,DER,"+%d",n);
+        if ((en.nue&B_CUAD) || tocado(16,431,292,44)) ir_a(PT_FAROS);
+    }
     /* ficha del edificio */
     const float fx = 716, fw = 228, fy = 56; static const char *ti[N] = {"Hangar", "Plataforma", "Investigación", "Control de misión", "Seguimiento"};
     static const char *tx[N] = {"Elige un diseño o monta el tuyo pieza a pieza. Desde aquí mismo se lanza.", "No hay ninguna nave preparada. Pasa antes por el hangar.", "Cambia ciencia por piezas nuevas y consulta el archivo.", "Los encargos en marcha. Varios caben en un mismo vuelo.", "Tus naves siguen ahí fuera. Aquí las pilotas o las recuperas."};
@@ -445,6 +453,7 @@ void seguimiento_cuadro(float dt)
     const char *mi = corta(T_PEQ, foco < 0 ? "la nave" : cuerpos[foco].nombre, 150); pie(n ? fmt("{X} Pilotar    {C} %s    {L} {R} Centro: %s", casa ? "Recuperar" : "Dar por perdida", mi) : fmt("{X} Al hangar    {L} {R} Centro: %s", mi));
     int tri = 0; for (int i = 0; i < 4; i++) tri += b->piloto[i] != 0;
     if (en.nue & B_CRUZ) { sonido(SO_ACEPTAR); vel = 0; if (n) pilotar_flota(o[sel]); else ir_a(PT_HANGAR); }
+    else if ((en.nue&B_CUAD) && n && b->enlace) aviso(ORO_,"Desacopla las naves primero");
     else if (en.nue & B_CUAD && n) { sonido(SO_ACEPTAR); if (casa) pregunta(D_RECUPERA, TURQ_, fmt("Recuperar \"%s\"", b->nombre), "Recibes parte de su valor y toda la ciencia que lleve. La nave deja la flota.", 0, "Recuperar", "Cancelar", NULL); else pregunta(D_PERDER, ROJO_, fmt("Dar por perdida \"%s\"", b->nombre), tri ? fmt("Desaparece de la flota con %d a bordo, que no volver%s. La agencia pierde fama. No se puede deshacer.", tri, tri > 1 ? "án" : "á") : "Desaparece de la flota con todo lo que lleva. No se puede deshacer.", 1, "Darla por perdida", "Cancelar", NULL); }
     else if (en.nue & B_CIRC) { sonido(SO_VOLVER); ir_a(PT_BASE); }
     int r = dialogo(dt); if (n && r == D_RECUPERA * 4) { recuperar(b, pa.t); trs = -1; ir_a(PT_INFORME); }
