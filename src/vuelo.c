@@ -660,7 +660,7 @@ static void esfera_dib(void)
     if (vertical) texto(T_PEQ,702,426,ORO_,DER,"Vertical");
     else texto(T_PEQ,702,426,TURQ_,DER,"%03d° %s",(int)lround(az)%360,card[(int)lround(az/45)%8]);
     texto(T_PEQ,570,452,GRIS_,IZQ,"Elevación");
-    texto(T_PEQ,702,452,CREMA_,DER,"%+.0f°",elev);
+    texto(T_PEQ,702,452,CREMA_,DER,"%+d°",(int)lround(elev));
     texto(T_PEQ,570,478,GRIS_,IZQ,"Potencia");
     texto(T_PEQ,702,478,ORO_,DER,"%.0f %%",100*(act.empuje>0 && con_solido()==2?1:act.gas));
     esfera_actitud(&act, pa.t, 480, 464, 64);
@@ -686,7 +686,7 @@ static void instrumentos(const Orbita *o, float dt)
         if (protegido) {
             float queda=clampf(h->abla/piezas[h->p].extra,0,1);
             texto(T_PEQ,746,350,!queda?ROJO_:de_cara?TURQ_:ORO_,IZQ,"Escudo  %.0f %%   %s",100*queda,
-                !queda?"Agotado":de_cara?"Expuesto":"Gira");
+                !queda?"Agotado":act.estado==S_POSADA?"Listo":de_cara?"Expuesto":"Gira");
         } else texto(T_PEQ,746,350,ORO_,IZQ,nave_marca(&act.v,F_ESCUDO)?"Escudo cubierto":"Sin escudo en la base");
     }
     float y = orbita_dib(o); if (act.nodo) nodo_dib(720, y, 232); else if (menu == M_NO && (act.t0 < 0 || hud.detalle)) encargo_dib(720, y, 232);

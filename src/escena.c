@@ -173,7 +173,7 @@ static float cal(const Hueco *h) { return clampf((h->temp - 650) / 900, 0, 0.75f
 static void piezas_lote(const Nave *v, int patas, int solares, uint64_t resalta)
 {
     const Geo *g = nave_geo(v); static const u8 vez[3] = {0, 1, 2};
-    for (int que = 0; que < 3; que++) for (int i = 0; i < g->ni; i++) { const Inst *o = &g->in[i]; const Hueco *h = &v->h[o->g]; if (piezas[h->p].lado != vez[que]) continue;
+    for (int que = 0; que < 3; que++) for (int i = 0; i < g->ni; i++) { const Inst *o = &g->in[i]; const Hueco *h = &v->h[o->g]; if (piezas[h->p].lado != vez[que] || (h->p==P_AZOR && (h->est&E_USADO))) continue;
         lote_pieza(h->p == P_PATA && patas ? mpata : h->p == P_SOLAR && solares ? msolar : mod[h->p], o->a, o->x, o->y, o->z, cal(h) + (resalta >> o->g & 1 ? .16f + .06f * sinf(cuadro * .12f) : 0), resalta >> o->g & 1 ? .15f : 0, que); }
 }
 void nave_dib(const Nave *v, V3 pos, Q q, const Cam *c, Luz l, float gas, int patas, int solares, float semi, float aire, uint64_t resalta)

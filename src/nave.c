@@ -44,6 +44,8 @@ const Pieza piezas[NPIEZAS] = {
  {"magnetometro","Magnetómetro","Lee el campo magnético desde el espacio.",C_CIENCIA,2,0.2f,0,1,0.02f,0,0,0,0,900,9,0,0,0,6},
  {"sismometro","Sismómetro","Escucha el interior. Necesita suelo firme.",C_CIENCIA,2,0.25f,0,0.4f,0.04f,0,0,0,0,1600,14,0,0,0,7},
  {"sep_lateral","Desacoplador lateral","Sujeta lo que le pongas al costado y luego lo suelta.",C_ESTRUC,2,0.25f,0,0.9f,0.03f,0,0,0,0,260,3,F_SEP,0,0,0},
+ {"camara_lince","Cámara Lince","Fotografía regiones y descubre puestos rivales.",C_CIENCIA,2,.22f,0,.6f,.025f,0,0,0,0,270,0,0,0,0,8},
+ {"interceptor_azor","Misil Azor","Una salva por grupo. Se utiliza desde Operaciones en vuelo.",C_LATERAL,1,.34f,0,2.4f,.09f,0,0,0,0,690,2,0,0,0,0},
 };
 Evento eventos[48]; int neventos;
 static Evento *evento(int tipo, const Barco *b)

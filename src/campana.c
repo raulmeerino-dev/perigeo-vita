@@ -1,4 +1,5 @@
 #include "campana.h"
+#include <stddef.h>
 #include "juego.h"
 #define VERSION 3   /* súbela si cambia el orden de piezas, cuerpos, técnicas o experimentos */
 #define FIRMA (0x50524730u + (VERSION << 24) + (u32)sizeof(Partida))
@@ -30,7 +31,7 @@ const Experimento exps[NEXP] = {
  {"Semillas", 11, 0, 31, "Unas semillas brotan y otras se lo piensan."},
  {"Magnetómetro", 10, 0, 24, "El campo magnético dibuja una curva limpia."},
  {"Sismómetro", 18, 0, 1, "El suelo cruje muy, muy despacio."},
- {"", 0, 0, 0, ""},
+ {"Fotografía Lince", 8, 0, 30, "Relieve y nubes registrados en la película."},
 };
 const char *situaciones[NSIT] = {"en el suelo", "a baja altura", "a gran altura", "en órbita baja", "en el espacio alto"};
 
@@ -85,6 +86,39 @@ int embarcar(Barco *b)
 static Pila pila_;
 static void pon(Pila *p, int z, int l0, int n0, int l1, int n1) { int i = p->n++; p->h[i].p = z; p->h[i].lat[0] = n0 ? l0 + 1 : 0; p->h[i].nlat[0] = n0; p->h[i].lat[1] = n1 ? l1 + 1 : 0; p->h[i].nlat[1] = n1; }
 #define P0(z) pon(p, z, 0, 0, 0, 0)
+/* Se añaden una sola vez. No se pisan diseños propios ni se reponen los borrados. */
+#define CATALOGO13 (1<<23)
+static void plano_extra(Partida *q,const Pila *p)
+{
+    if (q->nplanos>=NPLANOS) return;
+    for (int i=0;i<q->nplanos;i++) if (!strcmp(q->planos[i].nombre,p->nombre)) return;
+    plano_de_pila(&q->planos[q->nplanos++],p);
+}
+static void planos_extra(Partida *q)
+{
+    if (q->fase_ayuda&CATALOGO13) return;
+    Pila *p=&pila_;
+    #define DISENO(n) memset(p,0,sizeof *p); snprintf(p->nombre,sizeof p->nombre,"%s",n)
+    DISENO("Vigía");
+    P0(P_PARA); pon(p,P_GORRION,0,0,P_LINCE,1); pon(p,P_PETARDO,P_ALETA,3,0,0);
+    plano_extra(q,p);
+    DISENO("Cernícalo");
+    P0(P_PARA); pon(p,P_GORRION,0,0,P_LINCE,1); P0(P_ESCS); P0(P_SEPS);
+    pon(p,P_S1,P_AZOR,2,0,0); pon(p,P_S1,P_ALETA,4,0,0); P0(P_YUNQUE);
+    plano_extra(q,p);
+    DISENO("Gavilán");
+    P0(P_PARA); pon(p,P_GORRION,0,0,P_LINCE,1); P0(P_ESCS); P0(P_SEPS);
+    pon(p,P_S3,P_AZOR,2,P_ANT,1); pon(p,P_S1,0,0,P_SOLAR,2); P0(P_CHISPA); P0(P_SEPS);
+    P0(P_S3); pon(p,P_S3,P_LTRU,2,0,0); pon(p,P_S2,P_ALETA,4,0,0); P0(P_YUNQUE);
+    plano_extra(q,p);
+    DISENO("Argos");
+    P0(P_PARA); pon(p,P_ALBATROS,0,0,P_PARAL,4); P0(P_ESCM); P0(P_SEPM);
+    pon(p,P_M1,0,0,P_ANT,1); pon(p,P_M1,0,0,P_LINCE,2); P0(P_COMETA); P0(P_SEPM);
+    pon(p,P_M2,P_AZOR,2,0,0); pon(p,P_M2,P_ALETAM,4,0,0); P0(P_TITAN);
+    plano_extra(q,p);
+    #undef DISENO
+    q->fase_ayuda|=CATALOGO13;
+}
 void planos_base(void)
 {
     memset(pa.planos, 0, sizeof pa.planos); pa.nplanos = 0; Pila *p = &pila_;
@@ -94,6 +128,7 @@ void planos_base(void)
     NUEVO("Golondrina"); P0(P_PARA); pon(p, P_GORRION, 0, 0, P_TERMO, 1); P0(P_ESCS); P0(P_SEPS); P0(P_S2); P0(P_S1); P0(P_CHISPA); P0(P_SEPS); P0(P_S3); pon(p, P_S3, P_ALETA, 4, 0, 0); P0(P_YUNQUE); LISTO;
     NUEVO("Cigüeña"); P0(P_PARA); pon(p, P_GORRION, 0, 0, P_TERMO, 1); P0(P_ESCS); P0(P_SEPS); pon(p, P_S3, P_PATA, 4, P_SOLAR, 2); P0(P_CHISPA); P0(P_SEPS); P0(P_S3); P0(P_CHISPA); P0(P_SEPS); P0(P_S3); pon(p, P_S3, P_LTRU, 2, 0, 0); pon(p, P_S2, P_ALETAM, 4, 0, 0); P0(P_YUNQUE); LISTO;
     NUEVO("Correo orbital"); P0(P_NARIZ); pon(p, P_MIRLO, 0, 0, P_ANT, 1); pon(p, P_S1, 0, 0, P_SOLAR, 2); P0(P_CHISPA); P0(P_SEPS); P0(P_S3); pon(p, P_S2, P_ALETA, 4, 0, 0); P0(P_YUNQUE); LISTO;
+    pa.fase_ayuda&=~CATALOGO13; planos_extra(&pa);
 }
 void partida_nueva(int libre)
 {
@@ -153,12 +188,93 @@ int partida_guardar(void)
     Fichero *f = malloc(sizeof *f); if (!f) return 0;
     f->p = pa; int ok = repara(&f->p); f->crc = suma(&f->p, sizeof f->p); f->no = ~f->crc; ok = ok && plat_guardar(archivo(pa.libre), f, sizeof *f); free(f); return ok;
 }
+/* 0.11 usaba una pila de 24 piezas. Se convierte en memoria, también
+   la flota con sus tripulaciones, combustible, experimentos y maniobras. */
+typedef struct {
+    u8 p,lat[2],nlat[2],est,sep;
+    float comb,lcomb,temp,abla;
+} Pieza11;
+typedef struct {
+    int usada; char nombre[24]; int n; Pieza11 h[24];
+    u8 resto[sizeof(Barco)-offsetof(Barco,cuerpo)];
+} Barco11;
+typedef struct {
+    u8 inicio[offsetof(Partida,flota)];
+    Barco11 flota[NFLOTA]; Pila planos[NPLANOS]; int nplanos;
+    u32 azar; int vuelos; Pila actual; int fase_ayuda; float volumen;
+} Partida11;
+static int convertir_plano(Plano *d,const Pila *p)
+{
+    if (p->n<0 || p->n>24) return 0;
+    int grupos=p->n;
+    for (int i=0;i<p->n;i++) {
+        if (p->h[i].p>=P_SEPL || piezas[p->h[i].p].lado) return 0;
+        for (int k=0;k<2;k++) if (p->h[i].nlat[k]) {
+            int l=p->h[i].lat[k]-1;
+            if (l<0 || l>=P_SEPL || piezas[l].lado!=k+1 || ++grupos>MAXP) return 0;
+        }
+    }
+    plano_de_pila(d,p);
+    return d->n==grupos && plano_sano(d);
+}
+static int convertir11(Partida *d,const Partida11 *q)
+{
+    if (q->nplanos<0 || q->nplanos>NPLANOS) return 0;
+    memset(d,0,sizeof *d); memcpy(d,q->inicio,sizeof q->inicio);
+    d->firma=FIRMA; d->nplanos=q->nplanos; d->azar=q->azar;
+    d->vuelos=q->vuelos; d->fase_ayuda=q->fase_ayuda; d->volumen=q->volumen; d->hangar=1;
+    if (!convertir_plano(&d->actual,&q->actual)) return 0;
+    for (int i=0;i<d->nplanos;i++) if (!convertir_plano(&d->planos[i],&q->planos[i])) return 0;
+    for (int j=0;j<NFLOTA;j++) {
+        const Barco11 *b=&q->flota[j]; if (!b->usada) continue;
+        if (b->n<1 || b->n>24) return 0;
+        Pila pila={0}; pila.n=b->n;
+        for (int i=0;i<b->n;i++) {
+            const Pieza11 *x=b->h+i;
+            pila.h[i].p=x->p; pila.h[i].sep=x->sep;
+            memcpy(pila.h[i].lat,x->lat,2); memcpy(pila.h[i].nlat,x->nlat,2);
+        }
+        Plano p; if (!convertir_plano(&p,&pila)) return 0;
+        Barco *v=&d->flota[j]; v->usada=1;
+        memcpy(v->nombre,b->nombre,sizeof b->nombre);
+        memcpy((u8*)v+offsetof(Barco,cuerpo),b->resto,sizeof b->resto);
+        nave_de_plano(&v->v,&p);
+        for (int i=0;i<p.n;i++) {
+            Hueco *h=&v->v.h[i];
+            const Pieza11 *x=b->h+(i<b->n?i:h->padre);
+            if (i<b->n) {
+                h->comb=x->comb; h->temp=x->temp; h->abla=x->abla;
+                h->est=x->est&(E_ENC|E_ABIERTO|E_ROTO);
+            } else if (piezas[h->p].empuje>0) {
+                h->comb=x->lcomb; if (x->est&4) h->est|=E_ENC;
+            } else if ((piezas[h->p].marcas&F_PARA) && (x->est&8)) h->est|=E_ABIERTO;
+        }
+        if (!barco_ok(v)) return 0;
+    }
+    return 1;
+}
 /* La suma puede faltar (fichero cortado justo ahí), pero si está tiene que cuadrar. */
 static Fichero *leer(int libre)
 {
     Fichero *f = malloc(sizeof *f); if (!f) return NULL;
-    int n = plat_cargar(archivo(libre), f, sizeof *f); if ((n == (int)sizeof *f && f->no == ~f->crc && f->crc == suma(&f->p, sizeof f->p)) || n == (int)sizeof f->p) if (f->p.firma == FIRMA && repara(&f->p)) { f->p.libre = !!libre; return f; }
+    int n = plat_cargar(archivo(libre), f, sizeof *f); if ((n == (int)sizeof *f && f->no == ~f->crc && f->crc == suma(&f->p, sizeof f->p)) || n == (int)sizeof f->p) if (f->p.firma == FIRMA && repara(&f->p)) { f->p.libre = !!libre; planos_extra(&f->p); return f; }
+    if (n==(int)sizeof(Partida11)+8 && f->p.firma==0x52524730u+sizeof(Partida11)) {
+        u32 sello[2]; memcpy(sello,(u8*)f+sizeof(Partida11),8);
+        if (sello[0]==suma(f,sizeof(Partida11)) && sello[1]==~sello[0]) {
+            Partida11 *ant=malloc(sizeof *ant);
+            if (ant) {
+                memcpy(ant,f,sizeof *ant); int ok=convertir11(&f->p,ant); free(ant);
+                if (ok && repara(&f->p)) { f->p.libre=!!libre; planos_extra(&f->p); return f; }
+            }
+        }
+    }
     free(f); return NULL;
+}
+int partida_resumen(int libre,Partida *p)
+{
+    Fichero *f=leer(libre);
+    if (!f) return 0;
+    *p=f->p; free(f); return 1;
 }
 int partida_hay(int libre) { Fichero *f = leer(libre); int ok = f != NULL; free(f); return ok; }
 int partida_cargar(int libre) { Fichero *f = leer(libre); if (!f) return 0; pa = f->p; embarcados = 0; free(f); return 1; }

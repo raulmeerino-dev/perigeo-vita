@@ -100,7 +100,7 @@ static void mira_partida(int libre)
 {
     static const char *arch[2] = {"campana.sav", "libre.sav"}; Partida *q = malloc(sizeof *q); guardada[libre].estado = G_NO; if (!q) return;
     int n = plat_cargar(arch[libre], q, sizeof *q);
-    if (n > 0) { int ok = n == (int)sizeof *q && partida_hay(libre) && partida_sana(q); guardada[libre].estado = ok ? G_BIEN : G_MAL; if (ok) { guardada[libre].vuelos = q->vuelos; guardada[libre].fama = q->fama; guardada[libre].t = q->t; guardada[libre].fondos = q->fondos; } }
+    if (n > 0) { int ok = partida_resumen(libre,q) && partida_sana(q); guardada[libre].estado = ok ? G_BIEN : G_MAL; if (ok) { guardada[libre].vuelos = q->vuelos; guardada[libre].fama = q->fama; guardada[libre].t = q->t; guardada[libre].fondos = q->fondos; } }
     free(q);
 }
 static float vol_guardado = -1;
@@ -280,7 +280,7 @@ static void ficha_tec(int t)
 }
 static void archivo(void)
 {
-    static int c = BRISA, fi, s = 1; const float gx = 206, cw = 147, gy = 150, fh = 32; int ne = 0, ex[NEXP]; for (int e = 0; e < NEXP; e++) if (exps[e].base > 0) ex[ne++] = e;
+    static int c = BRISA, fi, s = 1; const float gx = 206, cw = 147, gy = 150, fh = 28; int ne = 0, ex[NEXP]; for (int e = 0; e < NEXP; e++) if (exps[e].base > 0) ex[ne++] = e;
     int a = fi * NSIT + s + c * 100; if (en.nue & (B_CUAD | B_TRI)) c = (c + (en.nue & B_TRI ? 1 : NCUERPOS - 1)) % NCUERPOS;
     fi = (fi + ne + !!(en.rep & B_ABA) - !!(en.rep & B_ARR)) % ne; s = (s + NSIT + !!(en.rep & B_DER) - !!(en.rep & B_IZQ)) % NSIT;
     const float tw = (ANCHO - 28.f) / NCUERPOS; for (int i = 0; i < NCUERPOS; i++) { float x = 16 + i * tw; int k = i == c; rect(x, 86, tw - 4, 30, k ? CORAL_ : 0xd0281a12u); float p = hecho_cuerpo(i, NULL) * 100, w = texto(T_PEQ, x + tw - 12, 90, k ? OSCURO : GRIS_, DER, "%d %%", p > 0 && p < 1 ? 1 : (int)p); texto(T_PEQ, x + 8, 90, k ? OSCURO : CREMA_, IZQ, "%s", corta(T_PEQ, cuerpos[i].nombre, tw - 26 - w)); if (tocado(x, 86, tw - 4, 30)) c = i; }
