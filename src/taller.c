@@ -330,7 +330,7 @@ void taller_dib(void)
         for (int i = 0; i < h->ni; i++) for (int k = J_ENCIMA; k <= J_LADO; k++) { int z = h->in[i].g; if ((k == J_LADO && v->h[z].p != P_SEPL) || !libre_en(v, h, z, k)) continue; Ancla a = {1, z, k, i, 0, 0}; V3 j, ce; sitio(v, h, &a, &j, &ce); if (proyV(&c, j, &x, &y) && dentro(x, y)) { int e = cogida && an.padre == z && an.como == k; disco(x, y, e ? 7 : 5.5f, 0xb0100a06u); disco(x, y, e ? 5 : 3.5f, e ? CORAL_ : TURQ_); } }
         if (vale) calcula(&prueba); }
     if (centros && cu.v.n && hg.zoom < 2) { V3 s = v3(0, 0, dz); marca(&c, add(cu.cop, s), 0xfff0b060u, 2); if (cu.ne) marca(&c, add(cu.cot, s), CORAL_, 1); marca(&c, add(cu.com, s), ORO_, 0); }
-    if (!b && !lleva) { texto(T_TIT, MEDIO, 176, CREMA_, CEN, "Construye tu nave"); texto(T_NOR, MEDIO, 214, CREMA_, CEN, "Elige una cápsula con {+} y cógela con {X}"); texto(T_PEQ, MEDIO, 246, GRIS_, CEN, "Luego lleva cada pieza con {A} adonde quieras"); }
+    if (!b && !lleva) { texto(T_TIT, MEDIO, 176, CREMA_, CEN, "Construye tu nave"); texto(T_NOR, MEDIO, 214, CREMA_, CEN, "Elige una cápsula con {+} y cógela con {X}"); }
     if (b && A->nombre[0]) { float w = ancho_texto(T_NOR, A->nombre) + 32; rect(MEDIO - w / 2, 50, w, 28, PANEL); texto(T_NOR, MEDIO, 51, CREMA_, CEN, "%s", A->nombre); }
     if (centros && b && hg.modo != CONSTRUIR) { const char *n[3] = {"Masas", "Empuje", "Aire"}; u32 k[3] = {ORO_, CORAL_, 0xfff0b060u}; for (int i = 0; i < 3; i++) { disco(330 + i * 110, 482, 5, k[i]); texto(T_PEQ, 342 + i * 110, 470, GRIS_, IZQ, "%s", n[i]); } }
     if (!ed) { if (b) { const Nodo *h = &A->h[hg.sel]; const Geo *q = nave_geo(&cu.v); const Inst *o = &q->in[q->ini[hg.sel]]; char s[64]; int sep = piezas[h->p].marcas & F_SEP; if (sep) snprintf(s, sizeof s, "Fuerza al %d %%, se aleja a %.2f m/s", sep_porcentaje(h->sep), sep_prevista(&cu.v, hg.sel)); if (proy(&c, o->x, o->y, o->z + (piezas[h->p].lado ? 0 : piezas[h->p].alto / 2), &x, &y)) cartel(clampf(x, VX0, VX1), clampf(y, VY0, VY1), piezas[h->p].nombre, sep ? s : NULL, CORAL_); }
@@ -339,7 +339,7 @@ void taller_dib(void)
     /* cursor y rótulos */
     if (hg.foco || lleva) { u32 k = lleva ? cogida ? vale ? TURQ_ : ROJO_ : CREMA_ : sobre >= 0 ? CORAL_ : CREMA_; arco(cx, cy, 9, 12, 0, 2 * M_PI, 0x90100a06u); arco(cx, cy, 9.5f, 11.5f, 0, 2 * M_PI, k); disco(cx, cy, 2, k); }
     char s[128], q[128]; const Nodo *h = NULL; if (!lleva && sobre >= 0) { h = &A->h[sobre]; const Pieza *p = &piezas[h->p]; if (p->marcas & F_SEP) snprintf(q, sizeof q, "Fuerza %d %%, se aleja a %.2f m/s", sep_porcentaje(h->sep), sep_prevista(&cu.v, sobre)); else if (h->num > 1) snprintf(q, sizeof q, "%d iguales", h->num); cartel(cx, cy, p->nombre, p->marcas & F_SEP || h->num > 1 ? q : NULL, CORAL_); }
-    panel(284, 446, 400, 60); u32 col = CREMA_;
+    if (lleva) panel(284, 446, 400, 60); u32 col = CREMA_;
     if (lleva) {
         const char *nm = piezas[mano.h[0].p].nombre; int costado = cogida && an.como == J_LADO && b && A->h[an.padre].p != P_SEPL;
         if (!b) snprintf(s, sizeof s, "{X} Empezar con %s", nm); else if (!cogida) { snprintf(s, sizeof s, "%s: llévala a un hueco o a un costado", nm); col = GRIS_; } else if (!vale) { snprintf(s, sizeof s, "No caben tantas piezas"); col = ORO_; }
@@ -348,18 +348,18 @@ void taller_dib(void)
         for (int i = 0; i < 6; i++) rect(MEDIO - 132 + i * 44 + 1, 477, 42, 24, simetrias[i] == simet ? TURQ_ : PANEL2);
         texto(T_PEQ, MEDIO - 140, 478, GRIS_, DER, "{L}"); texto(T_PEQ, MEDIO + 140, 478, GRIS_, IZQ, "{R}"); for (int i = 0; i < 6; i++) texto(T_PEQ, MEDIO - 132 + (i + .5f) * 44, 478, simetrias[i] == simet ? 0xff1a1008u : GRIS_, CEN, "%d", simetrias[i]);
     } else {
-        int z = elegida(); if (hg.foco && sobre >= 0) snprintf(s, sizeof s, "{X} Coger %s", piezas[h->p].nombre); else if (hg.foco) snprintf(s, sizeof s, "Señala una pieza de la nave"); else if (z >= 0) snprintf(s, sizeof s, "{X} Coger %s", piezas[z].nombre); else snprintf(s, sizeof s, "Elige otra categoría");
-        texto(ancho_texto(T_NOR, s) > 384 ? T_PEQ : T_NOR, MEDIO, 449, CREMA_, CEN, "%s", s); texto(T_PEQ, MEDIO, 478, GRIS_, CEN, hg.foco ? "Con todo lo que cuelga de ella. {+} vuelve al catálogo" : "{A} mueve el cursor por la nave");
+        int z = elegida(); if (hg.foco && sobre >= 0) snprintf(s, sizeof s, "{X} Coger %s", piezas[h->p].nombre); else if (hg.foco || z < 0) s[0] = 0; else snprintf(s, sizeof s, "{X} Coger %s", piezas[z].nombre);
+        if (s[0]) { float w = ancho_texto(T_NOR, s) + 28; int f = w > 400 ? T_PEQ : T_NOR; if (w > 400) w = 400; rect(MEDIO - w / 2, 474, w, 32, PANEL); texto(f, MEDIO, 477, CREMA_, CEN, "%s", s); }
     }
     catalogo_dib();
 }
 const char *taller_pie(void)
 {
-    return hg.modo == OPCIONES ? "{^}{v} Elegir   {<}{>} Ajustar   {X} Hacer   {L} Deshacer   {R} Rehacer   {B} Girar   {E} Zoom   {S} Lanzar   {O} Volver"
-        : hg.modo == FASES ? "{^}{v} Elegir   {<} Antes   {>} Después   {C} Automático   {L}{R} Deshacer   {S} Lanzar   {O} Volver"
-        : lleva ? "{A} Mover   {^}{v} Otro hueco   {<}{>} Girar   {X} Poner   {T} Poner y repetir   {L}{R} Simetría   {E} Ajuste   {C} Tirar   {O} Cancelar"
-        : !A->n ? "{+} Catálogo   {X} Coger   {T} Opciones y planos   {L} Deshacer   {O} Volver al centro"
-        : "{+} Catálogo   {A} Cursor   {X} Coger   {C} Borrar   {T} Opciones   {L}{R} Deshacer   {B} Girar   {E} Zoom   {S} Lanzar";
+    return hg.modo == OPCIONES ? "{L} {R} Deshacer    {S} Lanzar"
+        : hg.modo == FASES ? "{<} Antes    {>} Después    {C} Automático    {L} {R} Deshacer"
+        : lleva ? "{X} Poner    {T} Poner y repetir    {^}{v} Otro hueco    {<}{>} Girar    {L} {R} Simetría    {E} Ajuste fino    {C} Tirar"
+        : !A->n ? "{X} Coger    {T} Opciones y planos"
+        : "{X} Coger    {A} Cursor    {C} Borrar    {T} Opciones y planos    {L} {R} Deshacer";
 }
 /* Para las pruebas, que manejan el taller desde fuera como un jugador. */
 int taller_lleva(void); int taller_cursor(float *x, float *y); int taller_punto(int g, int j, float *x, float *y); int taller_cat(int *c); void taller_elige(int i); int taller_op(void);

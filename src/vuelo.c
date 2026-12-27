@@ -258,6 +258,7 @@ static void avanza(float dt, V3 e)
 /* --- órdenes --- */
 static int no(const char *s) { aviso(ORO_, "%s", s); sonido(SO_NO); return 0; }
 static int confirma(int id, const char *s) { if (pide == id && t_pide > 0) { pide = 0; return 1; } pide = id; t_pide = 2.5f; if (s) aviso(ORO_, "%s", s); sonido(SO_NO); return 0; }
+static int nave_empuja(void) { for (int i = 0; i < act.v.n; i++) if (piezas[act.v.h[i].p].empuje > 0) return 1; return 0; }
 static float comb_etapa(void)
 {
     float m, c = nave_comb(&act.v, &m); return m > 0 ? c / m : 0;
@@ -363,12 +364,12 @@ static void fila(float x, float y, float w, const char *s, const char *v, int se
 }
 static void menu_acciones(int maneja)
 {
-    Accion a[16]; int n = acciones(a), vis = n < 5 ? n : 5; float w = 376, x = ANCHO - w - 8, y = 180, h = 76 + (vis ? vis : 1) * 35;
+    Accion a[16]; int n = acciones(a), vis = n < 5 ? n : 5; float w = 376, x = ANCHO - w - 8, y = 180, h = 48 + (vis ? vis : 1) * 35;
     if (maneja) { if (n) { msel = msel >= n ? n - 1 : msel; msel = menu_mover(msel, n); } if (en.nue & B_CIRC) { menu = M_NO; sonido(SO_VOLVER); return; } if (en.nue & B_CRUZ && n && !suelta_x) { hace(&a[msel]); if (menu != M_ACCIONES) return; n = acciones(a); if (msel >= n) msel = n ? n - 1 : 0; } }
-    int d = msel > 4 ? msel - 4 : 0; panel(x, y, w, h); texto(T_NOR, x + 14, y + 6, CREMA_, IZQ, "Acciones"); if (act.nexp) texto(T_PEQ, x + w - 14, y + 9, TURQ_, DER, "Datos a bordo: %d", act.nexp);
+    int d = msel > 4 ? msel - 4 : 0; panel(x, y, w, h); char lugar[80]; snprintf(lugar, sizeof lugar, "%s, %s", cuerpos[act.cuerpo].nombre, zona_v >= 0 ? zonas[zona_v] : situaciones[sit_v]); texto(T_NOR, x + 14, y + 6, CREMA_, IZQ, "Acciones"); texto(T_PEQ, x + w - 14, y + 9, GRIS_, DER, "%s", lugar);
     if (!n) texto(T_NOR, x + 14, y + 40, GRIS_, IZQ, "Esta nave no tiene nada que hacer");
     for (int i = d; i < n && i < d + 5; i++) fila(x + 8, y + 40 + (i - d) * 35, w - 16, a[i].s, a[i].v, i == msel, a[i].ok);
-    texto(T_PEQ, x + 14, y + h - 28, GRIS_, IZQ, "{X} Hacer   {O} Cerrar");
+    if (n > 5) { float a = n * 35 - 5, l = 5 * 35 - 5; rect(x + w - 5, y + 40 + l * d / n, 3, l * l / a, GRIS_); }
 }
 
 /* --- textos y cuadros de instrumentos --- */
@@ -382,103 +383,103 @@ static void cadencia(float dt)
     calor = 0; for (int i = 0; i < act.v.n; i++) { const Pieza *p = &piezas[act.v.h[i].p]; float m = p->marcas & F_ESCUDO ? 3000 : p->cat == C_MANDO ? 1450 : 1200; calor = fmaxf(calor, (act.v.h[i].temp - 300) / (m - 300)); }
     calor = clampf(calor, 0, 1); if (act.estado == S_POSADA) act.g = cuerpos[act.cuerpo].g / 9.80665;
 }
+/* Cuadro del HUD: más ligero que los de los menús y sin borde, para que se vea el vuelo. */
+#define VIDRIO 0xb0281a12u
+static void vidrio(float x, float y, float w, float h) { rect(x, y, w, h, VIDRIO); }
+/* Reloj de la misión y velocidad del tiempo; la cifra solo sale cuando se acelera. */
 static void tiempo_dib(float x, float y)
 {
-    char s[24], d[16]; dinero(d, sizeof d, niveles[nivel]); snprintf(s, sizeof s, "%sx", d); u32 c = nivel ? nivel > FISICOS ? TURQ_ : ORO_ : GRIS_; panel(x, y, 232, 30);
-    for (int i = 0; i < NNIV; i++) { float a = x + 12 + i * 13; u32 k = i <= nivel ? c : 0x50b5a698u; tri2(a, y + 8, a, y + 22, a + 10, y + 15, k); }
-    texto(T_NOR, x + 222, y + 2, c, DER, "%s", s);
+    char s[40], d[16]; u32 c = nivel ? nivel > FISICOS ? TURQ_ : ORO_ : GRIS_; vidrio(x, y, 232, 30);
+    for (int i = 0; i < NNIV; i++) { float a = x + 10 + i * 10; tri2(a, y + 9, a, y + 21, a + 8, y + 15, i <= nivel ? c : 0x50b5a698u); }
+    if (nivel) { dinero(d, sizeof d, niveles[nivel]); texto(T_NOR, x + 222, y + 2, c, DER, "%sx", d); }
+    else if (mapa) { fecha(s, sizeof s, pa.t); texto(T_PEQ, x + 222, y + 5, CREMA_, DER, "%s", s); }
+    else if (act.t0 >= 0) { crono(s, sizeof s, pa.t - act.t0); texto(T_PEQ, x + 222, y + 5, CREMA_, DER, "%s", s); }
 }
-/* Ocupantes entre los datos del vuelo y la altura: un retrato de 96 o hasta cuatro en 200 px. */
+/* Retratos de la tripulación. Solo hablan si les pasa algo. */
 static int ocupantes(void) { int n = 0; for (int i = 0; i < 4; i++) n += act.piloto[i] && act.piloto[i] <= NPILOTOS; return n; }
 static void tripulacion_dib(float x, float y)
 {
-    int n = ocupantes(), k = 0; const char *e; float giro = nivel > FISICOS ? 0 : len(act.w), w = n > 1 ? 200 : 96, a = w / (n ? n : 1), t = fminf(a - 4, 58);
-    int mal = calor > .7f || act.alerta > .75f; u32 c = !n ? viva() ? TURQ_ : ROJO_ : mal ? ROJO_ : act.g > 5 || giro > 1.5f ? ORO_ : TURQ_;
-    if (!n) e = viva() ? "En línea" : "Sin señal"; else e = mal ? "¡Miau!" : giro > 1.5f ? "Mareo" : act.g > 5 ? "Aguanta" : act.t0 < 0 ? "A punto" : act.estado == S_POSADA ? "Feliz" : act.qdin < 1 && act.empuje <= 0 ? "Flota" : "En forma";
-    panel(x, y, w, 96); float cx = x + 48, cy = y + 30, tiembla = act.empuje > 0 && !menu ? sinf(reloj * 47) * fminf(act.g * .25f, 1) : 0;
-    for (int i = 0; i < 4; i++) if (act.piloto[i] && act.piloto[i] <= NPILOTOS) { float px = x + a * (k++ + .5f); piloto_dib(act.piloto[i], px - t / 2, y + 27 - t / 2 + tiembla, t, -.14f); texto(T_PEQ, px, y + 54, CREMA_, CEN, "%s", pa.pil[act.piloto[i] - 1].nombre); }
-    if (!n) { rect(cx - 9, cy - 9, 18, 18, 0xffd8d0c8u); rect(cx - 27, cy - 6, 15, 12, 0xffa07838u); rect(cx + 12, cy - 6, 15, 12, 0xffa07838u); linea(cx, cy - 9, cx, cy - 19, 2, GRIS_); disco(cx, cy - 20, 3, fmod(reloj, 1.2) < .6 ? c : GRIS_); texto(T_PEQ, cx, y + 54, CREMA_, CEN, "Sonda"); }
-    texto(T_PEQ, x + w / 2, y + 73, c, CEN, "%s", e);
+    int n = ocupantes(), k = 0; const char *e = NULL; float giro = nivel > FISICOS ? 0 : len(act.w), t = 50;
+    int mal = calor > .7f || act.alerta > .75f; u32 c = !viva() || mal ? ROJO_ : ORO_;
+    if (!viva()) e = "Sin señal"; else if (n) e = mal ? "¡Miau!" : giro > 1.5f ? "Mareo" : act.g > 5 ? "Aguanta" : NULL;
+    float tiembla = act.empuje > 0 && !menu ? sinf(reloj * 47) * fminf(act.g * .25f, 1) : 0;
+    for (int i = 0; i < 4; i++) if (act.piloto[i] && act.piloto[i] <= NPILOTOS) { float px = x + k++ * (t + 4); vidrio(px, y, t, t); if (e) rect(px, y + t - 2, t, 2, c); piloto_dib(act.piloto[i], px + 2, y + 2 + tiembla, t - 4, -.14f); }
+    if (e) { float a = x + n * (t + 4); vidrio(a, y + 11, ancho_texto(T_PEQ, e) + 16, 28); texto(T_PEQ, a + 8, y + 14, c, IZQ, "%s", e); }
 }
-static void info_dib(void)
-{
-    char s[80], f[40]; panel(8, 8, 232, 96); texto(T_NOR, 18, 10, CREMA_, IZQ, "%.20s", act.nombre);
-    if (act.t0 >= 0) { crono(s, sizeof s, pa.t - act.t0); texto(T_PEQ, 18, 36, GRIS_, IZQ, "T+ %s", s); } else texto(T_PEQ, 18, 36, GRIS_, IZQ, "En la rampa");
-    fecha(f, sizeof f, pa.t); texto(T_PEQ, 230, 36, GRIS_, DER, "%s", f);
-    snprintf(s, sizeof s, "%s, %s", cuerpos[act.cuerpo].nombre, situaciones[sit_v]); texto(T_PEQ, 18, 57, CREMA_, IZQ, "%s", s);
-    if (zona_v >= 0) texto(T_PEQ, 18, 78, GRIS_, IZQ, "%s", zonas[zona_v]);
-    tripulacion_dib(246, 8); tiempo_dib(8, 108);
-}
+static void info_dib(void) { tiempo_dib(8, 8); tripulacion_dib(8, 44); }
 static void altura_dib(double vv)
 {
-    char s[40]; float x = ocupantes() > 1 ? 454 : 350; double alt = alt_mar(), agl = alt < 9000 ? barco_altura(&act, pa.t) : 1e9; int cerca = agl < 3000 && act.estado != S_PERDIDA; if (act.estado == S_POSADA || fabs(agl) < .5) agl = 0;
-    panel(x, 8, 260, 60); if (cerca) { metros(s, sizeof s, agl); texto(T_TIT, x + 10, 6, CREMA_, IZQ, "%s", s); texto(T_PEQ, x + 10, 42, GRIS_, IZQ, "sobre el terreno"); } else { metros(s, sizeof s, alt); texto(T_TIT, x + 10, 6, CREMA_, IZQ, "%s", s); texto(T_PEQ, x + 10, 42, GRIS_, IZQ, "de altura"); }
-    if (cerca) { metros(s, sizeof s, alt); texto(T_PEQ, x + 250, 42, GRIS_, DER, "altitud %s", s); }
-    if (act.estado != S_VUELO || fabs(vv) < .05) vv = 0;
-    int mal = cerca && act.semi < .5f && vv < -6 - agl * .25; u32 c = mal ? ROJO_ : fabs(vv) < .05 ? GRIS_ : CREMA_; int y = 26;
-    if (vv > .05) tri2(x + 150, y + 5, x + 162, y + 5, x + 156, y - 6, c); else if (vv < -.05) tri2(x + 150, y - 6, x + 162, y - 6, x + 156, y + 5, c);
-    texto(T_NOR, x + 250, 12, c, DER, fabs(vv) < 99.95 ? "%.1f m/s" : "%.0f m/s", fabs(vv));
+    char s[40]; double alt = alt_mar(), agl = alt < 9000 ? barco_altura(&act, pa.t) : 1e9; int cerca = agl < 3000 && act.estado != S_PERDIDA; if (act.estado == S_POSADA || fabs(agl) < .5) agl = 0;
+    if (act.estado == S_POSADA) return;
+    if (fabs(vv) < .05) vv = 0;
+    int mal = cerca && act.semi < .5f && vv < -6 - agl * .25; u32 c = mal ? ROJO_ : CREMA_; char v[24]; snprintf(v, sizeof v, fabs(vv) < 99.95 ? "%.1f m/s" : "%.0f m/s", fabs(vv));
+    vidrio(380, 8, 200, 58); metros(s, sizeof s, cerca ? agl : alt); texto(T_TIT, 480, 5, CREMA_, CEN, "%s", s);
+    float w = ancho_texto(T_PEQ, v), x = cerca ? 390 : 480 - (w + 16) / 2, y = 52; if (vv > 0) tri2(x, y + 4, x + 10, y + 4, x + 5, y - 5, c); else if (vv < 0) tri2(x, y - 4, x + 10, y - 4, x + 5, y + 5, c);
+    texto(T_PEQ, x + 16, 41, c, IZQ, "%s", v); if (cerca) texto(T_PEQ, 570, 41, GRIS_, DER, "del suelo");
 }
-static void orbita_dib(const Orbita *o)
+/* Ap y Pe; Pe solo cuando existe, es decir, cuando no pasa por dentro del suelo. Devuelve dónde sigue la columna. */
+static float orbita_dib(const Orbita *o)
 {
-    char s[40], d[40]; double R = cuerpos[act.cuerpo].radio; panel(720, 8, 232, 60);
-    if (act.estado == S_POSADA) { texto(T_NOR, 836, 22, GRIS_, CEN, act.t0 < 0 ? "Listo para despegar" : "Sin órbita: en el suelo"); return; }
-    u32 cp = o->pe < R + cuerpos[act.cuerpo].atm ? ORO_ : CREMA_;
+    char s[40], d[40]; double R = cuerpos[act.cuerpo].radio; if (act.estado == S_POSADA) return 8;
+    int cae = o->pe < R; float h = cae ? 32 : 58; vidrio(720, 8, 232, h);
     if (isfinite(o->ap)) { metros(s, sizeof s, o->ap - R); duracion(d, sizeof d, t_ap(o)); } else { snprintf(s, sizeof s, "escapa"); d[0] = 0; }
     texto(T_NOR, 730, 9, 0xfff0d060u, IZQ, "Ap"); texto(T_NOR, 760, 9, CREMA_, IZQ, "%s", s); texto(T_PEQ, 942, 13, GRIS_, DER, "%s", d);
-    int cae = o->pe < R; metros(s, sizeof s, o->pe - R); duracion(d, sizeof d, o->tpe); texto(T_NOR, 730, 36, 0xfff0d060u, IZQ, "Pe"); if (cae) texto(T_NOR, 760, 36, ORO_, IZQ, "bajo el suelo"); else texto(T_NOR, 760, 36, cp, IZQ, "%s", s);
-    if (!cae && o->tpe >= 0) texto(T_PEQ, 942, 40, GRIS_, DER, "%s", d);
+    if (!cae) { metros(s, sizeof s, o->pe - R); duracion(d, sizeof d, o->tpe); texto(T_NOR, 730, 35, 0xfff0d060u, IZQ, "Pe"); texto(T_NOR, 760, 35, o->pe < R + cuerpos[act.cuerpo].atm ? ORO_ : CREMA_, IZQ, "%s", s); if (o->tpe >= 0) texto(T_PEQ, 942, 39, GRIS_, DER, "%s", d); }
+    return 8 + h + 6;
 }
 static float nodo_dib(float x, float y, float w)
 {
-    char s[40], d[40]; double q = len(act.nodo_resto), ini = nodo_ini() - pa.t; int va = nodo_ej || ini < 0; panel(x, y, w, 72); rect(x, y, 4, 72, CORAL_);
-    texto(T_NOR, x + 14, y + 4, CREMA_, IZQ, "Maniobra"); texto(T_NOR, x + w - 10, y + 4, CORAL_, DER, q < 100 ? "%.1f m/s" : "%.0f m/s", q);
-    duracion(d, sizeof d, nodo_ej ? t_quemado(q) : nodo_tq); texto(T_PEQ, x + 14, y + 29, q > dvt + 1 ? ROJO_ : GRIS_, IZQ, q > dvt + 1 ? "No llega el combustible" : "Encendido de %s", d);
-    duracion(s, sizeof s, fabs(ini)); if (nodo_ej) texto(T_PEQ, x + 14, y + 49, TURQ_, IZQ, "En marcha: corta solo al final"); else if (va) texto(T_PEQ, x + 14, y + 49, ORO_, IZQ, "¡Enciende! Hace %s", s); else texto(T_PEQ, x + 14, y + 49, ini < 60 ? ORO_ : CREMA_, IZQ, "Enciende en %s", s);
-    return y + 78;
+    char s[40], d[40]; double q = len(act.nodo_resto), ini = nodo_ini() - pa.t; int seco = q > dvt + 1; vidrio(x, y, w, 56); rect(x, y, 3, 56, CORAL_);
+    texto(T_NOR, x + 12, y + 3, CREMA_, IZQ, "Maniobra"); texto(T_NOR, x + w - 10, y + 3, seco ? ROJO_ : CORAL_, DER, q < 100 ? "%.1f m/s" : "%.0f m/s", q);
+    duracion(d, sizeof d, nodo_ej ? t_quemado(q) : nodo_tq); duracion(s, sizeof s, fabs(ini)); if (nodo_ej) snprintf(s, sizeof s, "%s", seco ? "Falta combustible" : "Corta sola al final");
+    if (nodo_ej) texto(T_PEQ, x + 12, y + 31, seco ? ROJO_ : TURQ_, IZQ, "%s", s); else if (ini < 0) texto(T_PEQ, x + 12, y + 31, ORO_, IZQ, "¡Enciende!"); else texto(T_PEQ, x + 12, y + 31, ini < 60 ? ORO_ : CREMA_, IZQ, "en %s", s);
+    if (!nodo_ej || !seco) texto(T_PEQ, x + w - 10, y + 31, seco ? ROJO_ : GRIS_, DER, seco ? "Falta combustible" : "%s", d); return y + 62;
 }
 static const Contrato *pendiente(void)
 {
     const Contrato *m = NULL; if (pa.libre) return NULL; for (int i = 0; i < NCON; i++) { const Contrato *c = &pa.con[i]; if (!c->activo) continue; if (!m || (c->hito && (!m->hito || c->hito < m->hito))) m = c; } return m;
 }
+/* El contrato que toca: en la rampa y en la pausa. */
 static void encargo_dib(float x, float y, float w)
 {
-    char s[120]; const Contrato *c = pendiente(); if (!c) return; contrato_texto(c, s, sizeof s); float a = ancho_texto(T_PEQ, s); int l = 1 + (int)(a / (w - 40)); if (l > 3) l = 3;
-    rect(x, y, w, 26 + l * 21, 0xa032211au); rect(x, y, 4, 26 + l * 21, ORO_); texto(T_PEQ, x + 14, y + 2, ORO_, IZQ, "Siguiente contrato"); parrafo(T_PEQ, x + 14, y + 22, w - 22, CREMA_, s);
+    char s[120]; const Contrato *c = pendiente(); if (!c) return; contrato_texto(c, s, sizeof s); int l = lineas(T_PEQ, s, w - 22); if (l > 3) l = 3;
+    vidrio(x, y, w, 10 + l * 21); rect(x, y, 3, 10 + l * 21, ORO_); parrafo(T_PEQ, x + 12, y + 4, w - 20, CREMA_, s);
 }
 static void etapas_dib(void)
 {
-    static const char *acc[] = {"", "Encender", "Soltar laterales", "Soltar etapa", "Paracaídas"}; int n = net > 5 ? 5 : net, a = siguiente_accion(&act.v), en_ = act.empuje > 0; float w = 232, h = 58 + (n ? n + 1 : 1) * 24, x = 8, y = ALTO - 8 - h; panel(x, y, w, h);
-    texto(T_PEQ, x + 10, y + 4, GRIS_, IZQ, "Etapas"); texto(T_PEQ, x + w - 10, y + 4, CREMA_, DER, "%.0f m/s en total", dvt);
-    if (!n) texto(T_PEQ, x + 10, y + 28, act.estado == S_POSADA ? GRIS_ : ORO_, IZQ, "Sin combustible");
-    for (int i = 0; i < n; i++) { float fy = y + 26 + (n - 1 - i) * 24; char d[24]; if (!i) rect(x + 4, fy - 1, w - 8, 23, 0x60604632u); texto(T_PEQ, x + 10, fy, i ? GRIS_ : CREMA_, IZQ, "%d", net - i); texto(T_PEQ, x + 116, fy, i ? GRIS_ : CREMA_, DER, "%.0f m/s", et[i].dv); rect(x + 126, fy + 6, 60, 9, 0xff201610u); rect(x + 126, fy + 6, 60 * (i ? 1 : clampf(comb_f, 0, 1)), 9, i ? 0xff786450u : comb_f < .15f ? ORO_ : TURQ_); if (et[i].t < 600) snprintf(d, sizeof d, "%.0f s", et[i].t); else snprintf(d, sizeof d, "%.0f min", et[i].t / 60); texto(T_PEQ, x + w - 8, fy, i ? GRIS_ : CREMA_, DER, "%s", d); }
-    if (n) { double k = twr_f; texto(T_PEQ, x + 10, y + 26 + n * 24, GRIS_, IZQ, "Empuje/peso"); texto(T_PEQ, x + w - 8, y + 26 + n * 24, act.estado == S_POSADA && k < 1.05 ? ROJO_ : CREMA_, DER, "%.2f", k); }
-    int apremia = a && !en_ && act.t0 >= 0 && act.estado == S_VUELO && comb_f < .005f; if (a) texto(T_NOR, x + 10, y + h - 30, apremia && fmod(reloj, .8) < .5 ? ORO_ : CREMA_, IZQ, "{X} %s", acc[a]); else texto(T_PEQ, x + 10, y + h - 26, GRIS_, IZQ, "No quedan etapas");
+    static const char *acc[] = {"", "Encender", "Soltar laterales", "Soltar etapa", "Paracaídas"}; int n = net > 5 ? 5 : net, a = siguiente_accion(&act.v), posada = act.estado == S_POSADA, pie_ = n && (n > 1 || posada), seco = !n && !posada && nave_empuja();
+    float w = 232, h = (a ? 34 : 0) + (pie_ ? 24 : 0) + (n ? n * 24 + 4 : seco ? 28 : 0), x = 8, y = ALTO - 8 - h; if (!h) return;
+    vidrio(x, y, w, h);
+    if (seco) texto(T_PEQ, x + 10, y + 4, ORO_, IZQ, "Sin combustible");
+    for (int i = 0; i < n; i++) { float fy = y + 4 + (n - 1 - i) * 24, f = i ? 1 : clampf(comb_f, 0, 1); u32 c = i ? GRIS_ : CREMA_; if (!i) rect(x, fy - 1, 3, 23, TURQ_); texto(T_PEQ, x + 10, fy, c, IZQ, "%d", net - i); rect(x + 28, fy + 6, 98, 9, 0xff201610u); rect(x + 28, fy + 6, 98 * f, 9, i ? 0xff786450u : comb_f < .15f ? ORO_ : TURQ_); texto(T_PEQ, x + w - 10, fy, c, DER, "%.0f m/s", et[i].dv); }
+    if (pie_) { float fy = y + 4 + n * 24; if (posada) { texto(T_PEQ, x + 10, fy, GRIS_, IZQ, "Empuje/peso"); texto(T_PEQ, x + 138, fy, twr_f < 1.05 ? ROJO_ : CREMA_, DER, "%.2f", twr_f); } else texto(T_PEQ, x + 10, fy, GRIS_, IZQ, "Total"); if (n > 1) texto(T_PEQ, x + w - 10, fy, CREMA_, DER, "%.0f m/s", dvt); }
+    int apremia = act.empuje <= 0 && act.t0 >= 0 && !posada && comb_f < .005f; if (a) texto(T_NOR, x + 10, y + h - 31, apremia && fmod(reloj, .8) < .5 ? ORO_ : CREMA_, IZQ, "{X} %s", acc[a]);
 }
-static void barra(float y, const char *s, float f, u32 c, const char *v)
+/* Medidas que solo salen cuando importan y se quedan un momento más, para que no parpadeen. */
+static void medidas_dib(float dt)
 {
-    texto(T_PEQ, 732, y, GRIS_, IZQ, "%s", s); rect(812, y + 6, 66, 9, 0xff201610u); rect(812, y + 6, 66 * clampf(f, 0, 1), 9, c); texto(T_PEQ, 942, y, c == ROJO_ ? ROJO_ : CREMA_, DER, "%s", v);
-}
-static void medidas_dib(void)
-{
-    char s[24]; float cap = capacidad(), y = 438; panel(720, 432, 232, 104); snprintf(s, sizeof s, "%.1f G", act.g); barra(y, "Fuerza", act.g / 12, act.g > 9 ? ROJO_ : act.g > 5 ? ORO_ : TURQ_, s);
-    snprintf(s, sizeof s, "%.1f kPa", act.qdin / 1000); barra(y + 23, "Presión", act.qdin / 45000, act.alerta > .8f && calor < .7f ? ROJO_ : act.qdin > 25000 ? ORO_ : TURQ_, s);
-    snprintf(s, sizeof s, "%.0f %%", calor * 100); barra(y + 46, "Calor", calor, calor > .75f ? ROJO_ : calor > .45f ? ORO_ : TURQ_, s);
-    snprintf(s, sizeof s, "%.0f", act.energia); barra(y + 69, "Energía", cap > 0 ? act.energia / cap : 0, act.energia < cap * .2f ? ROJO_ : TURQ_, s);
+    static float ver[4]; float cap = capacidad(), en_ = cap > 0 ? act.energia / cap : 0, f[4] = {act.g / 12, act.qdin / 45000, calor, en_}; char s[4][24];
+    int si[4] = {act.g > 3, act.qdin > 9000, calor > .2f, cap > 0 && (en_ < .5f || !tripulada(&act))}, n = 0; static const char *nom[] = {"Fuerza", "Presión", "Calor", "Energía"};
+    u32 c[4] = {act.g > 9 ? ROJO_ : act.g > 5 ? ORO_ : TURQ_, act.alerta > .8f && calor < .7f ? ROJO_ : act.qdin > 25000 ? ORO_ : TURQ_, calor > .75f ? ROJO_ : calor > .45f ? ORO_ : TURQ_, en_ < .2f ? ROJO_ : TURQ_};
+    snprintf(s[0], 24, "%.1f G", act.g); snprintf(s[1], 24, "%.0f kPa", act.qdin / 1000); snprintf(s[2], 24, "%.0f %%", calor * 100); snprintf(s[3], 24, "%.0f %%", en_ * 100);
+    for (int i = 0; i < 4; i++) { ver[i] = si[i] ? 2 : primero ? 0 : ver[i] - dt; n += ver[i] > 0; }
+    if (!n) return;
+    float y = ALTO - 8 - (n * 24 + 6); vidrio(736, y, 216, n * 24 + 6); y += 4;
+    for (int i = 0; i < 4; i++) if (ver[i] > 0) { texto(T_PEQ, 746, y, GRIS_, IZQ, "%s", nom[i]); rect(814, y + 6, 66, 9, 0xff201610u); rect(814, y + 6, 66 * clampf(f[i], 0, 1), 9, c[i]); texto(T_PEQ, 942, y, c[i] == ROJO_ ? ROJO_ : CREMA_, DER, "%s", s[i]); y += 24; }
 }
 static void esfera_dib(void)
 {
     double alt = alt_mar(); int orb = alt >= fmax(cuerpos[act.cuerpo].atm * .7, 9000); if (orb != orbital) { orbital = orb; t_modo = 0; } double v = orb ? len(act.vel) : len(barco_vsup(&act)); if (act.estado == S_POSADA && !orb) v = 0;
-    u32 c = t_modo < 2 && fmod(reloj, .5) < .3 ? ORO_ : CREMA_; panel(390, 352, 180, 34); texto(T_NOR, 400, 356, c, IZQ, v < 99.95 ? "%.1f m/s" : "%.0f m/s", v); texto(T_PEQ, 560, 359, c == ORO_ ? c : GRIS_, DER, orb ? "Órbita" : "Suelo");
+    u32 c = t_modo < 2 && fmod(reloj, .5) < .3 ? ORO_ : CREMA_; vidrio(402, 360, 156, 30); texto(T_NOR, 410, 362, c, IZQ, v < 99.95 ? "%.1f m/s" : "%.0f m/s", v); texto(T_PEQ, 550, 365, c == ORO_ ? c : GRIS_, DER, orb ? "Órbita" : "Suelo");
     esfera_actitud(&act, pa.t, 480, 464, 64);
-    panel(362, 398, 34, 138); rect(371, 406, 16, 100, 0xff201610u); float g = act.gas; int solido = act.empuje > 0 && con_solido() == 2; if (solido) g = 1; rect(371, 506 - 100 * g, 16, 100 * g, act.empuje > 0 ? CORAL_ : GRIS_); for (int i = 1; i < 4; i++) rect(371, 406 + i * 25, 5, 1, CREMA_); texto(T_PEQ, 379, 511, act.empuje > 0 ? CREMA_ : GRIS_, CEN, "%.0f", g * 100);
+    rect(385, 407, 14, 114, 0x90b5a698u); rect(386, 408, 12, 112, 0xff201610u); float g = act.gas; int solido = act.empuje > 0 && con_solido() == 2; if (solido) g = 1; rect(388, 518 - 108 * g, 8, 108 * g, act.empuje > 0 ? CORAL_ : GRIS_);
     V3 up = norm(act.r), z = eje_nave(), no_ = norm(sub(v3(0, 0, 1), mul(up, up.z))), es = cross(no_, up); double cab = asin(clampd(dot(z, up), -1, 1)) * 180 / M_PI, ru = atan2(dot(z, es), dot(z, no_)) * 180 / M_PI; if (ru < 0) ru += 360;
-    panel(560, 440, 152, 96); texto(T_PEQ, 570, 443, GRIS_, IZQ, "Rumbo"); if (fabs(cab) > 86) texto(T_PEQ, 702, 443, GRIS_, DER, "vertical"); else texto(T_PEQ, 702, 443, CREMA_, DER, "%03.0f°", fmod(ru, 359.5)); texto(T_PEQ, 570, 464, GRIS_, IZQ, "Cabeceo"); texto(T_PEQ, 702, 464, CREMA_, DER, "%.0f°", cab);
-    texto(T_PEQ, 570, 487, viva() ? GRIS_ : ROJO_, IZQ, viva() ? "{C} SAS" : "Sin energía"); texto(T_NOR, 702, 506, !viva() ? GRIS_ : act.sas == SAS_NO ? ORO_ : t_modo < 1 ? CORAL_ : TURQ_, DER, "%s", nombre_sas[act.sas]);
+    int rumbo = fabs(cab) <= 86; float y = rumbo ? 480 : 504; vidrio(560, y, 152, ALTO - 8 - y); if (rumbo) { texto(T_PEQ, 570, 482, GRIS_, IZQ, "Rumbo"); texto(T_PEQ, 702, 482, CREMA_, DER, "%03.0f°", fmod(ru, 359.5)); }
+    if (viva()) { texto(T_NOR, 570, 505, act.sas == SAS_NO ? GRIS_ : t_modo < 1 ? CORAL_ : TURQ_, IZQ, "{C} %s", act.sas == SAS_NO ? "SAS" : nombre_sas[act.sas]); } else texto(T_NOR, 570, 505, ROJO_, IZQ, "Sin energía");
 }
 static void sas_dib(void)
 {
-    int n = act.nodo ? NSAS : NSAS - 1; float h = 40 + n * 27, x = 576, y = 432 - h; panel(x, y, 200, h); texto(T_PEQ, x + 12, y + 6, GRIS_, IZQ, "Modo SAS  {^} {v}");
+    int n = act.nodo ? NSAS : NSAS - 1; float h = 40 + n * 27, x = 560, y = 472 - h; vidrio(x, y, 200, h); texto(T_PEQ, x + 12, y + 6, GRIS_, IZQ, "{^} {v} Modo");
     for (int i = 0; i < n; i++) { if (i == act.sas) rect(x + 6, y + 32 + i * 27, 188, 26, CORAL_); texto(T_NOR, x + 14, y + 31 + i * 27, i == act.sas ? 0xff1a1008u : CREMA_, IZQ, "%s", nombre_sas[i]); }
 }
 static void alertas(float dt)
@@ -504,21 +505,21 @@ static void consejos(const Orbita *o, float dt)
     if (act.nexp) APRENDE(AY_CIENCIA);
     if (casa && alt > 12000 && cab < .85 && act.empuje > 0) APRENDE(AY_INCLINA);
     if (pa.hechos[4]) { APRENDE(AY_AP); APRENDE(AY_CIRCULA); }
-    if (act.estado == S_POSADA && casa && act.t0 < 0) { if (!SABE(AY_DESPEGA) || pa.vuelos < 2) { c = AY_DESPEGA; snprintf(s, sizeof s, "Pulsa {X} para encender el motor y despegar. {A} inclina la nave, {B} mueve la cámara y {S} abre la pausa."); } else if (!SABE(AY_CIENCIA)) { c = AY_CIENCIA; snprintf(s, sizeof s, "Con {O} haces experimentos. Cada lugar y cada altura dan ciencia nueva."); } }
-    else if (recuperable()) { if (pa.vuelos < 6) { c = AY_RECUPERA; snprintf(s, sizeof s, "¡De vuelta y de una pieza! Abre {O} y elige Recuperar la nave para cobrar."); } }
+    if (act.estado == S_POSADA && casa && act.t0 < 0) { if (!SABE(AY_DESPEGA) || pa.vuelos < 2) { c = AY_DESPEGA; snprintf(s, sizeof s, "{X} enciende el motor. {A} inclina la nave y {B} mueve la cámara."); } else if (!SABE(AY_CIENCIA)) { c = AY_CIENCIA; snprintf(s, sizeof s, "{O} hace experimentos. Cada lugar y cada altura dan ciencia nueva."); } }
+    else if (recuperable()) { if (pa.vuelos < 6) { c = AY_RECUPERA; snprintf(s, sizeof s, "¡De una pieza! Recupera la nave con {O} para cobrar."); } }
     else if (casa && act.estado == S_VUELO) {
-        if (act.semi > .02f) { if (!SABE(AY_BAJA)) { c = AY_BAJA; snprintf(s, sizeof s, "El paracaídas se abre del todo a 1200 m del suelo. Con {^} pasa más deprisa el tiempo."); if (nivel) APRENDE(AY_BAJA); } }
-        else if (vv < -5 && alt < atm * .9 && a == ACC_PARACAIDAS && act.empuje <= 0 && !SABE(AY_PARA)) { c = AY_PARA; if (para_arriesga()) snprintf(s, sizeof s, "Cae demasiado deprisa. Espera a bajar de 400 m/s para abrir el paracaídas o el aire lo rasgará."); else snprintf(s, sizeof s, "¡Ahora! Pulsa {X} para abrir el paracaídas."); }
-        else if (act.empuje <= 0 && comb_f < .005f && (a == ACC_ENCENDER || a == ACC_SEPARAR) && vv > 0) { if (pa.vuelos < 8) { c = AY_ETAPA; snprintf(s, sizeof s, "Etapa vacía. Pulsa {X} para soltarla y encender la siguiente."); } }
-        else if (liq && llega && act.empuje > 0 && o->ap - R > atm * 1.4 && o->pe < R && !SABE(AY_AP)) { c = AY_AP; snprintf(s, sizeof s, "Ap ya está fuera del aire. Corta el gas: toca {L} dos veces."); }
-        else if (liq && llega && act.empuje > 0 && alt > 1500 && alt < 40000 && !SABE(AY_INCLINA)) { c = AY_INCLINA; snprintf(s, sizeof s, "Empuja {A} hacia arriba para inclinarte al este poco a poco: unos 45° a 12 km de altura."); }
-        else if (liq && llega && act.empuje <= 0 && o->ap - R > atm && o->pe - R < atm && vv > 0 && dvt > 200 && !SABE(AY_CIRCULA)) { c = AY_CIRCULA; snprintf(s, sizeof s, "Cerca del Ap, pon el SAS en Progrado con {C} y enciende con {R} hasta que Pe pase de %.0f km.", atm / 1000); }
-        else if (o->pe - R > atm && isfinite(o->ap) && !SABE(AY_ORBITA)) { c = AY_ORBITA; snprintf(s, sizeof s, "¡En órbita! Para volver, SAS en Retrógrado y frena hasta dejar Pe en unos 30 km. En {T} tienes el mapa."); }
-        else if (vv > 0 && act.empuje <= 0 && !llega && a == ACC_PARACAIDAS && !SABE(AY_PARA)) { c = AY_CAE; snprintf(s, sizeof s, "El motor se ha gastado y sigues subiendo. Al caer usarás el paracaídas con {X}."); }
+        if (act.semi > .02f) { if (!SABE(AY_BAJA)) { c = AY_BAJA; snprintf(s, sizeof s, "El paracaídas se abre del todo a 1200 m. {^} acelera el tiempo."); if (nivel) APRENDE(AY_BAJA); } }
+        else if (vv < -5 && alt < atm * .9 && a == ACC_PARACAIDAS && act.empuje <= 0 && !SABE(AY_PARA)) { c = AY_PARA; if (para_arriesga()) snprintf(s, sizeof s, "Espera a bajar de 400 m/s o el aire rasgará el paracaídas."); else snprintf(s, sizeof s, "¡Ahora! {X} abre el paracaídas."); }
+        else if (act.empuje <= 0 && comb_f < .005f && (a == ACC_ENCENDER || a == ACC_SEPARAR) && vv > 0) { if (pa.vuelos < 8) { c = AY_ETAPA; snprintf(s, sizeof s, "Etapa vacía: suéltala con {X}."); } }
+        else if (liq && llega && act.empuje > 0 && o->ap - R > atm * 1.4 && o->pe < R && !SABE(AY_AP)) { c = AY_AP; snprintf(s, sizeof s, "Ap ya está fuera del aire. Corta el gas: {L} dos veces."); }
+        else if (liq && llega && act.empuje > 0 && alt > 1500 && alt < 40000 && !SABE(AY_INCLINA)) { c = AY_INCLINA; snprintf(s, sizeof s, "Inclínate al este con {A}: unos 45° al pasar de 12 km."); }
+        else if (liq && llega && act.empuje <= 0 && o->ap - R > atm && o->pe - R < atm && vv > 0 && dvt > 200 && !SABE(AY_CIRCULA)) { c = AY_CIRCULA; snprintf(s, sizeof s, "Cerca del Ap, SAS en Progrado {C} y gas {R} hasta que Pe pase de %.0f km.", atm / 1000); }
+        else if (o->pe - R > atm && isfinite(o->ap) && !SABE(AY_ORBITA)) { c = AY_ORBITA; snprintf(s, sizeof s, "¡En órbita! Para volver, frena en Retrógrado hasta dejar Pe en unos 30 km. {T} abre el mapa."); }
+        else if (vv > 0 && act.empuje <= 0 && !llega && a == ACC_PARACAIDAS && !SABE(AY_PARA)) { c = AY_CAE; snprintf(s, sizeof s, "Sin motor, pero aún subes. Al caer, paracaídas con {X}."); }
     }
     if (c != consejo) { consejo = c; t_consejo = 0; } t_consejo += dt;
     if (c < 0 || t_consejo < .3f || t_consejo > 24) return;
-    static int alto = 63; rect(8, 146, 232, alto + 34, PANEL); rect(8, 146, 4, alto + 34, TURQ_); texto(T_PEQ, 22, 150, TURQ_, IZQ, "Torre de control"); alto = parrafo(T_PEQ, 22, 171, 212, CREMA_, s);
+    int l = lineas(T_PEQ, s, 208); vidrio(8, 102, 232, 12 + l * 21); rect(8, 102, 3, 12 + l * 21, TURQ_); parrafo(T_PEQ, 20, 107, 212, CREMA_, s);
 }
 
 /* --- pausa y pérdida --- */
@@ -526,9 +527,9 @@ enum { P_SEGUIR, P_CENTRO, P_RECUPERAR, P_RAMPA, P_HANGAR, P_CONTROLES, P_PERDER
 static void velo(void) { rect(0, 0, ANCHO, ALTO, 0x9014100cu); }
 static int caja(const char *ti, const char *const *s, const char *const *v, const int *ok, int n, int extra)
 {
-    float w = 560, h = 86 + extra + n * 35, x = (ANCHO - w) / 2, y = (ALTO - h) / 2; msel = msel >= n ? n - 1 : menu_mover(msel, n); velo(); panel(x, y, w, h); rect(x, y, w, 3, CORAL_); texto(T_TIT, x + 20, y + 8, CREMA_, IZQ, "%s", ti);
+    float w = 560, h = 62 + extra + n * 35, x = (ANCHO - w) / 2, y = (ALTO - h) / 2; msel = msel >= n ? n - 1 : menu_mover(msel, n); velo(); panel(x, y, w, h); rect(x, y, w, 3, CORAL_); texto(T_TIT, x + 20, y + 8, CREMA_, IZQ, "%s", ti);
     for (int i = 0; i < n; i++) fila(x + 12, y + 50 + extra + i * 35, w - 24, s[i], v[i], i == msel, ok[i]);
-    texto(T_PEQ, x + 20, y + h - 28, GRIS_, IZQ, "{X} Elegir%s", menu == M_PAUSA ? "   {O} Seguir" : ""); return en.nue & B_CRUZ && !suelta_x;
+    return en.nue & B_CRUZ && !suelta_x;
 }
 static void menu_pausa(void)
 {
@@ -538,7 +539,7 @@ static void menu_pausa(void)
     if (antes_ok) { if (act.t0 >= 0) OP(P_RAMPA, "Volver a la rampa", 1, pide == P_RAMPA + 10 ? "¿Seguro? {X} otra vez" : "Deshace el vuelo"); OP(P_HANGAR, "Volver al hangar", 1, pide == P_HANGAR + 10 ? "¿Seguro? {X} otra vez" : "Deshace el vuelo"); }
     OP(P_CONTROLES, "Controles", 1, ""); if (!antes_ok && q && !recuperable()) OP(P_PERDER, "Dar la nave por perdida", 1, pide == P_PERDER + 10 ? "¿Seguro? {X} otra vez" : tripulada(&act) ? "Se pierde el piloto" : "");
     #undef OP
-    int x = caja("Pausa", s, v, ok, n, 0); if (en.nue & (B_CIRC | B_START)) { menu = M_NO; sonido(SO_VOLVER); return; }
+    int x = caja(act.nombre, s, v, ok, n, 0); if (act.t0 >= 0) encargo_dib(200, (ALTO + 62 + n * 35) / 2.f + 8, 560); if (en.nue & (B_CIRC | B_START)) { menu = M_NO; sonido(SO_VOLVER); return; }
     if (!x) return;
     if (!ok[msel]) { sonido(SO_NO); return; }
     int k = id[msel]; if ((k == P_RAMPA || k == P_HANGAR || k == P_PERDER) && !confirma(k + 10, NULL)) return;
@@ -547,7 +548,7 @@ static void menu_pausa(void)
 static void menu_perdida(void)
 {
     static const char *s[] = {"Volver a la rampa", "Volver al hangar", "Aceptar la pérdida"}, *v[] = {"Deshace el vuelo", "Deshace el vuelo", ""}, *s1[] = {"Continuar"}, *v1[] = {""}; static const int ok[] = {1, 1, 1}; char b[80], a[40];
-    int x = antes_ok ? caja("Nave perdida", s, v, ok, 3, 78) : caja("Nave perdida", s1, v1, ok, 1, 78); float y = (ALTO - (86 + 78 + (antes_ok ? 3 : 1) * 35)) / 2.f + 48;
+    int x = antes_ok ? caja("Nave perdida", s, v, ok, 3, 78) : caja("Nave perdida", s1, v1, ok, 1, 78); float y = (ALTO - (62 + 78 + (antes_ok ? 3 : 1) * 35)) / 2.f + 48;
     texto(T_NOR, 220, y, ORO_, IZQ, "%s", causa[0] ? causa : "Se perdió el contacto"); if (act.t0 >= 0) crono(b, sizeof b, pa.t - act.t0); else snprintf(b, sizeof b, "00:00:00"); metros(a, sizeof a, altmax); texto(T_PEQ, 220, y + 28, GRIS_, IZQ, "Vuelo de %s. Altura máxima %s, velocidad máxima %.0f m/s", b, a, vmax);
     b[0] = 0; for (int i = 0; i < 4; i++) if (act.piloto[i] && act.piloto[i] <= NPILOTOS) { if (b[0]) strncat(b, ", ", sizeof b - strlen(b) - 1); strncat(b, pa.pil[act.piloto[i] - 1].nombre, sizeof b - strlen(b) - 1); } if (b[0]) texto(T_PEQ, 220, y + 49, GRIS_, IZQ, "A bordo: %s", b);
     if (!x) return;
@@ -612,7 +613,7 @@ static float ficha(float x, float y, float w, const Tramo *s, int n, int plan)
         else if (plan) { metros(a, sizeof a, s[i].o.ap - c->radio); metros(b, sizeof b, pe); snprintf(f[l].t, sizeof f[l].t, "Ap %s", isfinite(s[i].o.ap) ? a : "escapa"); f[l++].c = CREMA_; snprintf(f[l].t, sizeof f[l].t, "Pe %s", pe < 0 ? "bajo el suelo" : b); f[l++].c = pe < c->atm ? ORO_ : CREMA_; }
     }
     if (!l) return y;
-    panel(x, y, w, 32 + l * 21); texto(T_PEQ, x + 12, y + 5, plan ? CORAL_ : 0xfff0d060u, IZQ, plan ? "Tras la maniobra" : "Próximos encuentros"); for (int i = 0; i < l; i++) texto(T_PEQ, x + 12, y + 26 + i * 21, f[i].c, IZQ, "%s", f[i].t); return y + 38 + l * 21;
+    vidrio(x, y, w, 32 + l * 21); texto(T_PEQ, x + 12, y + 5, plan ? CORAL_ : 0xfff0d060u, IZQ, plan ? "Tras la maniobra" : "Próximos encuentros"); for (int i = 0; i < l; i++) texto(T_PEQ, x + 12, y + 26 + i * 21, f[i].c, IZQ, "%s", f[i].t); return y + 38 + l * 21;
 }
 static void mapa_dib(const Orbita *o)
 {
@@ -621,16 +622,16 @@ static void mapa_dib(const Orbita *o)
         V3 mira = norm(v3(-cos(vmapa.giro) * cos(vmapa.alza), -sin(vmapa.giro) * cos(vmapa.alza), -sin(vmapa.alza))), base = cuerpo_abs(act.cuerpo, pa.t), f = vmapa.foco < 0 ? add(base, act.r) : cuerpo_abs(vmapa.foco, pa.t), p = mad(f, mira, -vmapa.dist); Cam c = camara(p, mira, v3(0, 0, 1), .8f, .05f, 5000); float x, y;
         if (proyecta(&c, sub(add(base, nodo_r), p), &x, &y) && x > -20 && x < ANCHO + 20 && y > -20 && y < ALTO + 20) { disco(x, y, 9, 0xff20140eu); arco(x, y, 6, 9, 0, 6.2832f, CORAL_); disco(x, y, 3, CREMA_); }
     }
-    panel(8, 8, 232, 60); texto(T_NOR, 18, 10, CREMA_, IZQ, "%s", vmapa.foco < 0 ? act.nombre : cuerpos[vmapa.foco].nombre); texto(T_PEQ, 230, 13, GRIS_, DER, "{L} {R}"); fecha(s, sizeof s, pa.t); texto(T_PEQ, 18, 40, GRIS_, IZQ, "%s", s); tiempo_dib(8, 72);
+    tiempo_dib(8, 8); vidrio(8, 44, 232, 32); texto(T_NOR, 18, 47, CREMA_, IZQ, "%s", vmapa.foco < 0 ? act.nombre : cuerpos[vmapa.foco].nombre); texto(T_PEQ, 230, 50, GRIS_, DER, "{L} {R}");
     if (edita && act.nodo) {
-        static const char *nom[] = {"Tiempo", "Progrado", "Normal", "Radial", "Ir hasta la maniobra", "Borrar la maniobra"}; float x = 8, y = 110, w = 300; panel(x, y, w, 118 + NFIL * 34); texto(T_NOR, x + 12, y + 5, CORAL_, IZQ, "Maniobra"); texto(T_NOR, x + w - 12, y + 5, CREMA_, DER, "%.1f m/s", len(act.nodo_dv));
+        static const char *nom[] = {"Tiempo", "Progrado", "Normal", "Radial", "Ir hasta la maniobra", "Borrar la maniobra"}; float x = 8, y = 82, w = 300; vidrio(x, y, w, 94 + NFIL * 34); texto(T_NOR, x + 12, y + 5, CORAL_, IZQ, "Maniobra"); texto(T_NOR, x + w - 12, y + 5, CREMA_, DER, "%.1f m/s", len(act.nodo_dv));
         for (int i = 0; i < NFIL; i++) { d[0] = 0; if (i == N_TIEMPO) { duracion(s, sizeof s, act.nodo_t - pa.t); snprintf(d, sizeof d, "%s%s", act.nodo_t < pa.t ? "hace " : "en ", s); } else if (i <= N_RAD) snprintf(d, sizeof d, "%.1f m/s", i == 1 ? act.nodo_dv.x : i == 2 ? act.nodo_dv.y : act.nodo_dv.z); fila(x + 6, y + 36 + i * 34, w - 12, nom[i], d, i == esel, 1); }
-        double q = len(act.nodo_dv); duracion(s, sizeof s, nodo_tq); float yy = y + 40 + NFIL * 34; if (q > dvt + 1) texto(T_PEQ, x + 12, yy, ROJO_, IZQ, "Quedan solo %.0f m/s de combustible", dvt); else texto(T_PEQ, x + 12, yy, GRIS_, IZQ, "Encendido de %s, quedan %.0f m/s", s, dvt); texto(T_PEQ, x + 12, yy + 24, GRIS_, IZQ, "{<} {>} ajusta   {L} fino   {R} grueso"); texto(T_PEQ, x + 12, yy + 47, GRIS_, IZQ, esel == N_TIEMPO ? "{X} al Ap o al Pe" : esel <= N_RAD ? "{X} a cero" : "{X} Elegir");
-    } else if (act.nodo) nodo_dib(8, 110, 232);
-    float y = 8; if (act.estado == S_VUELO) { orbita_dib(o); panel(720, 72, 232, 50); texto(T_PEQ, 730, 75, GRIS_, IZQ, "Inclinación"); texto(T_PEQ, 942, 75, CREMA_, DER, "%.1f°", o->incl * 180 / M_PI); duracion(s, sizeof s, o->per); texto(T_PEQ, 730, 96, GRIS_, IZQ, "Vuelta"); texto(T_PEQ, 942, 96, CREMA_, DER, "%s", isfinite(o->per) ? s : "no vuelve"); y = 126; }
+        double q = len(act.nodo_dv); duracion(s, sizeof s, nodo_tq); float yy = y + 40 + NFIL * 34; if (q > dvt + 1) texto(T_PEQ, x + 12, yy, ROJO_, IZQ, "Quedan solo %.0f m/s de combustible", dvt); else texto(T_PEQ, x + 12, yy, GRIS_, IZQ, "Encendido de %s, quedan %.0f m/s", s, dvt); if (esel <= N_RAD) texto(T_PEQ, x + 12, yy + 24, GRIS_, IZQ, "{L} fino   {R} grueso   {X} %s", esel == N_TIEMPO ? "al Ap o Pe" : "a cero");
+    } else if (act.nodo) nodo_dib(8, 82, 232);
+    float y = 8; if (act.estado == S_VUELO) { y = orbita_dib(o); if (o->pe >= cuerpos[act.cuerpo].radio) { vidrio(720, y, 232, 50); texto(T_PEQ, 730, y + 3, GRIS_, IZQ, "Inclinación"); texto(T_PEQ, 942, y + 3, CREMA_, DER, "%.1f°", o->incl * 180 / M_PI); duracion(s, sizeof s, o->per); texto(T_PEQ, 730, y + 24, GRIS_, IZQ, "Vuelta"); texto(T_PEQ, 942, y + 24, CREMA_, DER, "%s", isfinite(o->per) ? s : "no vuelve"); y += 56; } }
     y = ficha(720, y, 232, tr, nt, 0); if (nn) ficha(720, y, 232, tn, nn, 1);
-    if (listado) { double t[5]; const char *q[5]; int n = destinos(t, q); panel(290, 170, 380, 80 + n * 35); texto(T_NOR, 306, 176, CREMA_, IZQ, "Acelerar el tiempo hasta…"); for (int i = 0; i < n; i++) { duracion(s, sizeof s, t[i] - pa.t); fila(298, 210 + i * 35, 364, q[i], s, i == lsel, 1); } texto(T_PEQ, 306, 222 + n * 35, GRIS_, IZQ, "{X} Ir   {O} Cancelar"); }
-    pie(edita ? "{^} {v} Fila   {C} Cerrar   {A} Acercar   {B} Girar   {T} Volver a la nave" : act.nodo ? "{C} Editar maniobra   {X} Ir hasta…   {L} {R} Centro   {A} Acercar   {B} Girar   {^} {v} Tiempo   {T} Nave" : "{C} Crear maniobra   {X} Ir hasta…   {L} {R} Centro   {A} Acercar   {B} Girar   {^} {v} Tiempo   {T} Nave");
+    if (listado) { double t[5]; const char *q[5]; int n = destinos(t, q); panel(290, 170, 380, 50 + n * 35); texto(T_NOR, 306, 176, CREMA_, IZQ, "Avanzar hasta…"); for (int i = 0; i < n; i++) { duracion(s, sizeof s, t[i] - pa.t); fila(298, 210 + i * 35, 364, q[i], s, i == lsel, 1); } }
+    if (!edita && !listado) pie(act.nodo ? "{C} Editar maniobra    {X} Avanzar hasta…    {L} {R} Centrar    {T} Nave" : "{C} Crear maniobra    {X} Avanzar hasta…    {L} {R} Centrar    {T} Nave");
 }
 
 /* --- cuadro --- */
@@ -667,16 +668,16 @@ void vuelo_cuadro(float dt)
     } else { neventos = 0; audio_vuelo(0, 1, 0, 0); }
     if (!en_vuelo) { escena_vuelo(&act, pa.t, &vista, 0); d2_fin(); return; }
     Orbita o = orbita(cuerpos[act.cuerpo].mu, act.r, act.vel);
-    if (mapa) { mapa_dib(&o); avisos_dib(listado ? 74 : 108); }
+    if (mapa) { mapa_dib(&o); avisos_dib(74); }
     else {
         float q = fmaxf(3, nave_alto(&act.v) + nave_ancho(&act.v) * .5f + (act.semi > .3f && act.estado == S_VUELO ? 9 : 0)); if (act.estado != S_PERDIDA) tamano += (q - tamano) * clampf(dt * 1.6f, 0, 1); vista.dist = clampf(tamano * 2.5f * zoomf, 5, 4000);
-        escena_vuelo(&act, pa.t, &vista, primero); primero = 0; d2_fin();
+        escena_vuelo(&act, pa.t, &vista, primero); d2_fin();
         if (act.estado != S_PERDIDA) {
-            double vv = dot(barco_vsup(&act), norm(act.r)); info_dib(); altura_dib(vv); orbita_dib(&o); if (menu != M_ACCIONES) { float y = 74; if (act.nodo) y = nodo_dib(720, y, 232); if (!sas_lista) encargo_dib(720, y, 232); } etapas_dib(); medidas_dib(); esfera_dib(); if (sas_lista) sas_dib(); alertas(dt);
+            double vv = dot(barco_vsup(&act), norm(act.r)); info_dib(); altura_dib(vv); float y = orbita_dib(&o); if (act.nodo) nodo_dib(720, y, 232); else if (act.t0 < 0 && menu == M_NO) encargo_dib(720, y, 232); etapas_dib(); medidas_dib(dt); esfera_dib(); if (sas_lista) sas_dib(); alertas(dt);
             consejos(&o, dt); if (menu == M_ACCIONES) menu_acciones(1);
             if (recuperable() && menu == M_NO) { rect(360, 300, 240, 36, CORAL_); texto(T_NOR, 480, 305, 0xff1a1008u, CEN, "{O} Recuperar la nave"); }
         }
-        avisos_dib(108);
+        avisos_dib(74); primero = 0;
     }
     if (menu == M_PAUSA) menu_pausa(); else if (menu == M_PERDIDA) menu_perdida();
     d2_fin();

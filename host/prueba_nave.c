@@ -145,14 +145,17 @@ static void libre(void)
 /* Miles de naves al azar: nada se rompe, nada es NaN, y la masa cuadra. */
 static void azarosas(void)
 {
+    int ver_q = 0, perdidos = 0, autos = 0;
     u32 S = 77; int malas = 0, hechas = 0, vuelan = 0; clock_t c0 = clock();
     for (int n = 0; n < 4000; n++) {
         Plano p = raiz(azar(&S) % P_ALETA); int quiero = 2 + azar(&S) % 20; for (int k = 0; k < 200 && p.n < quiero; k++) { int pa = azar(&S) % p.n, z = azar(&S) % NPIEZAS, co = 1 + azar(&S) % 3; if (!cuelga(p.h[pa].p, z, co)) continue; Plano q = p; cuelga_en(&q, pa, z, co, co == J_LADO && p.h[pa].p != P_SEPL ? 1 + azar(&S) % 6 : 1, (azarf(&S) - .5f) * piezas[p.h[pa].p].alto, 5 * (azar(&S) % 72)); if (plano_sano(&q)) p = q; }
         if (azar(&S) % 4 == 0) { p.modo = PL_MANO; for (int i = 0; i < p.n; i++) p.h[i].eta[0] = azar(&S) % 5, p.h[i].eta[1] = azar(&S) % 5; }
         Nave v; nave_de_plano(&v, &p); Etapa e[8]; int ne = etapas(&v, 9.81, e, 8); plano_aviso(&p); hechas++; vuelan += ne > 0; float ma = nave_masa(&v, NULL, NULL, NULL); for (int i = 0; i < ne; i++) if (!isfinite(e[i].dv) || !isfinite(e[i].t) || e[i].dv < 0 || e[i].masa > ma + .01f) malas++;
         if (n % 3 == 0) suelta(&b, &p, BRISA, llano(), 5, 1, 1); else if (n % 3 == 1) suelta(&b, &p, BRISA, llano(), 3000, -200, 20); else orbita_en(&b, &p, BRISA, v3(6e5, 0, 0), v3(0, 1700, 0));
+        { Nave w; nave_de_plano(&w, &p); int q = motor_perdido(&w); ver_q |= q < -1 || q >= NPIEZAS || (q >= 0 && piezas[q].empuje <= 0); perdidos += q >= 0; int mandos = 0; for (int i = 0; i < p.n; i++) mandos += (piezas[p.h[i].p].cat == C_MANDO) * p.h[i].num; autos += q >= 0 && !(p.modo & PL_MANO) && mandos == 1 && piezas[p.h[0].p].cat == C_MANDO; }
         b.gas = 1; b.sas = azar(&S) % 3; for (int i = 0; i < 400 && b.estado != S_PERDIDA; i++) { if (i % 60 == 5) barco_etapa(&b, T); neventos = 0; float a = nave_masa(&b.v, NULL, NULL, NULL); paso(&b, 1 / 60.); if (!isfinite(len(b.r) + len(b.vel) + len(b.w) + b.q.w + b.g + b.energia) || !nave_sana(&b.v) || nave_masa(&b.v, NULL, NULL, NULL) > a + 1e-3) { malas++; printf("   nave %d mal en el cuadro %d\n", n, i); break; } }
     }
+    ver(!ver_q && perdidos > 0, "motores que se tirarían sin usar, contados y sin colgarse", perdidos); ver(!autos, "   y nunca con etapas automáticas y la cápsula de raíz", autos);
     ver(!malas, "naves libres al azar, volando y rompiéndose", hechas); printf("    con motor útil: %d; %.1f s\n", vuelan, (clock() - c0) / (double)CLOCKS_PER_SEC);
 }
 

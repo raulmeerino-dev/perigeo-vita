@@ -28,7 +28,7 @@ void barra_agencia(const char *ti)
     x -= texto(T_NOR, x, 9, CREMA_, DER, "Fama %d", pa.fama) + 24; x -= texto(T_NOR, x, 9, TURQ_, DER, "Ciencia %.1f", pa.ciencia) + 24;
     double f = fabs(pa.fondos); int e = f >= 1e12 ? 2 : f >= 1e8; dinero(a, sizeof a, pa.fondos / (e == 2 ? 1e12 : e ? 1e6 : 1)); texto(T_NOR, x, 9, pa.fondos < 0 ? ROJO_ : ORO_, DER, "Fondos %s%s", a, e == 2 ? " bill." : e ? " M" : "");
 }
-void pie(const char *s) { rect(0, ALTO - 30, ANCHO, 30, PANEL); texto(T_PEQ, 16, ALTO - 26, GRIS_, IZQ, "%s", s); }
+void pie(const char *s) { if (!s[0]) return; rect(0, ALTO - 30, ANCHO, 30, PANEL); texto(T_PEQ, 16, ALTO - 26, GRIS_, IZQ, "%s", s); }
 void opcion(float x, float y, float w, const char *s, int sel, int ac) { rect(x, y, w, 36, sel ? CORAL_ : 0xb032211au); texto(T_NOR, x + 14, y + 5, sel ? 0xff1a1008u : ac ? CREMA_ : 0xff7a6c60u, IZQ, "%s", s); }
 int menu_mover(int s, int n) { if (n < 1) return 0; int a = s; if (en.rep & B_ABA) s = (s + 1) % n; if (en.rep & B_ARR) s = (s + n - 1) % n; if (s != a) sonido(SO_MOVER); return s; }
 int tocado(float x, float y, float w, float h) { return en.toque_nuevo && en.tx >= x && en.tx < x + w && en.ty >= y && en.ty < y + h; }

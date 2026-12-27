@@ -201,7 +201,7 @@ static void dato(float *y, const char *a, u32 c, const char *f, ...) __attribute
 static void dato(float *y, const char *a, u32 c, const char *f, ...) { char s[96]; va_list v; va_start(v, f); vsnprintf(s, sizeof s, f, v); va_end(v); texto(T_PEQ, IZQ_X + 12, *y, GRIS_, IZQ, "%s", a); texto(T_PEQ, IZQ_X + IZQ_W - 12, *y, c, DER, "%s", s); *y += 20; }
 static void ficha(int z, float y)
 {
-    const Pieza *p = &piezas[z]; char s[24]; y += parrafo(T_PEQ, IZQ_X + 12, y, IZQ_W - 24, CREMA_, p->desc) + 3;
+    const Pieza *p = &piezas[z]; y += parrafo(T_PEQ, IZQ_X + 12, y, IZQ_W - 24, CREMA_, p->desc) + 3;
     if (p->empuje > 0) { dato(&y, "Empuje", CREMA_, "%.0f kN, mar %.0f", p->empuje, p->empuje * p->isp0 / p->isp); dato(&y, "Impulso esp.", CREMA_, "%.0f s, mar %.0f", p->isp, p->isp0); }
     if (p->comb > 0) { if (p->empuje > 0) dato(&y, "Combustible", CREMA_, "%.1f t, %.0f s", p->comb, p->comb * p->isp * 9.80665f / p->empuje); else dato(&y, "Combustible", CREMA_, "%.0f t", p->comb); }
     if (p->tripu) dato(&y, "Tripulación", CREMA_, "%d", p->tripu);
@@ -209,10 +209,10 @@ static void ficha(int z, float y)
     if (p->marcas & F_SOLAR) dato(&y, "Produce", CREMA_, "%.1f por segundo", p->extra);
     if (p->marcas & F_PARA) dato(&y, "Superficie", CREMA_, "%.0f m²", p->extra);
     if (p->marcas & F_ESCUDO) dato(&y, "Protección", CREMA_, "%.0f", p->extra);
-    if (p->marcas & F_SEP) dato(&y, "Fuerza", CREMA_, "ajustable, 0 a 100 %%");
+    if (p->marcas & F_SEP) dato(&y, "Fuerza", CREMA_, "0 a 100 %%");
     if (p->comb > 0) dato(&y, "Masa vacío y lleno", CREMA_, "%.2f y %.2f t", p->masa, p->masa + p->comb); else if (p->masa < .1f) dato(&y, "Masa", CREMA_, "%.0f kg", p->masa * 1000); else dato(&y, "Masa", CREMA_, "%.2f t", p->masa);
     if (!p->lado && y < ABAJO - 42) { if (fabsf(p->db - p->dt) > .01f) dato(&y, "Ancho", CREMA_, "%.2f a %.2f m", p->dt, p->db); else dato(&y, "Ancho y alto", CREMA_, "%.2f x %.2f m", p->db, p->alto); }
-    if (pieza_libre(z)) { dinero(s, sizeof s, p->precio); dato(&y, "Precio", ORO_, "%s", s); } else dato(&y, "Investiga", TURQ_, "%s", tecs[p->tec].nombre);
+    if (!pieza_libre(z)) dato(&y, "Investiga", TURQ_, "%s", tecs[p->tec].nombre);
 }
 void catalogo_dib(void)
 {
@@ -262,7 +262,7 @@ void op_comun(int o, int d)
     case OP_NOMBRE: sonido(SO_ACEPTAR); nombrar(0, A->nombre); break; case OP_NUEVA: nueva(); break; case OP_SALIR: salir(); break;
     case OP_MODO:
         if (!hg.libre) a_libre(); else if (!a_facil()) { sonido(SO_NO); aviso(ORO_, A->modo & PL_MANO ? "Para el modo fácil, pon antes las etapas en automático" : "El modo fácil solo entiende cohetes de una columna"); return; }
-        pa.hangar = hg.libre ? 2 : 1; hg.foco = 0; donde = AUTO; hg.modo = CONSTRUIR; apunta(0); sonido(SO_ACEPTAR); aviso(TURQ_, hg.libre ? "Modo libre: pon cada pieza donde quieras" : "Modo fácil: las piezas se colocan solas"); break;
+        pa.hangar = hg.libre ? 2 : 1; hg.foco = 0; donde = AUTO; hg.modo = CONSTRUIR; apunta(0); sonido(SO_ACEPTAR); aviso(TURQ_, hg.libre ? "Edición libre: pon cada pieza donde quieras" : "Modo fácil: las piezas se colocan solas"); break;
     }
 }
 enum { OP_VE = 9 }; static int op_ini;
@@ -291,7 +291,7 @@ static const char *const op_ay[NOPS] = {"Cambia la pieza de sitio en la nave.", 
 void op_dib(const int *lo, int n, int o, const char *(*nom)(int), const char *(*val)(int))
 {
     panel(IZQ_X, ARRIBA, IZQ_W, ABAJO - ARRIBA); texto(T_TIT, IZQ_X + 14, ARRIBA + 5, CREMA_, IZQ, "Opciones"); if (n > OP_VE) texto(T_PEQ, IZQ_X + IZQ_W - 14, ARRIBA + 13, GRIS_, DER, "%d de %d", o + 1, n);
-    for (int k = 0; k < OP_VE && op_ini + k < n; k++) { int i = op_ini + k, q = lo[i]; const char *s = nom ? nom(q) : NULL; if (!s) s = q == OP_MODO ? hg.libre ? "Pasar al modo fácil" : "Pasar al modo libre" : op_nom[q]; opcion(IZQ_X + 4, ARRIBA + 44 + k * 38, IZQ_W - 8, s, i == o, 1); }
+    for (int k = 0; k < OP_VE && op_ini + k < n; k++) { int i = op_ini + k, q = lo[i]; const char *s = nom ? nom(q) : NULL; if (!s) s = q == OP_MODO ? hg.libre ? "Pasar al modo fácil" : "Pasar a edición libre" : op_nom[q]; opcion(IZQ_X + 4, ARRIBA + 44 + k * 38, IZQ_W - 8, s, i == o, 1); }
     for (int k = 0; k < OP_VE && op_ini + k < n; k++) { int i = op_ini + k, q = lo[i]; char b[48]; const char *s = val ? val(q) : NULL; if (q == OP_REF) { snprintf(b, sizeof b, "{<} %s {>}", cuerpos[hg.ref].nombre); s = b; } if (s) texto(T_NOR, IZQ_X + IZQ_W - 12, ARRIBA + 49 + k * 38, i == o ? 0xff1a1008u : TURQ_, DER, "%s", s); }
     parrafo(T_PEQ, IZQ_X + 14, ABAJO - 60, IZQ_W - 28, GRIS_, lo[o] == OP_MODO ? hg.libre ? "Una columna de piezas que se colocan solas." : "Coge las piezas y ponlas donde quieras, también a los lados." : op_ay[lo[o]]);
 }
@@ -411,7 +411,7 @@ static void nave_centro_dib(void)
 {
     Cam c = ojo(); float x, y, x1, y1; int z = hg.modo == CONSTRUIR ? elegida() : -1;
     if (!P->n) {
-        texto(T_TIT, MEDIO, 176, CREMA_, CEN, "Construye tu nave"); texto(T_NOR, MEDIO, 214, CREMA_, CEN, "Elige una cápsula con {+} y pulsa {X}"); texto(T_PEQ, MEDIO, 246, GRIS_, CEN, "Luego ve añadiendo piezas debajo"); return;
+        texto(T_TIT, MEDIO, 176, CREMA_, CEN, "Construye tu nave"); texto(T_NOR, MEDIO, 214, CREMA_, CEN, "Elige una cápsula con {+} y pulsa {X}"); return;
     }
     const Pieza *p = PZ(hg.sel); float b = hueco_z(&cu.v, hg.sel); if (!proy(&c, b, &x, &y) || !proy(&c, b + p->alto, &x1, &y1)) return;
     float w = medio_ancho(&c, b + p->alto / 2, fmaxf(p->db, p->dt) / 2) + 7, h; if (y1 > y) { h = y; y = y1; y1 = h; } y1 = clampf(y1 - 3, 78, 430); y = clampf(y + 3, 90, 438); if (w > 170) w = 170;
@@ -445,26 +445,24 @@ static void tira_dib(void) /* dónde o cuántas se van a poner */
 /* --- cifras --- */
 static void cifras_dib(void)
 {
-    enum { H = 42 }; char s[32], t[32]; int vis = cu.ne > 4 ? 4 : cu.ne; float x = DER_X + 10, r = DER_X + DER_W - 10, y = ARRIBA + 28; panel(DER_X, ARRIBA, DER_W, ABAJO - ARRIBA);
+    enum { H = 30 }; char s[32]; int vis = cu.ne > 6 ? 6 : cu.ne; float x = DER_X + 10, r = DER_X + DER_W - 10, y = ARRIBA + 28; panel(DER_X, ARRIBA, DER_W, ABAJO - ARRIBA);
     for (int i = 0; i < vis; i++) { rect(DER_X + 4, y + i * H, DER_W - 8, H - 2, PANEL2); rect(DER_X + 4, y + i * H, 22, H - 2, 0xff3a2a20u); }
     float yt = y + (vis ? vis * H : 24) + 3, or = orbitar(), ba = yt + 42; rect(x, ba, DER_W - 20, 5, 0xff3a2a20u); rect(x, ba, (DER_W - 20) * clampf(cu.dv / or, 0, 1), 5, cu.dv >= or ? TURQ_ : CORAL_);
     int hay = cu.v.n, listo = hay && !cu.impide; float yl = ABAJO - 46; rect(DER_X + 4, yl, DER_W - 8, 42, listo ? CORAL_ : 0xff3a2a20u); if (listo && hg.brillo > 0) rect(DER_X + 4, yl, DER_W - 8, 42, conalfa(0x80ffffffu, hg.brillo));
-    texto(T_PEQ, x, ARRIBA + 5, GRIS_, IZQ, "Etapas"); texto(T_PEQ, r, ARRIBA + 5, GRIS_, DER, "Empuje/peso en %s", cuerpos[hg.ref].nombre);
-    if (!vis) texto(T_PEQ, x, y + 1, GRIS_, IZQ, hay ? "Todavía sin empuje" : "La nave está vacía");
-    for (int i = 0; i < vis; i++) { const Etapa *e = &cu.e[i]; float q = y + i * H, w = cu.ep[i]; dinero(s, sizeof s, e->dv); dinero(t, sizeof t, cu.mar[i]);
-        texto(T_NOR, DER_X + 15, q + 6, CREMA_, CEN, "%d", i + 1); texto(T_NOR, DER_X + 32, q - 2, CREMA_, IZQ, "%s m/s", s); texto(T_NOR, r - 2, q - 2, i ? CREMA_ : w < 1 ? ROJO_ : w < 1.2f ? ORO_ : TURQ_, DER, "%.2f", w);
-        texto(T_PEQ, DER_X + 32, q + 19, GRIS_, IZQ, "mar %s", t); texto(T_PEQ, r - 2, q + 19, GRIS_, DER, "%.0f s   %.1f t", e->t, e->masa); }
+    texto(T_PEQ, x, ARRIBA + 5, GRIS_, IZQ, "Etapas"); if (vis) { if (hg.ref == BRISA) texto(T_PEQ, r, ARRIBA + 5, GRIS_, DER, "Empuje/peso"); else texto(T_PEQ, r, ARRIBA + 5, GRIS_, DER, "Empuje/peso en %s", cuerpos[hg.ref].nombre); }
+    if (!vis) texto(T_PEQ, x, y + 1, GRIS_, IZQ, "-");
+    for (int i = 0; i < vis; i++) { const Etapa *e = &cu.e[i]; float q = y + i * H, w = cu.ep[i]; dinero(s, sizeof s, e->dv);
+        texto(T_NOR, DER_X + 15, q, CREMA_, CEN, "%d", i + 1); texto(T_NOR, DER_X + 32, q, CREMA_, IZQ, "%s m/s", s); texto(T_NOR, r - 2, q, i ? CREMA_ : w < 1 ? ROJO_ : w < 1.2f ? ORO_ : TURQ_, DER, "%.2f", w); }
     dinero(s, sizeof s, cu.dv); texto(T_PEQ, x, yt + 1, GRIS_, IZQ, cu.ne > vis ? "Delta-v, %d etapas" : "Delta-v total", cu.ne); texto(T_NOR, r, yt - 3, CREMA_, DER, "%s m/s", s);
-    dinero(s, sizeof s, or); texto(T_PEQ, x, yt + 21, cu.dv >= or ? TURQ_ : GRIS_, IZQ, cu.dv >= or ? "Llega para orbitar %s" : "Orbitar %s:", cuerpos[BRISA].nombre); if (cu.dv < or) texto(T_PEQ, r, yt + 21, GRIS_, DER, "unos %s", s);
+    dinero(s, sizeof s, or); texto(T_PEQ, x, yt + 21, cu.dv >= or ? TURQ_ : GRIS_, IZQ, cu.dv >= or ? "Llega a la órbita" : "Para orbitar"); if (cu.dv < or) texto(T_PEQ, r, yt + 21, GRIS_, DER, "%s m/s", s);
     y = ba + 8; float mx = DER_X + DER_W / 2 + 8;
     #define PAR(X, A, ...) do { texto(T_PEQ, X, y, GRIS_, IZQ, A); texto(T_PEQ, (X) == x ? mx - 12 : r, y, CREMA_, DER, __VA_ARGS__); } while (0)
-    PAR(x, "Masa", "%.1f t", cu.masa); PAR(mx, "Alto", "%.1f m", cu.alto); y += 20; PAR(x, "Pilotos", "%d", cu.tripu); PAR(mx, "Piezas", "%d/%d", hg.libre ? cu.piezas : P->n, hg.libre ? MAXI : MAXF); y += 20;
-    dinero(s, sizeof s, cu.precio); texto(T_PEQ, x, y, GRIS_, IZQ, "Precio"); if (pa.libre) texto(T_PEQ, r, y, ORO_, DER, "%s", s); else { dinero(t, sizeof t, pa.fondos); texto(T_PEQ, r, y, cu.precio > pa.fondos ? ROJO_ : ORO_, DER, "%s de %s", s, t); } y += 24;
+    PAR(x, "Masa", "%.1f t", cu.masa); PAR(mx, "Alto", "%.1f m", cu.alto); y += 20; PAR(x, "Piezas", "%d/%d", hg.libre ? cu.piezas : P->n, hg.libre ? MAXI : MAXF); dinero(s, sizeof s, cu.precio); texto(T_PEQ, mx, y, GRIS_, IZQ, "Precio"); texto(T_PEQ, r, y, !pa.libre && cu.precio > pa.fondos ? ROJO_ : ORO_, DER, "%s", s); y += 26;
     int i, puestos = 0; for (i = 0; i < cu.nn; i++) { /* primero lo que impide volar: calcula() ya las deja en ese orden */
         float a = ancho_texto(T_PEQ, cu.nota[i].s) > DER_W - 40 ? 40 : 20; if (y + a > yl - (i < cu.nn - 1 ? 20 : 0)) break;
         u32 c = cu.nota[i].grave ? ROJO_ : ORO_; tri2(x, y + 16, x + 13, y + 16, x + 6.5f, y + 4, c); a = parrafo(T_PEQ, x + 19, y, DER_W - 38, cu.nota[i].grave ? 0xffb0b0ffu : CREMA_, cu.nota[i].s); y += a - 1; puestos++; }
-    if (i < cu.nn) texto(T_PEQ, x + 19, y, GRIS_, IZQ, puestos ? "y %d aviso%s más" : "%d aviso%s", cu.nn - i, cu.nn - i > 1 ? "s" : ""); else if (hay && !cu.nn) texto(T_PEQ, x, y, TURQ_, IZQ, "Todo listo para volar");
-    texto(T_TIT, DER_X + DER_W / 2, yl + 4, listo ? 0xff1a1008u : 0xff8a7a6eu, CEN, listo ? "{S} Lanzar" : hay ? "No puede volar" : "Lanzar");
+    if (i < cu.nn) texto(T_PEQ, x + 19, y, GRIS_, IZQ, puestos ? "y %d aviso%s más" : "%d aviso%s", cu.nn - i, cu.nn - i > 1 ? "s" : "");
+    texto(T_TIT, DER_X + DER_W / 2, yl + 4, listo ? 0xff1a1008u : 0xff8a7a6eu, CEN, listo ? "{S} Lanzar" : "Lanzar");
 }
 
 /* --- cuadro --- */
@@ -518,7 +516,7 @@ static void elegir_cuadro(void)
 }
 static void elegir_dib(void)
 {
-    static const char *n[2] = {"Modo libre", "Modo fácil"}, *d[2] = {"Coge cada pieza, llévala con el cursor y pégala donde quieras: encima, debajo o en cualquier punto del costado. Con simetría, propulsores hechos por ti y etapas a tu gusto.", "Una columna de arriba abajo. Eliges la pieza y se coloca sola en el sitio que le toca. Ideal para empezar a volar en un minuto."};
+    static const char *n[2] = {"Edición libre", "Modo fácil"}, *d[2] = {"Pega cada pieza donde quieras, encima, debajo o al costado, con simetría y etapas a tu gusto.", "Eliges la pieza y se coloca sola en una columna."};
     rect(0, 44, ANCHO, ALTO - 74, 0xa0100a06u); texto(T_TIT, 480, 70, CREMA_, CEN, "¿Cómo quieres construir?");
     for (int i = 0; i < 2; i++) { float x = 150 + i * 340; panel(x, 120, 320, 300); if (i == manera) marco(x, 120, 320, 300, 3, CORAL_); }
     static Nave v[2]; if (!v[0].n) { static const u8 q[2][6] = {{P_NARIZ, P_S2, P_YUNQUE, 0}, {P_PARA, P_GORRION, P_S2, P_YUNQUE}}; Pila f; memset(&f, 0, sizeof f); for (int i = 0; i < 4; i++) f.h[f.n++].p = q[1][i]; Plano p; plano_de_pila(&p, &f); nave_de_plano(&v[1], &p); int t = 2; Nodo *h = &p.h[p.n]; h->p = P_SEPL; h->padre = t; h->como = J_LADO; h->num = 2; h++; h->p = q[0][1]; h->padre = p.n; h->como = J_LADO; h->num = 1; h++; h->p = q[0][0]; h->padre = p.n + 1; h->como = J_ENCIMA; h->num = 1; h++; h->p = q[0][2]; h->padre = p.n + 1; h->como = J_DEBAJO; h->num = 1; p.n += 4; nave_de_plano(&v[0], &p); }
@@ -545,11 +543,10 @@ void hangar_cuadro(float dt)
         cifras_dib();
     } else if (hg.modo == PLANOS) planos_dib(); else if (hg.modo == NOMBRE) nombre_dib(); else if (hg.modo == ELEGIR) elegir_dib(); else { planos_dib(); confirma_dib(); }
     barra_agencia("Hangar"); int z = elegida();
-    pie(hg.modo == OPCIONES ? "{^}{v} Elegir   {<}{>} Ajustar   {X} Hacer   {L} Deshacer   {R} Rehacer   {B} Girar   {E} Zoom   {S} Lanzar   {O} Volver"
-        : hg.modo == PLANOS ? planos_sel > 1 ? "{^}{v} Elegir   {X} Abrir   {C} Borrar   {T} Cambiar nombre   {O} Volver" : "{^}{v} Elegir   {X} Aceptar   {O} Volver"
-        : hg.modo == NOMBRE ? "{+} Letra   {X} Escribir   {C} Borrar   {T} Mayúsculas   {R} Espacio   {S} Aceptar   {O} Cancelar"
-        : hg.modo == CONFIRMAR ? "{X} Sí   {O} No" : hg.modo == ELEGIR ? "{<}{>} Elegir   {X} Aceptar   {O} Volver al centro"
-        : !P->n ? "{+} Catálogo   {X} Poner   {T} Opciones y planos   {L} Deshacer   {O} Volver al centro"
-        : z >= 0 && piezas[z].lado && P->h[hg.sel].lat[piezas[z].lado - 1] ? "{+} Catálogo   {A} Pieza de la nave   {X} Poner   {C} Quitar laterales   {T} Opciones   {L}{R} Deshacer   {B} Girar   {E} Zoom"
-        : "{+} Catálogo   {A} Pieza de la nave   {X} Poner   {C} Quitar   {T} Opciones   {L}{R} Deshacer   {B} Girar   {E} Zoom   {O} Salir");
+    (void)z; pie(hg.modo == OPCIONES ? "{L} {R} Deshacer    {S} Lanzar"
+        : hg.modo == PLANOS ? planos_sel > 1 ? "{X} Abrir    {C} Borrar    {T} Cambiar nombre" : ""
+        : hg.modo == NOMBRE ? "{X} Escribir    {C} Borrar    {T} Mayúsculas    {R} Espacio    {S} Aceptar"
+        : hg.modo == CONFIRMAR || hg.modo == ELEGIR ? ""
+        : !P->n ? "{X} Poner    {T} Opciones y planos    {L} Deshacer"
+        : "{X} Poner    {A} Elegir pieza    {C} Quitar    {T} Opciones y planos    {L} {R} Deshacer");
 }

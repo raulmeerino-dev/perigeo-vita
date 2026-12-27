@@ -15,6 +15,7 @@ void avisos_dib(float y);
 void barra_agencia(const char *titulo);  /* franja superior de 44 px: título, fondos, ciencia, fama y fecha */
 void pie(const char *ayuda);             /* franja inferior de 30 px, admite {X} {O} {C} {T} {L} {R} {S} {E} */
 void panel(float x, float y, float w, float h);
+int lineas(int f, const char *s, float w); /* en cuántas parte parrafo() */
 void opcion(float x, float y, float w, const char *s, int sel, int activa); /* fila de menú de 38 px */
 int menu_mover(int sel, int n);      /* arriba/abajo con sonido; da la vuelta */
 int tocado(float x, float y, float w, float h);  /* toque nuevo dentro */

@@ -485,7 +485,7 @@ static void marca(V3 q, V3 centro, u32 c, const char *s, double val)
 {
     float x, y, cx, cy; if (!proyecta(&mc, sub(q, mp_cam), &x, &y) || x < -40 || x > ANCHO + 40 || y < -40 || y > ALTO + 40) return;
     if (proyecta(&mc, sub(centro, mp_cam), &cx, &cy) && hypotf(x - cx, y - cy) < 14) return; /* órbita diminuta: solo estorbaría */
-    char z[64]; if (val > 1e6) snprintf(z, sizeof z, "%s %.0f km", s, val / 1000); else if (val > 0) snprintf(z, sizeof z, "%s %.1f km", s, val / 1000); else snprintf(z, sizeof z, "%s", s);
+    char z[64]; if (val >= 1e9) snprintf(z, sizeof z, "%s %.1f M km", s, val / 1e9); else if (val > 1e6) snprintf(z, sizeof z, "%s %.0f km", s, val / 1000); else if (val > 0) snprintf(z, sizeof z, "%s %.1f km", s, val / 1000); else snprintf(z, sizeof z, "%s", s);
     tri2(x, y, x - 6, y - 11, x + 6, y - 11, c); rotulo(x, y - 33, -20, c, z);
 }
 static void tramos(const Tramo *tr, int n, const u32 *col, int fund, double t)

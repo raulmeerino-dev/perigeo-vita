@@ -281,7 +281,8 @@ int motor_perdido(const Nave *v0)
     Nave v = *v0; for (int s; (s = siguiente_etapa(&v)) >= 0; ) {
         uint64_t c = cortes(&v, s), m[MAXP]; u8 r[MAXP]; int mj; if (c) { reparte(&v, 0, c, r, m, &mj); if (mj >= 0) { for (int i = 0; i < v.n; i++) if (!(m[mj] >> i & 1) && PZ(v.h[i])->empuje > 0 && !(v.h[i].est & E_ENC)) return v.h[i].p; } }
         for (int i = 0; i < v.n; i++) if (v.h[i].eta[0] == s) { if (PZ(v.h[i])->marcas & F_SEP) v.h[i].est |= E_USADO; else if (PZ(v.h[i])->empuje > 0) v.h[i].est |= E_ENC; else v.h[i].est |= E_ABIERTO; }
-        if (c && mj >= 0) trozo(&v, m[mj], r[mj], &v); else if (siguiente_etapa(&v) >= s) break;
+        if (c && mj >= 0) trozo(&v, m[mj], r[mj], &v);
+        if (siguiente_etapa(&v) >= s) break; /* cada vuelta baja de etapa: siempre termina */
     }
     return -1;
 }
