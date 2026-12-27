@@ -62,7 +62,8 @@ static Trozo *trozo(int c, int cara, int d, int x, int y, int crear)
 {
     u32 k = (u32)cara << 29 | (u32)d << 25; k ^= (u32)x * 0x9E3779B1u ^ (u32)y * 0x85EBCA77u ^ (u32)d * 0xC2B2AE3Du; Trozo *v = NULL; if (!k) k = 1;
     for (int i = 0; i < NTROZOS; i++) { Trozo *t = &trozos[i]; if (t->clave == k && t->cuerpo == c) return t; if (!v || t->usado < v->usado) v = t; }
-    if (!crear || cupo_crear <= 0 || v->usado + 2 >= cuadro) return NULL;
+    /* Al arrancar, los huecos sin cuerpo nunca han llegado a la GPU. */
+    if (!crear || cupo_crear <= 0 || (v->cuerpo >= 0 && v->usado + 2 >= cuadro)) return NULL;
     cupo_crear--; v->clave = k; v->cuerpo = c; v->usado = cuadro; v->luz = 0;
     double s = 2.0 / (1 << d), u0 = -1 + x * s, v0 = -1 + y * s, R = cuerpos[c].radio; v->centro = mul(cubo(cara, u0 + s / 2, v0 + s / 2), R);
     static V3 P[TN + 2][TN + 2]; static float HH[TN + 2][TN + 2];
