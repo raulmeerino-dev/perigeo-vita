@@ -19,6 +19,7 @@ int origen(float x,float y,float w,float h);
 int toque_breve(float x,float y,float w,float h);
 enum { PT_TITULO, PT_BASE, PT_HANGAR, PT_INVESTIGA, PT_CONTRATOS, PT_SEGUIMIENTO, PT_VUELO, PT_INFORME, PT_CONTROLES, PT_OPERACIONES, PT_FAROS };
 void ir_a(int pantalla);             /* cambia al acabar el cuadro, con fundido */
+extern int pantalla;
 extern int pantalla_antes;           /* de dónde venimos */
 extern int pantalla_nueva;           /* primer cuadro tras un cambio de pantalla */
 extern double reloj;                 /* segundos reales desde el arranque, para animar */
@@ -49,4 +50,5 @@ void pilotar_flota(int i);           /* saca pa.flota[i] a act y entra en vuelo 
 void flota_avanza(double t0, double dt); /* propaga las naves de la flota */
 void vuelo_cuadro(float dt);
 void vuelo_suspendido(void);
+int vuelo_rapido(void);
 #endif

@@ -23,6 +23,10 @@ typedef struct {
     double observacion; /* ciencia acumulada por los observatorios en la flota */
 } Partida;
 extern Partida pa;
+typedef struct { Partida p; Barco nave; double altmax,vmax; } Instante;
+int rapido_escribe(const Instante *i);
+int rapido_lee(Instante *i);
+void rapido_borrar(int libre);
 typedef struct { char linea[12][72]; int n; double fondos; float ciencia; int fama; } Informe;
 extern Informe informe;
 void partida_nueva(int libre);

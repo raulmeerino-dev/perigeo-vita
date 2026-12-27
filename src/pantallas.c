@@ -110,9 +110,9 @@ static void volumen_leer(void) { float v; if (vol_guardado < 0) { vol_guardado =
 static void volumen_guardar(void) { float v = audio_volumen; if (v != vol_guardado) { plat_guardar("ajustes.sav", &v, 4); vol_guardado = v; } }
 
 /* --- título --- */
-enum { D_NUEVA = 1, D_LIBRE, D_LIBRE_BORRA, D_LANZAR, D_SALIR, D_INVESTIGA, D_RECUPERA, D_PERDER };
+enum { D_NUEVA = 1, D_LIBRE, D_LIBRE_BORRA, D_LANZAR, D_SALIR, D_INVESTIGA, D_RECUPERA, D_PERDER, D_SALTO };
 static void entra_partida(void) { pa.volumen = audio_volumen; en_vuelo = 0; escena_reiniciar(); volumen_guardar(); ir_a(PT_BASE); }
-static void estrena(int libre) { srand((unsigned)(reloj * 1e4) + 7); partida_nueva(libre); entra_partida(); }
+static void estrena(int libre) { srand((unsigned)(reloj * 1e4) + 7); partida_nueva(libre); rapido_borrar(libre); entra_partida(); }
 static void continua(int libre) { mira_partida(libre); if (guardada[libre].estado == G_BIEN && partida_cargar(libre)) entra_partida(); else { sonido(SO_NO); aviso(ROJO_, "No se puede leer la partida"); } }
 void titulo_cuadro(float dt)
 {
@@ -220,6 +220,10 @@ void base_cuadro(float dt)
         if (n) texto(T_PEQ,292,443,ORO_,DER,"+%d",n);
         if ((en.nue&B_CUAD) || tocado(16,431,292,44)) ir_a(PT_FAROS);
     }
+    rect(326,431,276,44,PANEL);
+    texto(T_NOR,464,439,TURQ_,CEN,"{E} Cargar vuelo rápido");
+    if ((en.nue&B_SELECT) || tocado(326,431,276,44))
+        pregunta(D_SALTO,ORO_,"¿Cargar vuelo rápido?","Volverás al instante guardado, incluidos flota, fondos y ciencia. Se perderán los cambios posteriores.",1,"Cargar","Cancelar",NULL);
     /* ficha del edificio */
     const float fx = 716, fw = 228, fy = 56; static const char *ti[N] = {"Hangar", "Plataforma", "Investigación", "Control de misión", "Seguimiento"};
     static const char *tx[N] = {"Elige un diseño o monta el tuyo pieza a pieza. Desde aquí mismo se lanza.", "No hay ninguna nave preparada. Pasa antes por el hangar.", "Cambia ciencia por piezas nuevas y consulta el archivo.", "Los encargos en marcha. Varios caben en un mismo vuelo.", "Tus naves siguen ahí fuera. Aquí las pilotas o las recuperas."};
@@ -243,7 +247,7 @@ void base_cuadro(float dt)
             break; }
     }
     if (sale) { if (partida_guardar()) { sonido(SO_VOLVER); ir_a(PT_TITULO); } else { sonido(SO_NO); pregunta(D_SALIR, ROJO_, "No se ha podido guardar", "Si sales ahora perderás lo que has hecho desde el último guardado.", 1, "Salir sin guardar", "Seguir jugando", NULL); } }
-    switch (dialogo(dt)) { case D_LANZAR * 4: lanzar(&pa.actual); break; case D_LANZAR * 4 + 1: ir_a(PT_HANGAR); break; case D_SALIR * 4: ir_a(PT_TITULO); break; }
+    switch (dialogo(dt)) { case D_SALTO * 4: if (!vuelo_rapido()) aviso(ORO_, "No hay un vuelo rápido válido"); break; case D_LANZAR * 4: lanzar(&pa.actual); break; case D_LANZAR * 4 + 1: ir_a(PT_HANGAR); break; case D_SALIR * 4: ir_a(PT_TITULO); break; }
 }
 
 /* --- investigación --- */

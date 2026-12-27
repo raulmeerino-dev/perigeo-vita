@@ -8,7 +8,7 @@ Barco act; int en_vuelo;
 /* --- estado de la pantalla; nada de esto se guarda --- */
 static const int niveles[] = {1, 2, 3, 4, 10, 50, 100, 1000, 10000, 100000};
 enum { FISICOS = 3, NNIV = LEN(niveles), NTR = 4 };
-enum { M_NO, M_ACCIONES, M_PAUSA, M_PERDIDA };
+enum { M_NO, M_ACCIONES, M_PAUSA, M_PERDIDA, M_TIEMPO, M_ATRAS, M_GUIA };
 static Partida antes; static int antes_ok; static Plano plano_antes;      /* para volver a la rampa sin ganar ni perder */
 static int nivel, menu, msel, mapa, edita, esel, listado, lsel, primero, suelta_x, pide;
 static double meta; static const char *meta_que;                          /* "ir hasta": instante al que se acelera */
@@ -115,15 +115,61 @@ static struct {
     float dx, dy;
 } hud;
 static Barco sin_editar;
+enum { NATRAS=8 };
+static Instante puntos[NATRAS], salto;
+static int cabeza, cuantos, rapido_ok;
+static const char *motivo[NATRAS];
+static int indice_atras(int k) { return (cabeza+NATRAS-1-k)%NATRAS; }
+static int grabable(void)
+{
+    return act.estado!=S_PERDIDA && !eva_activa() && !op_en_curso() &&
+           !nexo_automatico() && !nodo_ej && !edita && act.v.n>0;
+}
+static void copia_instante(Instante *i)
+{
+    i->p=pa; i->nave=act; i->altmax=altmax; i->vmax=vmax;
+}
+static void recordar(const char *que)
+{
+    if (!grabable()) return;
+    if (cuantos && pa.t-puntos[indice_atras(0)].p.t<(que?.25:12)) return;
+    motivo[cabeza]=que?que:"Vuelo";
+    copia_instante(puntos+cabeza);
+    cabeza=(cabeza+1)%NATRAS;
+    if (cuantos<NATRAS) cuantos++;
+}
+static int guia;
+
 static void entra(void)
 {
-    nexo_entrar(); eva_fin(); op_reinicia(); memset(&hud,0,sizeof hud); hud.detalle=pref.detalle;
+    guia=0; nexo_entrar(); eva_fin(); op_reinicia(); memset(&hud,0,sizeof hud); hud.detalle=pref.detalle;
     nivel = menu = msel = mapa = edita = listado = nodo_ej = pide = orbital = soltado = 0; meta = 0; sucio = primero = suelta_x = 1; causa[0] = 0; altmax = vmax = 0;
     t_etapa = t_pide = t_perdida = t_contrato = t_consejo = t_alarma = t_rep = 0; t_cad = 9; t_r = t_l = -9; t_modo = 9; consejo = -1;
     vista.giro = -2.2f; vista.alza = .12f; zoomf = 1; tamano = nave_alto(&act.v) + nave_ancho(&act.v) * .5f;
     vmapa.foco = act.cuerpo; vmapa.giro = atan2(act.r.y,act.r.x); vmapa.alza = 1.04f; vmapa.dist = len(act.r) * 4.4;
     if (act.estado == S_POSADA) barco_posado(&act, pa.t);
-    act.w = v3(0, 0, 0); act.qsas = act.q; act.gas = act.empuje = 0; act.nodo_inic = 0; neventos = 0; en_vuelo = 1; escena_reiniciar(); net = etapas(&act.v, 9.80665, et, LEN(et)); ir_a(PT_VUELO);
+    act.w = v3(0, 0, 0); act.qsas = act.q; act.gas = act.empuje = 0; act.nodo_inic = 0; neventos = 0; en_vuelo = 1; escena_reiniciar(); net = etapas(&act.v, 9.80665, et, LEN(et)); if (pantalla!=PT_VUELO) ir_a(PT_VUELO);
+}
+static void inicio_historia(void)
+{
+    cabeza=cuantos=0; recordar("Inicio");
+}
+static void restaura(const Instante *i)
+{
+    float volumen=pa.volumen;
+    avisos_fuera();
+    pa=i->p; pa.volumen=volumen; act=i->nave;
+    entra();
+    act=i->nave; altmax=i->altmax; vmax=i->vmax;
+    menu=M_PAUSA; msel=0;
+    aviso(TURQ_,"Instante recuperado. Pulsa START para seguir");
+}
+int vuelo_rapido(void)
+{
+    if (!rapido_lee(&salto)) return 0;
+    antes_ok=0;
+    restaura(&salto); inicio_historia();
+    return 1;
 }
 static double sol_base(double t) { return dot(a_inercial(BRISA, base_dir, t), norm(mul(cuerpo_abs(BRISA, t), -1))); }
 static int no_lanza(const char *s) { aviso(ROJO_, "%s", s); sonido(SO_NO); return 0; }
@@ -144,12 +190,12 @@ int lanzar(const Plano *q)
     if (!pa.libre) pa.fondos -= precio;
     if (sol_base(pa.t) < 0.1) { double t = pa.t; for (int i = 0; i < 2000 && sol_base(t) < 0.4; i++) t += 30; flota_avanza(pa.t, t - pa.t); pa.t = t; aviso(CREMA_, "Se espera a la mañana para despegar"); }
     if (leve) aviso(ORO_, "%s", w);
-    antes_ok = 1; entra(); return 1;
+    antes_ok = 1; entra(); inicio_historia(); return 1;
 }
 void pilotar_flota(int i)
 {
     if (en_vuelo || i < 0 || i >= NFLOTA || !pa.flota[i].usada) return;
-    partida_guardar(); act = pa.flota[i]; memset(&pa.flota[i], 0, sizeof(Barco)); antes_ok = 0; entra();
+    partida_guardar(); act = pa.flota[i]; memset(&pa.flota[i], 0, sizeof(Barco)); antes_ok = 0; entra(); inicio_historia();
 }
 static void deshace(int a_rampa)
 {
@@ -294,6 +340,7 @@ static void etapa(void)
     }
     if (a == ACC_PARACAIDAS && act.estado == S_POSADA && !confirma(1, "Solo queda el paracaídas: {X} otra vez para abrirlo")) return;
     int ev = neventos; nivel = nivel > FISICOS ? 0 : nivel; meta = 0; if (act.estado == S_POSADA) act.qsas = act.q;
+    recordar("Antes de etapa");
     barco_etapa(&act, pa.t); sucesos(ev, vs, 1e9); t_etapa = .4f; sucio = 1; t_cad = 9; pide = 0;
 }
 static void abre_para(void)
@@ -828,6 +875,54 @@ static int caja(const char *ti, const char *const *s, const char *const *v, cons
     for (int i = 0; i < n; i++) fila(x + 12, y + 50 + extra + i * 35, w - 24, s[i], v[i], i == msel, ok[i]);
     return en.nue & B_CRUZ && !suelta_x;
 }
+static void abre_tiempo(void)
+{
+    rapido_ok=rapido_lee(&salto);
+    menu=M_TIEMPO; msel=act.estado==S_PERDIDA?2:0; pide=0;
+    sonido(SO_ACEPTAR);
+}
+static void tiempo_menu(void)
+{
+    int perdido=act.estado==S_PERDIDA;
+    if (en.nue&(B_CIRC|B_START)) {
+        menu=menu==M_ATRAS?M_TIEMPO:perdido?M_PERDIDA:M_PAUSA;
+        msel=pide=0; return;
+    }
+    if (menu==M_ATRAS) {
+        const char *s[NATRAS], *v[NATRAS]; int ok[NATRAS]; char info[NATRAS][128];
+        for (int j=0;j<cuantos;j++) {
+            int k=indice_atras(j); Instante *i=puntos+k; char a[32],h[32];
+            duracion(a,sizeof a,pa.t-i->p.t);
+            metros(h,sizeof h,len(i->nave.r)-cuerpos[i->nave.cuerpo].radio);
+            snprintf(info[j],sizeof info[j],"%s   %s   ·   hace %s",cuerpos[i->nave.cuerpo].nombre,h,a);
+            s[j]=motivo[k]; v[j]=pide==100+j?"Confirmar con {X}":info[j]; ok[j]=1;
+        }
+        if (caja("Rebobinar el vuelo",s,v,ok,cuantos,0) && confirma(100+msel,NULL)) {
+            int k=indice_atras(msel);
+            cabeza=(k+1)%NATRAS; cuantos-=msel; restaura(puntos+k);
+        }
+        return;
+    }
+    const char *s[]={"Guardado rápido","Cargar vuelo rápido","Rebobinar","Avanzar 30 s","Avanzar 5 min"};
+    int libre=grabable(), avanzar=!perdido && libre && !act.empuje && !act.gas && !guia;
+    int ok[]={libre,rapido_ok,cuantos>0,avanzar,avanzar};
+    char h[32],etiqueta[80],n[32];
+    crono(h,sizeof h,salto.p.t);
+    snprintf(etiqueta,sizeof etiqueta,"%s   %s",salto.nave.nombre,h);
+    snprintf(n,sizeof n,"%d puntos",cuantos);
+    const char *v[]={!libre?"No disponible":pide==90?"Confirmar con {X}":"Guardar aquí",
+        !rapido_ok?"Vacío":pide==91?"Confirmar con {X}":etiqueta,n,
+        avanzar?"Con límites de vuelo":"Detén el empuje",avanzar?"Con límites de vuelo":"Detén el empuje"};
+    if (!caja("Tiempo y guardado",s,v,ok,5,0)) return;
+    if (!ok[msel]) { sonido(SO_NO); return; }
+    if (msel==2) { menu=M_ATRAS; msel=pide=0; return; }
+    if (msel>2) { menu=M_NO; ir_hasta(pa.t+(msel==3?30:300),"salto temporal"); return; }
+    if (rapido_ok && !confirma(90+msel,NULL)) return;
+    if (msel==1) { antes_ok=0; restaura(&salto); inicio_historia(); return; }
+    copia_instante(&salto);
+    if (!rapido_escribe(&salto)) { rapido_ok=rapido_lee(&salto); aviso(ROJO_,"No se pudo guardar"); return; }
+    rapido_ok=1; sonido(SO_ACEPTAR); aviso(TURQ_,"Vuelo rápido guardado"); menu=M_PAUSA; msel=0;
+}
 static void menu_pausa(void)
 {
     int id[8], ok[8], n = 0; const char *s[8], *v[8], *q = no_se_deja();
@@ -836,7 +931,9 @@ static void menu_pausa(void)
     if (antes_ok) { if (act.t0 >= 0) OP(P_RAMPA, "Volver a la rampa", 1, pide == P_RAMPA + 10 ? "¿Seguro? {X} otra vez" : "Deshace el vuelo"); OP(P_HANGAR, "Volver al hangar", 1, pide == P_HANGAR + 10 ? "¿Seguro? {X} otra vez" : "Deshace el vuelo"); }
     OP(P_CONTROLES, "Ajustes y controles", 1, ""); if (!antes_ok && q && !recuperable() && !act.enlace && !nexo_automatico() && !eva_activa()) OP(P_PERDER, "Dar la nave por perdida", 1, pide == P_PERDER + 10 ? "¿Seguro? {X} otra vez" : tripulada(&act) ? "Se pierde el piloto" : "");
     #undef OP
-    int x = caja(act.nombre, s, v, ok, n, 0); if (act.t0 >= 0) encargo_dib(200, (ALTO + 62 + n * 35) / 2.f + 8, 560); if (en.nue & (B_CIRC | B_START)) { menu = M_NO; sonido(SO_VOLVER); return; }
+    if ((en.nue&B_CUAD) || toque_breve(200,24,272,44)) { abre_tiempo(); return; }
+    int x = caja(act.nombre, s, v, ok, n, 0); rect(200,24,272,44,PANEL); texto(T_NOR,336,32,TURQ_,CEN,"{C} Tiempo y guardado");
+    if (act.t0 >= 0) encargo_dib(200, (ALTO + 62 + n * 35) / 2.f + 8, 560); if (en.nue & (B_CIRC | B_START)) { menu = M_NO; sonido(SO_VOLVER); return; }
     if (!x) return;
     if (!ok[msel]) { sonido(SO_NO); return; }
     int k = id[msel]; if ((k == P_RAMPA || k == P_HANGAR || k == P_PERDER) && !confirma(k + 10, NULL)) return;
@@ -845,7 +942,9 @@ static void menu_pausa(void)
 static void menu_perdida(void)
 {
     static const char *s[] = {"Volver a la rampa", "Volver al hangar", "Aceptar la pérdida"}, *v[] = {"Deshace el vuelo", "Deshace el vuelo", ""}, *s1[] = {"Continuar"}, *v1[] = {""}; static const int ok[] = {1, 1, 1}; char b[80], a[40];
+    if ((en.nue&B_CUAD) || toque_breve(290,78,380,46)) { abre_tiempo(); return; }
     int x = antes_ok ? caja("Nave perdida", s, v, ok, 3, 78) : caja("Nave perdida", s1, v1, ok, 1, 78); float y = (ALTO - (62 + 78 + (antes_ok ? 3 : 1) * 35)) / 2.f + 48;
+    rect(290,78,380,46,PANEL); texto(T_NOR,480,88,TURQ_,CEN,"{C} Rebobinar o cargar vuelo");
     texto(T_NOR, 220, y, ORO_, IZQ, "%s", causa[0] ? causa : "Se perdió el contacto"); if (act.t0 >= 0) crono(b, sizeof b, pa.t - act.t0); else snprintf(b, sizeof b, "00:00:00"); metros(a, sizeof a, altmax); texto(T_PEQ, 220, y + 28, GRIS_, IZQ, "Vuelo de %s. Altura máxima %s, velocidad máxima %.0f m/s", b, a, vmax);
     b[0] = 0; for (int i = 0; i < 4; i++) if (act.piloto[i] && act.piloto[i] <= NPILOTOS) { if (b[0]) strncat(b, ", ", sizeof b - strlen(b) - 1); strncat(b, pa.pil[act.piloto[i] - 1].nombre, sizeof b - strlen(b) - 1); } if (b[0]) texto(T_PEQ, 220, y + 49, GRIS_, IZQ, "A bordo: %s", b);
     if (!x) return;
@@ -1086,10 +1185,11 @@ void vuelo_cuadro(float dt)
     V3 e = v3(0, 0, 0); if (suelta_x && !(en.pul & B_CRUZ)) suelta_x = 0;
     if (en.nue & B_CRUZ && suelta_x) suelta_x = 0;
     t_etapa -= dt; t_pide -= dt; if (t_pide <= 0) pide = 0;
-    t_modo += dt; if (act.estado == S_PERDIDA) { mapa = 0; if (menu != M_PERDIDA) menu = M_NO; t_perdida += dt; if (t_perdida > 2.4f && menu != M_PERDIDA) { menu = M_PERDIDA; msel = 0; suelta_x = 1; } }
+    t_modo += dt; if (act.estado == S_PERDIDA) { mapa = 0; if (menu < M_PERDIDA) menu = M_NO; t_perdida += dt; if (t_perdida > 2.4f && menu < M_PERDIDA) { menu = M_PERDIDA; msel = 0; suelta_x = 1; } }
     else if (menu == M_NO && en.nue & B_START) { if (edita) {act=sin_editar; edita=0; sucio=1;} menu = M_PAUSA; gesto.tap = 0; hud.sas_pulsado = hud.rueda_tactil = 0; hud.pulsacion_select = 0; msel = 0; sonido(SO_ACEPTAR); en.nue &= ~B_START; en.rep = 0; }
     int mandos = act.estado != S_PERDIDA && !eva_activa();
-    if (menu != M_PAUSA && menu != M_PERDIDA) {
+    if (menu==M_NO || menu==M_ACCIONES) {
+        if (act.t0>=0) recordar(NULL);
         if (!eva_activa()) {
         float *g = mapa ? &vmapa.giro : &vista.giro, *z = mapa ? &vmapa.alza : &vista.alza; *g += en.rx * dt * (mapa ? 2.2f : -2.4f); if (fabsf(*g) > 6.2832f) *g -= copysignf(6.2832f, *g); *z = clampf(*z + en.ry * dt * (mapa ? -1.6f : 1.6f), mapa ? -1.5f : -1.3f, 1.5f);
         }
@@ -1164,6 +1264,6 @@ void vuelo_cuadro(float dt)
         }
         avisos_dib(74); primero = 0;
     }
-    if (menu == M_PAUSA) menu_pausa(); else if (menu == M_PERDIDA) menu_perdida();
+    if (menu == M_PAUSA) menu_pausa(); else if (menu == M_PERDIDA) menu_perdida(); else if (menu==M_TIEMPO || menu==M_ATRAS) tiempo_menu();
     d2_fin();
 }

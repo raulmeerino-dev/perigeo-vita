@@ -200,6 +200,49 @@ static int repara(Partida *q)
     return 1;
 }
 static int en_apuros(void); static const char *ayuda_texto(void);
+/* El punto rápido es independiente de la partida normal. Revalidamos la nave
+   antes de devolverla al simulador, incluso tras comprobar la suma del fichero. */
+typedef struct { Instante i; u32 crc, no; } Rapido;
+static const char *ranura(int libre) { return libre?"salto_l.sav":"salto_c.sav"; }
+void rapido_borrar(int libre) { u32 cero=0; plat_guardar(ranura(libre),&cero,sizeof cero); }
+int rapido_escribe(const Instante *i)
+{
+    Rapido *f=malloc(sizeof *f);
+    if (!f) return 0;
+    f->i=*i;
+    f->crc=suma(i,sizeof *i); f->no=~f->crc;
+    int ok=plat_guardar(ranura(pa.libre),f,sizeof *f);
+    free(f);
+    return ok;
+}
+int rapido_lee(Instante *i)
+{
+    Rapido *f=malloc(sizeof *f);
+    if (!f) return 0;
+    Partida *p=&f->i.p;
+    Barco *b=&f->i.nave;
+    int ok=plat_cargar(ranura(pa.libre),f,sizeof *f)==sizeof *f &&
+        f->no==~f->crc && f->crc==suma(&f->i,sizeof f->i) &&
+        p->firma==FIRMA && p->libre==pa.libre && barco_ok(b) &&
+        isfinite(f->i.altmax) && isfinite(f->i.vmax);
+    if (ok) {
+        /* La nave activa no figura en la flota. Conservar su pareja y pilotos. */
+        int pareja=-1;
+        for (int j=0;j<NFLOTA;j++) if (b->enlace && p->flota[j].usada &&
+            p->flota[j].enlace==b->enlace && p->flota[j].cuerpo==b->cuerpo) pareja=j;
+        ok=repara(p);
+        if (pareja>=0 && p->flota[pareja].usada && b->enlace<=NFLOTA)
+            p->flota[pareja].enlace=b->enlace;
+        else b->enlace=0;
+        for (int j=0;j<4;j++) if (b->piloto[j]) {
+            Piloto *q=p->pil+b->piloto[j]-1;
+            if (q->estado!=1) ok=0;
+            q->estado=2;
+        }
+    }
+    if (ok) *i=f->i;
+    free(f); return ok;
+}
 int partida_guardar(void)
 {
     if (pa.firma != FIRMA) return 0;

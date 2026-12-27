@@ -7,7 +7,7 @@ una() {
   n=$1; b=$2; shift 2; d=build/r/d_$n
   # Las pruebas de mandos rechazan una carpeta con partidas anteriores.
   case "$n" in
-    sas|nexo|bastion|eva|tactil|operaciones|exterior) if [ -e "$d/build" ]; then d=$(mktemp -d "build/r/d_$n.XXXXXX") || exit 1; fi;;
+    sas|tiempo|nexo|bastion|eva|tactil|operaciones|exterior) if [ -e "$d/build" ]; then d=$(mktemp -d "build/r/d_$n.XXXXXX") || exit 1; fi;;
   esac
   mkdir -p $d/build/shots; ln -sfn $R/data $d/data; ln -sfn $R/build/data $d/build/data
   (cd $d && timeout 170 $R/build/r/$b "$@" > ../$n.log 2>&1); s=$?; m=$(grep -c '^ *MAL' build/r/$n.log)
@@ -19,6 +19,7 @@ xargs -P$H -L1 sh "$0" _una <<L
 audio audio
 sas sas
 nexo nexo
+tiempo tiempo
 bastion sas bastion
 eva sas eva
 tactil tactil
