@@ -414,7 +414,8 @@ static void altura_dib(double vv)
     char s[40]; float x = ocupantes() > 1 ? 454 : 350; double alt = alt_mar(), agl = alt < 9000 ? barco_altura(&act, pa.t) : 1e9; int cerca = agl < 3000 && act.estado != S_PERDIDA; if (act.estado == S_POSADA || fabs(agl) < .5) agl = 0;
     panel(x, 8, 260, 60); if (cerca) { metros(s, sizeof s, agl); texto(T_TIT, x + 10, 6, CREMA_, IZQ, "%s", s); texto(T_PEQ, x + 10, 42, GRIS_, IZQ, "sobre el terreno"); } else { metros(s, sizeof s, alt); texto(T_TIT, x + 10, 6, CREMA_, IZQ, "%s", s); texto(T_PEQ, x + 10, 42, GRIS_, IZQ, "de altura"); }
     if (cerca) { metros(s, sizeof s, alt); texto(T_PEQ, x + 250, 42, GRIS_, DER, "altitud %s", s); }
-    if (act.estado != S_VUELO || fabs(vv) < .05) vv = 0; int mal = cerca && act.semi < .5f && vv < -6 - agl * .25; u32 c = mal ? ROJO_ : fabs(vv) < .05 ? GRIS_ : CREMA_; int y = 26;
+    if (act.estado != S_VUELO || fabs(vv) < .05) vv = 0;
+    int mal = cerca && act.semi < .5f && vv < -6 - agl * .25; u32 c = mal ? ROJO_ : fabs(vv) < .05 ? GRIS_ : CREMA_; int y = 26;
     if (vv > .05) tri2(x + 150, y + 5, x + 162, y + 5, x + 156, y - 6, c); else if (vv < -.05) tri2(x + 150, y - 6, x + 162, y - 6, x + 156, y + 5, c);
     texto(T_NOR, x + 250, 12, c, DER, fabs(vv) < 99.95 ? "%.1f m/s" : "%.0f m/s", fabs(vv));
 }
