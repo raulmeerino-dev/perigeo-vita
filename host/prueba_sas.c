@@ -96,6 +96,10 @@ int main(void)
     en.nue = en.rep = en.pul = B_CUAD; cuadros(6); en.lx = -1; foto("rumbo");
     en.lx = 0; en.pul = 0; cuadros(1);
     foto("orbital");
+    en.nue = en.rep = en.pul = B_SELECT; cuadros(12);
+    en.pul = 0; foto("instrumentos");
+    en.toque_nuevo = en.toque = 1; en.tx = 110; en.ty = 30; cuadros(1);
+    en.toque = 0; cuadros(1);
     pulsa(B_CUAD | B_DER); assert(act.sas == SAS_OBJ && cuerpo_objetivo(&act) == GUIJA);
     pulsa(B_CUAD | B_IZQ); assert(act.sas == SAS_OPOST);
     pulsa(B_CUAD | B_R); assert(act.referencia == REF_SUP);
@@ -106,13 +110,21 @@ int main(void)
     kepler(c->mu, act.r, act.vel, 140, &r, NULL);
     float x,y;
     assert(mapa_punto(BRISA,r,&x,&y) && x > 244);
+    /* Al posar el segundo dedo debe seguir corriendo el reloj del mapa. */
+    double previo = pa.t;
+    en.toque_nuevo = en.toque = 1; en.tx = x; en.ty = y; cuadros(1);
+    en.toque = 2; cuadros(1); en.toque = 0; cuadros(1);
+    assert(pa.t > previo + .1);
     double t = pa.t;
     en.toque_nuevo = en.toque = 1; en.tx = x; en.ty = y; cuadros(1);
-    en.toque = 0; cuadros(1); assert(pa.t == t);
+    en.toque = 0; cuadros(1); assert(pa.t - t < .1);
+    double detenido = pa.t;
+    cuadros(2); assert(pa.t == detenido);
     en.toque_nuevo = en.toque = 1;
     en.tx = clampf(x,319,876) + 57; en.ty = clampf(y,145,425); cuadros(1);
     en.tx += 45; cuadros(1); en.toque = 0; foto("maniobra");
-    pulsa(B_CRUZ);
+    en.toque_nuevo = en.toque = 1; en.tx = 380; en.ty = 528; cuadros(1);
+    en.toque = 0; cuadros(1);
     assert(act.nodo && fabs(act.nodo_t - t - 140) < 1 && act.nodo_dv.x > 80);
     pulsa(B_CUAD); pulsa(B_SELECT); pulsa(B_CRUZ);
     V3 v; int cuerpo;

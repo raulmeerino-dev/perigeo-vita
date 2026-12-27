@@ -278,17 +278,6 @@ void escena_vuelo(const Barco *b, double t, Vista *vi, int precarga)
     for (int i = 0; i < NFLOTA; i++) if (pa.flota[i].usada && pa.flota[i].cuerpo == b->cuerpo) { Barco *o = &pa.flota[i]; if (o->estado == S_POSADA) barco_posado(o, t); V3 d = sub(o->r, pos); if (len(d) < 12000) nave_dib(&o->v, d, o->q, &cer, l, -1, o->patas, o->solares, 0, 0, -1); }
     for (int i = 0; i < LEN(restos); i++) if (restos[i].usado) { Resto *r = &restos[i]; M4 m = m4q(r->q, sub(r->p, pos)); hueco_dib(&r->h, &m, &cer, l, 0, 0, r->lat, 1); }
     particulas(&cer, pos, clampf(l.luz + l.amb, 0, 1)); plat_estado(0, 0, 0);
-    /* Solo los ocupantes de la nave activa, nunca los de las sondas. */
-    int a_bordo = 0;
-    for (int j = 0; j < LEN(b->piloto); j++) if (b->piloto[j] && b->piloto[j] <= NPILOTOS) a_bordo++;
-    if (b->estado != S_PERDIDA) for (int j = 0; j < LEN(b->piloto); j++) {
-        int id = b->piloto[j];
-        if (!id || id > NPILOTOS) continue;
-        float x = ANCHO - 8 - 80 * a_bordo--, y = ALTO - 135;
-        rectv(x, y, 76, 96, PANEL2, PANEL);
-        piloto_dib(id, x + 1, y + 1, 74, -.14f);
-        texto(T_PEQ, x + 38, y + 73, CREMA_, CEN, "%s", pa.pil[id - 1].nombre);
-    }
 }
 void escena_base(double t, float fase, int foco)
 {

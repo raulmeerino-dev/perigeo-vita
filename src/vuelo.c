@@ -10,10 +10,10 @@ static struct {
     VistaMapa mapa;
     int modo, sel, cartografia, ritmo, zoom, sas_pulsado;
     double parar, ultima_l, ultima_r;
-    float perdida, demora, altura_camara;
+    float perdida, demora, altura_camara, pulsacion_select;
     int elegido;
     Barco borrador;
-    int visible, arrastre;
+    int visible, arrastre, detalle, rueda_tactil;
     float nx, ny, inicio_x, inicio_y;
     double inicio_valor;
 } f;
@@ -32,11 +32,14 @@ static void modo(int m)
     f.ritmo = 0;
     f.parar = 0;
     f.sas_pulsado = 0;
+    f.rueda_tactil = 0;
+    f.pulsacion_select = 0;
 }
 
 static void entrar(void)
 {
     memset(&f, 0, sizeof f);
+    f.detalle = pref.detalle;
     f.cam = (Vista){-2.2f, .12f, fmaxf(8, nave_alto(&act.v) * 1.85f)};
     f.altura_camara = nave_alto(&act.v);
     f.mapa = (VistaMapa){act.cuerpo, atan2(act.r.y, act.r.x), 1.04f, len(act.r) * 4.1};
@@ -251,6 +254,25 @@ static void fija_sas(int sas)
 
 static int selector(float dt)
 {
+    if (f.rueda_tactil) {
+        int s = -1;
+        if (toque_breve(744,81,202,43)) act.objetivo = (cuerpo_objetivo(&act)+1)%NCUERPOS+1;
+        else if (toque_breve(744,124,202,32)) s = SAS_OBJ;
+        else if (toque_breve(744,156,202,31)) s = SAS_OPOST;
+        else if (toque_breve(744,187,202,46)) act.referencia = (act.referencia+1)%3;
+        else if (gesto.tap) {
+            float x=gesto.x-480, y=gesto.y-282;
+            if (hypotf(x,y)<76) s=act.sas?SAS_NO:SAS_FIJO;
+            else if (fabsf(x)<303 && fabsf(y)<196) {
+                if (hypotf(x,y)>150) x*=.75f;
+                int k=(int)lroundf(atan2f(x,-y)*4/M_PI);
+                s=rueda[(k+8)%8];
+            } else modo(PILOTA);
+        }
+        if (s>=0) { fija_sas(s); modo(PILOTA); }
+        if (en.nue & B_CUAD) modo(PILOTA);
+        return 1;
+    }
     if (en.nue & B_CUAD) {
         f.sas_pulsado = 1;
         f.elegido = -1;
@@ -329,21 +351,32 @@ static void dib_selector(void)
     texto(T_PEQ, 757, 129, f.elegido == SAS_OBJ ? ORO_ : GRIS_, IZQ, "{>}  Objetivo");
     texto(T_PEQ, 757, 157, f.elegido == SAS_OPOST ? ORO_ : GRIS_, IZQ, "{<}  Antiobjetivo");
     texto(T_PEQ, 757, 196, TURQ_, IZQ, "{R}  %s", act.referencia == REF_ORB ? "Órbita" : act.referencia == REF_SUP ? "Superficie" : "Automático");
-    pie("{A} Elegir rumbo     Suelta {C} para fijarlo     Toque corto en {C} para activar o desactivar");
+    if (f.rueda_tactil) pie("Toca un rumbo o pulsa el centro para alternar el SAS");
+    else pie("{A} Elegir rumbo     Suelta {C} para fijarlo     Toque corto en {C} para activar o desactivar");
 }
 
 static V3 pilotaje(float dt)
 {
     if (selector(dt)) return v3(0, 0, 0);
     static const float zoom[] = {1.85f, 3.6f, 7.f, 1.25f};
-    if (en.nue & B_SELECT) {
-        f.zoom = (f.zoom + 1) % LEN(zoom);
-        f.cam.dist = fmaxf(5, nave_alto(&act.v) * zoom[f.zoom]);
+    if (en.pul & B_SELECT) {
+        if (f.pulsacion_select >= 0 && (f.pulsacion_select += dt) >= .45f) {
+            f.detalle ^= 1;
+            f.pulsacion_select = -1;
+        }
+    } else {
+        if (f.pulsacion_select > 0) {
+            f.zoom = (f.zoom + 1) % LEN(zoom);
+            f.cam.dist = fmaxf(5, nave_alto(&act.v) * zoom[f.zoom]);
+        }
+        f.pulsacion_select = 0;
     }
     f.cam.giro = remainderf(f.cam.giro + en.rx * dt * 2, 2 * M_PI);
     f.cam.alza = clampf(f.cam.alza - en.ry * dt * 1.6f, -1.4f, 1.4f);
     if (en.toque > 1) f.cam.dist = clampf(f.cam.dist * expf(-en.pellizco * .006f), 5, 800);
-    V3 mando = v3(en.ly, en.lx, !!(en.pul & B_DER) - !!(en.pul & B_IZQ));
+    float k = pref.mando * .01f;
+    V3 mando = v3(clampf(en.ly*k,-1,1)*(pref.cabeceo?-1:1),clampf(en.lx*k,-1,1),
+                  !!(en.pul & B_DER) - !!(en.pul & B_IZQ));
     if (len(mando) > .02 || (en.pul & (B_R | B_L)) || (en.nue & B_CRUZ)) {
         f.parar = 0;
         if (f.ritmo > 2) f.ritmo = 0;
@@ -383,14 +416,14 @@ static void mapa_mando(float dt)
     m->dist *= exp(en.ly * dt * 2.4 - (en.toque > 1 ? en.pellizco * .006 : 0));
     m->dist = clampd(m->dist, m->foco < 0 ? 4e4 : cuerpos[m->foco].radio * 1.8, 1.5e11);
     tiempo();
-    double elegido = en.toque_nuevo && barco_en_railes(&act) ?
-                     mapa_instante(&act, pa.t, en.tx, en.ty, 24) : -1;
+    double elegido = toque_breve(0,68,960,446) && !origen(12,462,250,40) && barco_en_railes(&act) ?
+                     mapa_instante(&act, pa.t, gesto.x, gesto.y, 24) : -1;
     if ((en.nue & (B_CUAD | B_CRUZ)) || elegido > 0) {
         if (!barco_en_railes(&act)) { negar("Necesitas volar sin empuje fuera de la atmósfera"); return; }
         if ((en.nue & B_CUAD) || elegido > 0) {
             modo(MANIOBRA);
             f.visible = 0;
-            f.arrastre = elegido > 0;
+            f.arrastre = 0;
             f.borrador = act;
             if (!act.nodo || act.nodo_inic) {
                 f.borrador.nodo = 1;
@@ -428,6 +461,7 @@ static void mover_nodo(Barco *b, double **valor)
     if (en.toque != 1) { f.arrastre = 0; return; }
     if (en.toque_nuevo) {
         f.arrastre = 0;
+        if (en.ty < 68 || en.ty >= ALTO - 30 || (en.tx < 244 && en.ty >= 285)) return;
         if (en.tx < 244 && en.ty >= 125 && en.ty < 285) {
             f.sel = (int)((en.ty - 125) / 40);
             return;
@@ -441,11 +475,14 @@ static void mover_nodo(Barco *b, double **valor)
             f.inicio_valor = *valor[f.sel];
             return;
         }
-        f.arrastre = 1;
+        f.arrastre = mapa_instante(b,pa.t,en.tx,en.ty,35)>0 ? 1 : -1;
     }
     if (f.arrastre == 1) {
         double punto = mapa_instante(b, pa.t, en.tx, en.ty, 42);
         if (punto > 0) { b->nodo_t = punto; f.sel = 0; }
+    } else if (f.arrastre < 0) {
+        f.mapa.giro -= gesto.dx;
+        f.mapa.alza = clampf(f.mapa.alza+gesto.dy,-1.5f,1.5f);
     } else if (f.arrastre >= 2) {
         int i = f.arrastre - 2;
         float delta = (en.tx-f.inicio_x)*ux[i] + (en.ty-f.inicio_y)*uy[i];
@@ -490,7 +527,7 @@ static void editar(float dt)
     int d = (!!(en.rep & B_DER) - !!(en.rep & B_IZQ)) * (en.pul & B_R ? 100 : en.pul & B_L ? 10 : 1);
     double *valor[] = {&b->nodo_t, &b->nodo_dv.x, &b->nodo_dv.y, &b->nodo_dv.z};
     mover_nodo(b, valor);
-    if (en.nue & B_SELECT) circularizar(b);
+    if ((en.nue & B_SELECT) || toque_breve(12,454,232,42)) circularizar(b);
     double *a = valor[f.sel];
     *a = f.sel ? clampd(*a + d, -50000, 50000) : clampd(*a + d, pa.t + 1, pa.t + 1e9);
     if (en.nue & B_CRUZ) {
@@ -529,6 +566,9 @@ static void menu(void)
         if (!n) { negar("No hay instrumentos a bordo"); modo(ACCIONES); return; }
     } else n = f.modo == PAUSA ? 6 : f.modo == ABANDONO ? 2 : 5;
     f.sel = menu_mover(f.sel, n);
+    for (int i=0;i<n;i++) if (toque_breve(276,152+i*(f.modo==CIENCIA?38:40),408,36)) {
+        f.sel=i; en.nue|=B_CRUZ;
+    }
     if (!(en.nue & B_CRUZ)) return;
     sonido(SO_ACEPTAR);
     if (f.modo == PAUSA) {
@@ -563,7 +603,7 @@ static void menu(void)
 
 static void dib_menu(void)
 {
-    const char *pausa[] = {"Continuar", "Guardar vuelo", "Controles y guía", "Dejar en Seguimiento", "Recuperar nave", "Dar por perdida"};
+    const char *pausa[] = {"Continuar", "Guardar vuelo", "Ajustes y controles", "Dejar en Seguimiento", "Recuperar nave", "Dar por perdida"};
     const char *acciones[] = {"Hacer un experimento", "Transmitir datos", act.patas ? "Recoger patas" : "Desplegar patas",
                               act.solares ? "Recoger paneles" : "Desplegar paneles", "Recuperar nave"};
     const char *baja[] = {"Cancelar", "Perder nave y tripulación"};
@@ -648,11 +688,6 @@ static void dib_mapa(void)
     }
 }
 
-static void indicador(int x, const char *nombre, const char *s, u32 c)
-{
-    texto(T_PEQ, x, 6, GRIS_, IZQ, "%s", nombre);
-    texto(T_NOR, x, 26, c, IZQ, "%s", s);
-}
 
 static void distancia(char *s, size_t n, double h)
 {
@@ -660,6 +695,46 @@ static void distancia(char *s, size_t n, double h)
     else if (fabs(h) < 10000) snprintf(s, n, "%.0f m", h);
     else if (fabs(h) < 1e7) snprintf(s, n, "%.1f km", h / 1e3);
     else snprintf(s, n, "%.2f Mm", h / 1e6);
+}
+
+static void placa(float x, float y, float w, float h)
+{
+    const u32 fondo = 0xe62b1c12u;
+    rect(x+5,y,w-10,h,fondo);
+    rect(x,y+5,5,h-10,fondo);
+    rect(x+w-5,y+5,5,h-10,fondo);
+    tri2(x,y+5,x+5,y,x+5,y+5,fondo);
+    tri2(x+w-5,y,x+w,y+5,x+w-5,y+5,fondo);
+    tri2(x,y+h-5,x+5,y+h,x+5,y+h-5,fondo);
+    tri2(x+w-5,y+h,x+w,y+h-5,x+w-5,y+h-5,fondo);
+    rect(x+5,y,w-10,1,0x55c6b8a4u);
+}
+
+static void ampliado(const Orbita *o)
+{
+    Etapa etapas_v[MAXP];
+    int n = etapas(&act.v, cuerpos[act.cuerpo].g, etapas_v, MAXP);
+    double dv = 0, temp = 0;
+    for (int i=0;i<n;i++) dv += etapas_v[i].dv;
+    for (int i=0;i<act.v.n;i++) temp = fmax(temp,act.v.h[i].temp);
+    const char *etiquetas[] = {"Masa", "Delta-v", "Empuje", "Carga", "Presión din.", "Temperatura", "Energía", "Inclinación", "Periodo", "Datos"};
+    char valores[10][40];
+    snprintf(valores[0],40,"%.2f t",nave_masa(&act.v,NULL,NULL,NULL));
+    snprintf(valores[1],40,"%.0f m/s",dv);
+    snprintf(valores[2],40,"%.1f kN",act.empuje);
+    snprintf(valores[3],40,"%.1f g",act.g);
+    snprintf(valores[4],40,"%.1f kPa",act.qdin/1000);
+    snprintf(valores[5],40,"%.0f K",temp);
+    snprintf(valores[6],40,"%.1f",act.energia);
+    snprintf(valores[7],40,"%.1f°",o->incl*180/M_PI);
+    if (o->pe > cuerpos[act.cuerpo].radio && isfinite(o->per)) duracion(valores[8],40,o->per);
+    else strcpy(valores[8],"-");
+    snprintf(valores[9],40,"%d / %d",act.nexp,LEN(act.dat));
+    placa(12,75,231,275);
+    for (int i=0; i<10; i++) {
+        texto(T_PEQ,25,83+26*i,GRIS_,IZQ,"%s",etiquetas[i]);
+        texto(T_PEQ,230,83+26*i,CREMA_,DER,"%s",valores[i]);
+    }
 }
 
 static void instrumentos(void)
@@ -670,61 +745,128 @@ static void instrumentos(void)
     Orbita o = orbita(c->mu, act.r, act.vel);
     double h = len(act.r) - c->radio;
     int orb = referencia_orbital(&act);
-    rect(0, 0, ANCHO, 60, PANEL);
-    rect(0, 59, ANCHO, 1, 0x60959b9eu);
-    indicador(16, c->nombre, act.nombre, CREMA_);
-    distancia(s, sizeof s, h); indicador(236, "ALTITUD", s, CREMA_);
-    snprintf(s, sizeof s, "%.0f m/s", len(orb ? act.vel : barco_vsup(&act)));
-    indicador(370, orb ? "ORBITAL" : "SUPERFICIE", s, CREMA_);
-    distancia(s, sizeof s, o.ap - c->radio); indicador(508, "APOAPSIS", s, TURQ_);
-    distancia(s, sizeof s, o.pe - c->radio); indicador(646, "PERIAPSIS", s, o.pe < c->radio + c->atm ? ORO_ : TURQ_);
-    duracion(s, sizeof s, act.t0 < 0 ? 0 : pa.t - act.t0);
-    indicador(786, "TIEMPO", s, CREMA_);
-    texto(T_NOR, 944, 24, ORO_, DER, "x%d", ritmos[f.ritmo]);
+    placa(12,10,208,58);
+    texto(T_PEQ,25,15,TURQ_,IZQ,"%s",c->nombre);
+    duracion(s,sizeof s,act.t0 < 0 ? 0 : pa.t-act.t0);
+    texto(T_PEQ,206,15,GRIS_,DER,"%s",s);
+    char nombre[24];
+    snprintf(nombre,sizeof nombre,"%s",act.nombre);
+    while (*nombre && ancho_texto(T_NOR,nombre)>155) {
+        size_t i=strlen(nombre)-1;
+        while(i && ((u8)nombre[i]&192)==128) i--;
+        nombre[i]=0;
+    }
+    texto(T_NOR,25,35,CREMA_,IZQ,"%s",nombre);
+    if (!f.cartografia) texto(T_NOR,206,34,TURQ_,DER,f.detalle ? "-" : "+");
+    placa(231,10,489,58);
+    const char *label[] = {"ALTITUD", orb ? "ORBITAL" : "SUPERFICIE", "VERTICAL", "AP", "PE"};
+    for (int i=0;i<5;i++) {
+        int x=280+i*98;
+        if (i) rect(x-49,19,1,39,0x405e798au);
+        u32 col = i<3 ? CREMA_ : i==4 && o.pe<c->radio+c->atm ? ORO_ : TURQ_;
+        if (i==0) distancia(s,sizeof s,h);
+        if (i==1) snprintf(s,sizeof s,"%.0f m/s",len(orb ? act.vel : barco_vsup(&act)));
+        if (i==2) snprintf(s,sizeof s,"%+.0f m/s",dot(norm(act.r),act.vel));
+        if (i>=3) {
+            double altura = (i==3 ? o.ap : o.pe)-c->radio;
+            if (act.estado==S_POSADA || altura<0) strcpy(s,"-"); else distancia(s,sizeof s,altura);
+        }
+        texto(T_PEQ,x,14,GRIS_,CEN,"%s",label[i]);
+        texto(ancho_texto(T_NOR,s)>92 ? T_PEQ : T_NOR,x,35,col,CEN,"%s",s);
+    }
+    placa(731,10,153,58);
+    texto(T_NOR,751,26,GRIS_,CEN,"{v}");
+    texto(T_NOR,807,26,ORO_,CEN,"x%d",ritmos[f.ritmo]);
+    texto(T_NOR,863,26,GRIS_,CEN,"{^}");
+    placa(894,10,54,58);
+    rect(913,29,5,20,CREMA_); rect(924,29,5,20,CREMA_);
     if (act.nodo && f.modo != MANIOBRA) {
-        panel(635, 74, 313, 40);
-        texto(T_NOR, 935, 80, ORO_, DER, "Nodo  %+.0f s    %.1f m/s", act.nodo_t - pa.t,
+        placa(649,78,299,38);
+        texto(T_NOR,933,84,ORO_,DER,"Nodo  %+.0f s    %.1f m/s",act.nodo_t-pa.t,
               len(act.nodo_inic ? act.nodo_resto : act.nodo_dv));
     }
     if (f.cartografia) return;
-    esfera_actitud(&act, pa.t, 302, 433, 64);
-    float capacidad = 0, queda = 0;
-    for (int i = seg_inicio(&act.v); i < act.v.n; i++) {
-        const Hueco *p = &act.v.h[i];
-        capacidad += piezas[p->p].comb;
-        queda += p->comb;
-        if (p->lat[0]) {
-            capacidad += piezas[p->lat[0] - 1].comb * p->nlat[0];
-            queda += p->lcomb * p->nlat[0];
+    if (f.detalle && !f.sas_pulsado) ampliado(&o);
+    if (act.alerta > .7f) texto(T_NOR,480,128,ROJO_,CEN,"PELIGRO ESTRUCTURAL");
+    if (h < 10000) {
+        distancia(s,sizeof s,fmax(0,barco_altura(&act,pa.t)));
+        int y = act.nodo ? 122 : 78;
+        placa(792,y,156,35);
+        texto(T_PEQ,934,y+7,CREMA_,DER,"Suelo   %s",s);
+    }
+    if (f.sas_pulsado && (f.demora >= .24f || f.elegido >= 0)) return;
+    esfera_actitud(&act,pa.t,89,455,70);
+    float capacidad=0, queda=0;
+    for (int i=seg_inicio(&act.v);i<act.v.n;i++) {
+        const Hueco *p=&act.v.h[i];
+        capacidad+=piezas[p->p].comb; queda+=p->comb;
+        if (p->lat[0]) { capacidad+=piezas[p->lat[0]-1].comb*p->nlat[0]; queda+=p->lcomb*p->nlat[0]; }
+    }
+    float fr = capacidad ? clampf(queda/capacidad,0,1) : 0;
+    placa(176,390,164,42);
+    texto(T_NOR,188,397,act.sas?TURQ_:GRIS_,IZQ,"{C} %s",nombre_sas[act.sas]);
+    placa(176,439,164,93);
+    for (int i=0;i<2;i++) {
+        float v=i?act.gas:fr;
+        int y=445+43*i;
+        texto(T_PEQ,188,y,GRIS_,IZQ,i?"Potencia":"Comb.");
+        texto(T_PEQ,328,y,CREMA_,DER,"%.0f %%",100*v);
+        rect(188,y+26,140,6,0xff514134u);
+        rect(188,y+26,140*v,6,i?ORO_:fr<.15f?CORAL_:TURQ_);
+    }
+    if (!pref.ocultar) {
+        int n=0;
+        for (int j=0;j<4;j++) if (act.piloto[j] && act.piloto[j]<=NPILOTOS) n++;
+        for (int j=0;j<4;j++) {
+            int id=act.piloto[j];
+            if (!id || id>NPILOTOS) continue;
+            float x=954-76*n--;
+            placa(x,340,70,89);
+            piloto_dib(id,x,342,70,-.14f);
+            texto(T_PEQ,x+35,404,CREMA_,CEN,"%s",pa.pil[id-1].nombre);
         }
     }
-    float fr = capacidad ? clampf(queda / capacidad, 0, 1) : 0;
-    panel(12, 354, 205, 151);
-    texto(T_NOR, 26, 364, CREMA_, IZQ, "{X}  %s", accion[siguiente_accion(&act.v)]);
-    texto(T_PEQ, 26, 398, GRIS_, IZQ, "Combustible");
-    texto(T_PEQ, 201, 398, CREMA_, DER, "%.0f %%", 100 * fr);
-    rect(26, 423, 175, 6, PANEL2); rect(26, 423, 175 * fr, 6, fr < .15f ? CORAL_ : TURQ_);
-    texto(T_PEQ, 26, 436, GRIS_, IZQ, "Potencia");
-    texto(T_PEQ, 201, 436, CREMA_, DER, "%.0f %%", act.gas * 100);
-    rect(26, 461, 175, 6, PANEL2); rect(26, 461, 175 * act.gas, 6, ORO_);
-    texto(T_PEQ, 26, 474, CREMA_, IZQ, "Energía %.0f   ·   %.1f g", act.energia, act.g);
-    panel(12, 274, 205, 74);
-    texto(T_PEQ, 26, 281, act.sas ? TURQ_ : GRIS_, IZQ, "{C} %s", nombre_sas[act.sas]);
-    texto(T_PEQ, 26, 314, GRIS_, IZQ, "Vertical");
-    texto(T_PEQ, 201, 314, CREMA_, DER, "%+.1f m/s", dot(norm(act.r), act.vel));
-    if (act.alerta > .7f) texto(T_NOR, 480, 128, ROJO_, CEN, "PELIGRO ESTRUCTURAL");
-    if (h < 10000) {
-        char radar[64];
-        distancia(radar, sizeof radar, fmax(0, barco_altura(&act, pa.t)));
-        panel(791, 124, 157, 38);
-        texto(T_PEQ, 935, 131, CREMA_, DER, "Suelo   %s", radar);
+    placa(719,437,100,42); placa(825,437,123,42);
+    texto(T_NOR,769,444,CREMA_,CEN,"{T} Mapa");
+    texto(T_NOR,886,444,CREMA_,CEN,"{O} Acciones");
+    int a=siguiente_accion(&act.v);
+    placa(719,486,229,46);
+    rect(724,486,219,2,a?CORAL_:GRIS_);
+    texto(T_NOR,833,497,a?CREMA_:GRIS_,CEN,"{X}  %s",accion[a]);
+}
+
+static void tactil(void)
+{
+    if (f.modo!=PILOTA || f.sas_pulsado) return;
+    if (toque_breve(894,10,54,58)) en.nue|=B_START;
+    else if (toque_breve(731,10,76,58)) en.nue|=B_ABA;
+    else if (toque_breve(807,10,77,58)) en.nue|=B_ARR;
+    else if (f.cartografia) {
+        if (toque_breve(12,462,125,40)) en.nue|=B_L;
+        else if (toque_breve(137,462,125,40)) en.nue|=B_R;
+        if (origen(0,68,960,445)) {
+            f.mapa.giro -= gesto.dx;
+            f.mapa.alza = clampf(f.mapa.alza+gesto.dy,-1.5f,1.5f);
+        }
+    } else if (toque_breve(12,10,708,58)) f.detalle^=1;
+    else if (toque_breve(719,437,100,42)) en.nue|=B_TRI;
+    else if (toque_breve(825,437,123,42)) en.nue|=B_CIRC;
+    else if (toque_breve(719,486,229,46)) en.nue|=B_CRUZ;
+    else if (toque_breve(176,390,164,42) || toque_breve(12,378,154,154)) {
+        modo(PILOTA); f.sas_pulsado=f.rueda_tactil=1; f.demora=.3f; f.elegido=-1;
+        gesto.tap=0;
+    } else if (origen(176,483,164,49)) {
+        if (en.toque==1) { act.gas=clampf((en.tx-188)/140,0,1); f.ritmo=0; f.parar=0; }
+    } else if (origen(0,68,960,476) && !origen(719,437,229,95) && !origen(176,390,164,93)) {
+        f.cam.giro -= gesto.dx;
+        f.cam.alza = clampf(f.cam.alza+gesto.dy,-1.4f,1.4f);
     }
-    if (!f.sas_pulsado && f.modo == PILOTA) pie("{O} Acciones     {T} Mapa     {L}{R} Potencia     {^}{v} Tiempo     {E} Zoom     {S} Pausa");
 }
 
 void vuelo_cuadro(float dt)
 {
     if (!en_vuelo) return;
+    tactil();
     neventos = 0;
     if (f.modo == SIN_NAVE) {
         f.perdida += dt;
@@ -734,7 +876,8 @@ void vuelo_cuadro(float dt)
     else if (f.modo != PILOTA) menu();
     else if (en.nue & B_START) modo(PAUSA);
     else if ((en.nue & B_TRI) || (f.cartografia && (en.nue & B_CIRC))) {
-        f.sas_pulsado = 0;
+        f.pulsacion_select = 0;
+        f.sas_pulsado = f.rueda_tactil = 0;
         f.cartografia ^= 1;
     }
     else if (!f.cartografia && (en.nue & B_CIRC)) modo(ACCIONES);
