@@ -19,9 +19,12 @@ enum { P_GORRION, P_ALBATROS, P_GARZA, P_MIRLO, P_PARA, P_NARIZ, P_S1, P_S2, P_S
 extern const Pieza piezas[NPIEZAS];
 #define MAXP 24
 enum { E_ENC = 1, E_ABIERTO = 2, E_LENC = 4, E_LABIERTO = 8 };
-typedef struct { u8 p, lat[2], nlat[2], est; float comb, lcomb, temp, abla; } Hueco;   /* lat: pieza + 1 */
+/* Cero interno conserva el ajuste de fábrica en planos inicializados a cero. */
+static inline u8 sep_ajuste(int pct) { return pct < 0 ? 1 : pct > 100 ? 101 : pct + 1; }
+static inline int sep_porcentaje(u8 valor) { return valor && valor <= 101 ? valor - 1 : 50; }
+typedef struct { u8 p, lat[2], nlat[2], est, sep; float comb, lcomb, temp, abla; } Hueco;   /* lat: pieza + 1 */
 typedef struct { int n; Hueco h[MAXP]; } Nave;                                      /* de arriba abajo */
-typedef struct { char nombre[24]; int n; struct { u8 p, lat[2], nlat[2]; } h[MAXP]; } Plano;
+typedef struct { char nombre[24]; int n; struct { u8 p, lat[2], nlat[2], sep; } h[MAXP]; } Plano;
 
 void nave_de_plano(Nave *v, const Plano *p);
 int plano_precio(const Plano *p);

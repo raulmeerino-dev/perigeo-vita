@@ -58,6 +58,7 @@ void nave_de_plano(Nave *v, const Plano *p)
     memset(v, 0, sizeof *v); v->n = p->n;
     for (int i = 0; i < p->n; i++) {
         Hueco *h = &v->h[i]; h->p = p->h[i].p; memcpy(h->lat, p->h[i].lat, 2); memcpy(h->nlat, p->h[i].nlat, 2);
+        h->sep = p->h[i].sep;
         h->comb = piezas[h->p].comb; h->temp = 290; h->abla = piezas[h->p].marcas & F_ESCUDO ? piezas[h->p].extra : 0;
         const Pieza *l = lat(h, 0); if (l) h->lcomb = l->comb;
     }
@@ -200,7 +201,11 @@ void barco_separar(Barco *b, int i, int explota)
     float corte = i > 0 ? hueco_z(v, i - 1) : 0;
     V3 eje = qrot(b->q, v3(0, 0, 1));
     /* El desacoplador da impulsos opuestos. Una rotura no dispara el muelle. */
-    double relativa = !explota && i > 0 && (PZ(v->h[i])->marcas & F_SEP) ? 2.0 : 0;
+    double impulso = 0; /* kN·s con masas en toneladas. Calibración de juego. */
+    if (!explota && i > 0 && (PZ(v->h[i])->marcas & F_SEP)) {
+        double maximo = v->h[i].p == P_SEPM ? 3.6 : .9;
+        impulso = maximo * sep_porcentaje(v->h[i].sep) / 100.;
+    }
     int total = v->n;
     v->n = i;
     double m1 = i ? nave_masa(v, &com1, NULL, NULL) : 0;
@@ -208,11 +213,11 @@ void barco_separar(Barco *b, int i, int explota)
     for (int k = i; k < v->n; k++) {
         Evento *e = evento(explota ? EV_EXPLOTA : EV_SEPARA, b); e->h = v->h[k]; e->z = hueco_z(v, k);
         e->pos = mad(b->r, eje, e->z - com0);
-        e->vel = mad(b->vel, eje, -relativa * m1 / m0);
+        e->vel = mad(b->vel, eje, -impulso / (m0 - m1));
     }
     v->n = i;
     if (!i) { b->estado = S_PERDIDA; evento(EV_PERDIDA, b); return; }
-    b->vel = mad(b->vel, eje, relativa * (m0 - m1) / m0);
+    b->vel = mad(b->vel, eje, impulso / m1);
     b->r = mad(b->r, eje, corte + com1 - com0);
     int mando = 0; for (int k = 0; k < i; k++) mando |= PZ(v->h[k])->cat == C_MANDO;
     if (!mando) { b->estado = S_PERDIDA; evento(EV_PERDIDA, b); }
