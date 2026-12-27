@@ -112,16 +112,17 @@ static void fotos(void)
 }
 static void al_azar(int n)
 {
-    juego_iniciar(); u32 z = 20261227; int vistas[9] = {0}, volando = 0; host_sin_dibujo = 1;
+    juego_iniciar(); u32 z = 20261227; int vistas[PT_FAROS+1] = {0}, volando = 0; host_sin_dibujo = 1;
     for (int i = 0; i < n; i++) {
         if (i % 3000 == 0) { agencia(i / 3000 % 4); if (i / 3000 % 5 == 4) { pa.libre = 1; memset(pa.con, 0, sizeof pa.con); } ir_a(i / 3000 % 9); if (i / 3000 % 9 == PT_HANGAR || i / 3000 % 9 == PT_VUELO) ir_a(PT_BASE); }
         if (azar(&z) % 4 == 0) { u32 b = 1u << azar(&z) % 12; if (b == B_CIRC && azar(&z) % 3) b = B_CRUZ; en.nue = en.rep = en.pul = b; if (azar(&z) % 9 == 0) en.nue |= 1u << azar(&z) % 12; } else if (azar(&z) % 6 == 0) en.pul = 0;
         if (azar(&z) % 11 == 0) { en.toque = en.toque_nuevo = 1; en.tx = azarf(&z) * ANCHO; en.ty = azarf(&z) * ALTO; } else en.toque = 0;
         en.lx = azarf(&z) * 2 - 1; en.ry = azarf(&z) * 2 - 1; host_cuadro(i % 7 ? 1 / 60.f : .05f); if (juego_salir) juego_salir = 0;
         if (i % 3000 == 1500 && !en_vuelo) ir_a(PT_BASE);
+        if (pantalla_antes<0 || pantalla_antes>=LEN(vistas)) { ok(0,"pantalla fuera de rango"); break; }
         vistas[pantalla_antes]++; volando += en_vuelo; if (!isfinite(pa.fondos) || !isfinite(pa.ciencia) || pa.ciencia < -1e-2f || !isfinite(pa.t)) { ok(0, "la agencia sigue teniendo sentido"); break; }
     }
-    host_sin_dibujo = 0; printf("%d cuadros al azar, %d en vuelo; cuadros tras cada pantalla:", n, volando); for (int i = 0; i < 9; i++) printf(" %d", vistas[i]); puts("");
+    host_sin_dibujo = 0; printf("%d cuadros al azar, %d en vuelo; cuadros tras cada pantalla:", n, volando); for (int i = 0; i < LEN(vistas); i++) printf(" %d", vistas[i]); puts("");
 }
 int main(int n, char **a)
 {
