@@ -23,7 +23,8 @@ add_custom_command(OUTPUT ${PAK}
   WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_custom_target(modelos DEPENDS ${PAK})
 # host/provisional.c: pantallas vacías (símbolos débiles) mientras falte algún módulo.
-add_executable(perigeo ${FUENTES} host/provisional.c)
+set(EXTRA "" CACHE STRING "Fuentes añadidas, para pantallas de prueba")
+add_executable(perigeo ${FUENTES} host/provisional.c ${EXTRA})
 add_dependencies(perigeo modelos)
 target_include_directories(perigeo PRIVATE src third_party)
 target_compile_options(perigeo PRIVATE -O2 -Wall -Wextra)
