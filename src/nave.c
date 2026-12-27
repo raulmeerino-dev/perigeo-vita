@@ -435,7 +435,7 @@ static void paso(Barco *b, double t, double h, V3 mando)
         int ab_ = 0; double cda = 0, zp = 0;
         z = 0; for (int i = u; i >= 0; i--) { const Pieza *p = PZ(v->h[i]), *l = lat(&v->h[i], 1); if (v->h[i].est & E_ABIERTO) { cda += p->extra; zp = z + p->alto; ab_ = 1; } if (v->h[i].est & E_LABIERTO && l) { cda += l->extra * v->h[i].nlat[1]; zp = fmax(zp, z + p->alto); ab_ = 1; } z += p->alto; }
         if (ab_) {
-            if (vm > 320 && qd > 6000) { /* rasgados */
+            if (vm > 450 && qd > 6000) { /* rasgados */
                 for (int i = 0; i < v->n; i++) { const Pieza *l = lat(&v->h[i], 1); if (v->h[i].est & E_ABIERTO) v->h[i].est |= E_ROTO; if (v->h[i].est & E_LABIERTO && l && l->marcas & F_PARA) v->h[i].lat[1] = v->h[i].nlat[1] = 0; v->h[i].est &= ~(E_ABIERTO | E_LABIERTO); }
                 b->semi = 0; if (v->h[0].est & E_ROTO && v->n > 1) quitar_punta(b, EV_ROTURA); else evento(EV_ROTURA, b)->z = 1;
                 return;

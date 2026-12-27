@@ -10,17 +10,17 @@ const Tec tecs[NTEC] = {
  {"Volver enteros", "Desacopladores y escudo térmico.", 8, {0, -1}, 1, 3},
  {"Más combustible", "Tanques medianos y propulsores grandes.", 16, {1, -1}, 2, 1},
  {"Medir el aire", "Barómetro y baterías.", 14, {2, -1}, 2, 4},
- {"Rumbo a la órbita", "Motor de vacío y tanque largo.", 30, {3, 2}, 3, 2},
- {"Vuelo estable", "Aletas móviles, cono y lateral grande.", 28, {3, -1}, 3, 0.4f},
- {"Energía a bordo", "Sonda, paneles solares y antena.", 38, {4, -1}, 3, 4},
- {"Posarse lejos", "Cabina Garza, patas y motor Colibrí.", 55, {5, -1}, 4, 2.6f},
- {"Ciencia orbital", "Semillas en órbita y magnetismo.", 60, {7, -1}, 4, 4},
- {"Cohetes pesados", "Diámetro grande y motor Titán.", 90, {6, 5}, 4, 1},
- {"Tripulación grande", "Cápsula Albatros y paracaídas laterales.", 95, {8, -1}, 5, 2.6f},
- {"Vacío de altura", "Motor Cometa y lateral líquido.", 130, {10, -1}, 5, 1},
- {"Superpesados", "El tanque más grande del catálogo.", 170, {12, -1}, 6, 0.6f},
- {"Oír las lunas", "Sismómetro.", 150, {9, 8}, 5, 4},
- {"Propulsión nuclear", "Motor Átomo: los planetas quedan cerca.", 260, {12, 14}, 6, 2.4f},
+ {"Rumbo a la órbita", "Motor de vacío y tanque largo.", 40, {3, 2}, 3, 2},
+ {"Vuelo estable", "Aletas móviles, cono y lateral grande.", 36, {3, -1}, 3, 0.4f},
+ {"Energía a bordo", "Sonda, paneles solares y antena.", 55, {4, -1}, 3, 4},
+ {"Posarse lejos", "Cabina Garza, patas y motor Colibrí.", 100, {5, -1}, 4, 2.6f},
+ {"Ciencia orbital", "Semillas en órbita y magnetismo.", 110, {7, -1}, 4, 4},
+ {"Cohetes pesados", "Diámetro grande y motor Titán.", 170, {6, 5}, 4, 1},
+ {"Tripulación grande", "Cápsula Albatros y paracaídas laterales.", 180, {8, -1}, 5, 2.6f},
+ {"Vacío de altura", "Motor Cometa y lateral líquido.", 270, {10, -1}, 5, 1},
+ {"Superpesados", "El tanque más grande del catálogo.", 370, {12, -1}, 6, 0.6f},
+ {"Oír las lunas", "Sismómetro.", 300, {9, 8}, 5, 4},
+ {"Propulsión nuclear", "Motor Átomo: los planetas quedan cerca.", 560, {12, 14}, 6, 2.4f},
 };
 const Experimento exps[NEXP] = {
  {"Cuaderno de a bordo", 4, 1, 31, "El piloto anota lo que ve por la ventana."},
@@ -117,7 +117,7 @@ static float en_rango(float x, float a, float b) { return x >= a && x <= b ? x :
 static int barco_ok(Barco *b)
 {
     Nave *v = &b->v; b->nombre[sizeof b->nombre - 1] = 0; if (v->n < 1 || v->n > MAXP || b->cuerpo < 0 || b->cuerpo >= NCUERPOS || (b->estado != S_VUELO && b->estado != S_POSADA) || b->nexp < 0 || b->nexp > LEN(b->dat) || !isfinite(b->t0)) return 0;
-    if (!finito(b->r) || !finito(b->vel) || !finito(b->w) || !finito(b->rf) || !giro_ok(&b->q) || (b->estado == S_POSADA ? !giro_ok(&b->qf) || len(b->rf) < cuerpos[b->cuerpo].radio * 0.9 : len(b->r) < cuerpos[b->cuerpo].radio * 0.9)) return 0;
+    if (!finito(b->r) || !finito(b->vel) || !finito(b->w) || !finito(b->rf) || !giro_ok(&b->q) || len(b->r) > 1e13 || len(b->vel) > 1e7 || len(b->w) > 1e3 || len(b->rf) > 1e13 || (b->estado == S_POSADA ? !giro_ok(&b->qf) || len(b->rf) < cuerpos[b->cuerpo].radio * 0.9 : len(b->r) < cuerpos[b->cuerpo].radio * 0.9)) return 0;
     b->tripu = 0; for (int i = 0; i < v->n; i++) {
         Hueco *h = &v->h[i]; if (!hueco_ok(h->p, h->lat, h->nlat)) return 0;
         const Pieza *p = &piezas[h->p]; b->tripu += p->tripu; h->comb = en_rango(h->comb, 0, p->comb); h->lcomb = en_rango(h->lcomb, 0, h->lat[0] ? piezas[h->lat[0] - 1].comb : 0); h->temp = en_rango(h->temp, 200, 3000); h->abla = en_rango(h->abla, 0, 1000);
@@ -174,7 +174,7 @@ int situacion(const Barco *b)
 {
     const Cuerpo *c = &cuerpos[b->cuerpo]; if (b->estado == S_POSADA) return 0;
     double h = len(b->r) - c->radio; if (c->atm > 0 && h < c->atm * 0.24) return 1;
-    if (h < c->atm) return 2;
+    if (c->atm > 0 && h < c->atm) return 2;
     return h < c->radio * 0.7 + c->atm ? 3 : 4;
 }
 static int zona_de(const Barco *b, double t, int sit) { return sit == 0 || sit == 1 || sit == 3 ? zona(b->cuerpo, a_fijo(b->cuerpo, norm(b->r), t)) : Z_LLANO; }
