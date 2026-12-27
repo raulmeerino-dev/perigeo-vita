@@ -3,6 +3,8 @@
 #include "host.h"
 #include <sys/stat.h>
 #include <time.h>
+/* Hasta que esté la pantalla de verdad: se sale con O, como en ella. */
+__attribute__((weak)) void controles_cuadro(float dt) { (void)dt; if (en.nue & B_CIRC) ir_a(PT_VUELO); }
 static int mal, fotos = 1; static long ncua; static u32 pulsa, prev, cuenta;
 static void ver(int ok, const char *q, double x) { printf("%s %-62s %.6g\n", ok ? "OK " : "MAL", q, x); fflush(stdout); mal += !ok; }
 static double alt(void) { return len(act.r) - cuerpos[act.cuerpo].radio; }
@@ -109,11 +111,11 @@ static void monos(int n)
 {
     printf("\n(f) %d cuadros de pulsaciones al azar\n", n); u32 s = 0x51f15eed; static const u32 b[] = {B_CRUZ, B_CIRC, B_CUAD, B_TRI, B_ARR, B_ABA, B_IZQ, B_DER, B_L, B_R, B_START, B_SELECT}; long vu = 0, per = 0; double tmax = 0; int peor = 0; clock_t c0 = clock();
     nueva(); pa.libre = 1; memset(pa.tec, 1, sizeof pa.tec); for (int i = 0; i < n; i++) {
-        if (!en_vuelo) { int k = -1; for (int j = 0; j < NFLOTA; j++) if (pa.flota[j].usada && azar(&s) % 3 == 0) k = j; if (cuantas() > 12) { for (int j = 0; j < NFLOTA; j++) memset(&pa.flota[j], 0, sizeof(Barco)); for (int j = 0; j < NPILOTOS; j++) if (pa.pil[j].estado == 2) pa.pil[j].estado = 1; k = -1; } if (k >= 0) pilotar_flota(k); else if (azar(&s) % 3 == 0 && orbitando.usada) { int j; for (j = 0; j < NFLOTA && pa.flota[j].usada; j++) { } pa.flota[j] = orbitando; memset(pa.flota[j].piloto, 0, 4); pilotar_flota(j); } else lanzar(&pa.planos[azar(&s) % 4]); vu++; quieto(); }
+        if (!en_vuelo) { quieto(); espera(1); int k = -1; for (int j = 0; j < NFLOTA; j++) if (pa.flota[j].usada && azar(&s) % 3 == 0) k = j; if (cuantas() > 12) { for (int j = 0; j < NFLOTA; j++) memset(&pa.flota[j], 0, sizeof(Barco)); for (int j = 0; j < NPILOTOS; j++) if (pa.pil[j].estado == 2) pa.pil[j].estado = 1; k = -1; } if (k >= 0) pilotar_flota(k); else if (azar(&s) % 3 == 0 && orbitando.usada) { int j; for (j = 0; j < NFLOTA && pa.flota[j].usada; j++) { } pa.flota[j] = orbitando; memset(pa.flota[j].piloto, 0, 4); pilotar_flota(j); } else lanzar(&pa.planos[azar(&s) % 4]); vu++; quieto(); }
         if (azar(&s) % 6 == 0) pulsa = 0;
         if (azar(&s) % 5 == 0) pulsa ^= b[azar(&s) % LEN(b)];
         if (azar(&s) % 40 == 0) { en.lx = azarf(&s) * 2 - 1; en.ly = azarf(&s) * 2 - 1; en.rx = azarf(&s) * 2 - 1; en.ry = azarf(&s) * 2 - 1; } if (azar(&s) % 60 == 0) en.lx = en.ly = en.rx = en.ry = 0;
-        en.toque = azar(&s) % 90 == 0 ? 2 : 0; en.pellizco = en.toque ? azarf(&s) * 60 - 30 : 0; int e0 = act.estado; clock_t c = clock(); double t0 = pa.t; cua(); double ms = (clock() - c) * 1e3 / CLOCKS_PER_SEC; if (ms > tmax) { tmax = ms; peor = i; } per += act.estado == S_PERDIDA && e0 != S_PERDIDA;
+        en.toque = azar(&s) % 90 == 0 ? 2 : 0; en.pellizco = en.toque ? azarf(&s) * 60 - 30 : 0; int e0 = act.estado; clock_t c = clock(); double t0 = pa.t; cua(); double ms = (clock() - c) * 1e3 / CLOCKS_PER_SEC; if (ms > tmax) { tmax = ms; peor = i; } if (ms > 5 && getenv("LENTOS")) { Orbita o = orb(); static Tramo q[4]; clock_t k = clock(); int nq = trayectoria(act.cuerpo, act.r, act.vel, pa.t, q, 4); printf("  %d: %.1f ms, avanza %.0f s, cuerpo %d, alt %.0f, e %.3f, estado %d, flota %d; trayectoria %d tramos %.2f ms\n", i, ms, pa.t - t0, act.cuerpo, alt(), o.e, act.estado, cuantas(), nq, (clock() - k) * 1e3 / CLOCKS_PER_SEC); } per += act.estado == S_PERDIDA && e0 != S_PERDIDA;
         if (en_vuelo && pa.t < t0 - 1e-6 && act.t0 >= 0) { printf("MAL el tiempo retrocede en %d\n", i); mal++; }
         int vol = 0; for (int j = 0; j < NPILOTOS; j++) vol += pa.pil[j].estado == 2; int ab = 0; for (int j = 0; j < 4; j++) { ab += en_vuelo && act.piloto[j] > 0; for (int f = 0; f < NFLOTA; f++) ab += pa.flota[f].usada && pa.flota[f].piloto[j] > 0; } if (vol != ab) { printf("MAL pilotos descuadrados en %d: %d volando, %d a bordo\n", i, vol, ab); mal++; break; }
     }
