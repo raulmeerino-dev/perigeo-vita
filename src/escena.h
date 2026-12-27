@@ -1,0 +1,22 @@
+/* Mundo 3D: cielo, planetas, terreno, naves, partículas y mapa. */
+#ifndef ESCENA_H
+#define ESCENA_H
+#include "campana.h"
+#include "dib.h"
+void escena_iniciar(void);
+void escena_reiniciar(void);                                  /* borra restos y partículas */
+void escena_eventos(const Barco *b, double t);                /* convierte eventos en restos y fuego */
+void escena_simular(const Barco *b, double t, float dt);
+typedef struct { float giro, alza, dist; } Vista;
+void escena_vuelo(const Barco *b, double t, Vista *v, int precarga);
+void escena_base(double t, float fase, int foco);             /* centro espacial */
+void escena_hangar(const Nave *v, float giro, float alza, float dist, float altura, int resalta);
+void escena_planeta(int c, double t, float giro, float dist, float px); /* fondo de menús */
+void nave_dib(const Nave *v, V3 p, Q q, const Cam *c, Luz l, float gas, int patas, int solares, float semi, float aire, int resalta);
+void pieza_dib(int p, float x, float y, float tam, float giro);  /* miniatura 3D */
+void nave_mini(const Nave *v, float x, float y, float w, float h, float giro);
+typedef struct { int foco; float giro, alza; double dist; } VistaMapa; /* foco: cuerpo, o -1 la nave */
+void escena_mapa(const Barco *b, double t, VistaMapa *m, const Tramo *tr, int nt, const Tramo *tn, int nn);
+void esfera_actitud(const Barco *b, double t, float x, float y, float r);
+extern float sacudida;
+#endif
