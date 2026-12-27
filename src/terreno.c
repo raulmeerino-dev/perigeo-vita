@@ -6,7 +6,7 @@ static Sol1 tsol[2][NSOL + 1];
 const Sol1 *sol_en(int c, float el) { return &tsol[cuerpos[c].atm > 0][(int)(clampf(el * .5f + .5f, 0, 1) * NSOL)]; }
 static void sol_tabla(void)
 {
-    static const float ama[3] = {.24f, .28f, .35f}, amn[3] = {.092f, .112f, .165f}, oc[3] = {1.0f, .50f, .24f};
+    static const float ama[3] = {.17f, .19f, .22f}, amn[3] = {.12f, .145f, .21f}, oc[3] = {1.0f, .50f, .24f};
     for (int m = 0; m < 2; m++) for (int i = 0; i <= NSOL; i++) {
         Sol1 *s = &tsol[m][i]; float el = 2.f * i / NSOL - 1, ex = powf(.36f + .64f * fmaxf(el, 0), -.62f);
         s->dia = m ? suave(-.20f, .14f, el) : suave(-.03f, .03f, el); s->cal = m ? expf(-(el + .02f) * (el + .02f) / .016f) : 0;
@@ -40,7 +40,7 @@ static inline void tono(const float *E, const Sol1 *s, float fase, float *o)
 {
     float f = .5f + .5f * fase, w = s->cal * (.14f + .86f * f * f * f) * (.25f + .75f * E[0]), l = (.30f + .62f * s->dia) * w; w = 1 - w * .92f;
     for (int i = 0; i < 3; i++) o[i] = E[i] * (amp[i] * s->dia * w + ocaso[i] * l * E[0]);
-    o[2] += E[2] * .022f; o[1] += E[1] * .010f;
+    o[2] += E[2] * .055f; o[1] += E[1] * .030f; o[0] += E[0] * .016f;
 }
 void aire_dib(const Cam *k, int c, V3 P, V3 sol, float disco, int fino)
 {
@@ -193,7 +193,7 @@ static void trozo_luz(Trozo *t, const Ter *T)
         if (T->atm) {
             x += ox; y += oy; z += oz; float l = sqrtf(x * x + y * y + z * z) + 1, q = tau_en(T, l) * T->G[(u8)n[3]]; const float *E = T->E[(int)(q / (q + 1.5f) * 256)];
             float f = .5f + .5f * (x * sx + y * sy + z * sz) / l, c = s->cal * (.14f + .86f * f * f * f) * (.25f + .75f * E[0]), k = (.30f + .62f * s->dia) * c * E[0] * 255, m = s->dia * (1 - c * .92f) * 255;
-            r0 = r0 * E[3] + E[0] * (amp[0] * m + ocaso[0] * k); r1 = r1 * E[3] + E[1] * (amp[1] * m + ocaso[1] * k + 2.5f); r2 = r2 * E[3] + E[2] * (amp[2] * m + ocaso[2] * k + 5.6f);
+            r0 = r0 * E[3] + E[0] * (amp[0] * m + ocaso[0] * k + 4.1f); r1 = r1 * E[3] + E[1] * (amp[1] * m + ocaso[1] * k + 7.6f); r2 = r2 * E[3] + E[2] * (amp[2] * m + ocaso[2] * k + 14.f);
         }
         w.c = (u32)(r0 > 255 ? 255 : r0) | (u32)(r1 > 255 ? 255 : r1) << 8 | (u32)(r2 > 255 ? 255 : r2) << 16 | alfa; v[i] = w;
     }
