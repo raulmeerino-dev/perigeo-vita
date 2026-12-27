@@ -625,6 +625,21 @@ def solar_alba():
     caja(0,0,1.1,.23,.36,.15,TUR)
 
 
+@modelo
+def puerto_nexo():
+    perfil(24,[(0,.625,META),(.045,.625,GRAF),(.067,.575,OLIVA),(.21,.575,META),
+               (.24,.59,NEG),(.30,.59,ARENA),(.34,.55,GRAF),(.38,.51,META),
+               (.44,.51,META),(.44,.40,NEG),(.36,.40,OLIVA),(.36,.35,OLIVA)],tapas=False)
+    eje((0,0,.33),(0,0,.365),.359,GRIS,16)
+    caja(0,0,.373,.40,.044,.017,NEG)
+    caja(0,0,.38,.085,.19,.021,ORO)
+    for i in range(8):
+        a=tau*i/8
+        caja(.575*cos(a),.575*sin(a),.135,.098,.19,.153,GRAF,a)
+        caja(.624*cos(a),.624*sin(a),.148,.023,.129,.062,TUR if i%2 else ORO,a)
+        caja(.50*cos(a),.50*sin(a),.398,.115,.087,.067,CREMA,a)
+
+
 if __name__=="__main__":
     pedidos=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else list(serie)
     with (p.ROOT/'assets/lista.csv').open(encoding='utf-8',newline='') as h:
