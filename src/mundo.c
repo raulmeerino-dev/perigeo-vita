@@ -186,6 +186,7 @@ static void stumpff(double z, double *c, double *s)
 }
 void kepler(double mu, V3 r0, V3 v0, double dt, V3 *r, V3 *v)
 {
+    if (dt == 0 || dot(r0, r0) <= 0) { *r = r0; if (v) *v = v0; return; }
     double R = len(r0), v2 = dot(v0, v0), vr = dot(r0, v0) / R, al = 2 / R - v2 / mu, sm = sqrt(mu);
     if (al > 0) { double T = 2 * M_PI / (sm * al * sqrt(al)); dt = fmod(dt, T); }
     double lo, hi, x;
@@ -210,32 +211,49 @@ void kepler(double mu, V3 r0, V3 v0, double dt, V3 *r, V3 *v)
     #undef FX
     double z = al * x * x, C, S; stumpff(z, &C, &S);
     double f = 1 - x * x / R * C, g = dt - x * x * x / sm * S;
-    V3 rr = mad(mul(r0, f), v0, g); double r1 = len(rr);
+    V3 rr = mad(mul(r0, f), v0, g); double r1 = fmax(len(rr), 1e-3);
     double fd = sm / (r1 * R) * x * (z * S - 1), gd_ = 1 - x * x / r1 * C;
     if (v) *v = mad(mul(r0, fd), v0, gd_);
     *r = rr;
 }
+/* Segundos desde el periapsis; s = r·v / raíz de mu. Vale también para órbitas radiales y parabólicas. */
+static double desde_pe(double mu, double e, double al, double p, double R, double s)
+{
+    if (e < 1e-9) return 0;
+    if (al * R > 1e-9) { double q = s * sqrt(al); return (atan2(q, 1 - R * al) - q) / (al * sqrt(al * mu)); }
+    if (al * R < -1e-9) { double q = s * sqrt(-al); return (q - asinh(q / e)) / (-al * sqrt(-al * mu)); }
+    return (p * s + s * s * s / 3) / (2 * sqrt(mu));
+}
 Orbita orbita(double mu, V3 r, V3 v)
 {
-    Orbita o; V3 h = cross(r, v); double R = len(r); o.mu = mu; o.h = len(h); o.en = norm(h);
-    V3 e = sub(mul(cross(v, h), 1 / mu), mul(r, 1 / R)); o.e = len(e);
-    o.ex = o.e > 1e-9 ? mul(e, 1 / o.e) : norm(r); o.ey = cross(o.en, o.ex);
-    double p = o.h * o.h / mu; o.a = 1 / (2 / R - dot(v, v) / mu); o.pe = p / (1 + o.e);
-    int ce = o.e < 1 && o.a > 0; o.ap = ce ? p / (1 - o.e) : INFINITY; o.per = ce ? 2 * M_PI * sqrt(o.a * o.a * o.a / mu) : INFINITY;
+    Orbita o; V3 h = cross(r, v); double R = len(r), v2 = dot(v, v), rv = dot(r, v), al = 2 / R - v2 / mu; o.mu = mu; o.h = len(h);
+    int recta = o.h <= 1e-9 * R * sqrt(v2); if (recta) { h = cross(r, cross(v3(0, 0, 1), r)); if (dot(h, h) < 1e-12 * R * R * R * R) h = v3(1, 0, 0); }
+    o.en = norm(h);
+    V3 e = sub(mul(r, v2 / mu - 1 / R), mul(v, rv / mu)); o.e = recta ? 1 : len(e);
+    o.ex = recta ? mul(r, -1 / R) : o.e > 1e-9 ? mul(e, 1 / o.e) : norm(r); o.ey = cross(o.en, o.ex);
+    int ce = al * R > 1e-9; double p = o.h * o.h / mu;
+    if (ce && o.e > 1 - 1e-10) o.e = 1 - 1e-10;
+    if (!ce && o.e < 1) o.e = 1;
+    o.a = al != 0 ? 1 / al : INFINITY; o.pe = ce && recta ? o.a * (1 - o.e) : p / (1 + o.e);
+    o.ap = ce ? o.a * (1 + o.e) : INFINITY; o.per = ce ? 2 * M_PI * sqrt(o.a * o.a * o.a / mu) : INFINITY;
     o.incl = acos(clampd(o.en.z, -1, 1)); o.nu = atan2(dot(r, o.ey), dot(r, o.ex));
-    o.tpe = -orbita_tiempo(&o, o.nu); if (ce && o.tpe < 0) o.tpe += o.per;
+    o.tpe = -desde_pe(mu, o.e, al, p, R, rv / sqrt(mu)); if (ce && o.tpe < 0) o.tpe += o.per;
     return o;
 }
-V3 orbita_punto(const Orbita *o, double nu) { double r = o->pe * (1 + o->e) / (1 + o->e * cos(nu)); return add(mul(o->ex, r * cos(nu)), mul(o->ey, r * sin(nu))); }
+V3 orbita_punto(const Orbita *o, double nu) { double r = o->pe * (1 + o->e) / fmax(1 + o->e * cos(nu), 1e-12); return add(mul(o->ex, r * cos(nu)), mul(o->ey, r * sin(nu))); }
 double orbita_tiempo(const Orbita *o, double nu)
 {
     if (o->e < 1) { double E = 2 * atan2(sqrt(1 - o->e) * sin(nu / 2), sqrt(1 + o->e) * cos(nu / 2)); return (E - o->e * sin(E)) * sqrt(o->a * o->a * o->a / o->mu); }
+    if (o->e - 1 < 1e-9 || !isfinite(o->a)) { double D = tan(clampd(nu, -3.14, 3.14) / 2), p = 2 * o->pe; return (D + D * D * D / 3) * sqrt(p * p * p / o->mu) / 2; }
     double t = sqrt((o->e - 1) / (o->e + 1)) * tan(nu / 2); t = clampd(t, -1 + 1e-15, 1 - 1e-15);
     double H = 2 * atanh(t); return (o->e * sinh(H) - H) * sqrt(-o->a * o->a * o->a / o->mu);
 }
-/* nu > 0 en el que la órbita cruza el radio R (o -1). */
-static double cruce(const Orbita *o, double R) { double p = o->pe * (1 + o->e), c = o->e > 1e-9 ? (p / R - 1) / o->e : 2; return c < -1 || c > 1 ? -1 : acos(c); }
-
+/* Segundos desde el periapsis hasta el radio R, subiendo (o -1). */
+static double cruce(const Orbita *o, double R)
+{
+    if (R < o->pe || R > o->ap) return -1;
+    double p = o->pe * (1 + o->e), al = 1 / o->a; return desde_pe(o->mu, o->e, al, p, R, sqrt(fmax(0, 2 * R - p - al * R * R)));
+}
 static double dist_a(const Tramo *s, int c, double t) { V3 r, b; kepler(cuerpos[s->cuerpo].mu, s->r, s->v, t - s->t0, &r, NULL); cuerpo_estado(c, t, &b, NULL); return len(sub(r, b)); }
 static double entrada_soi(const Tramo *s, int c, double t1)
 {
@@ -268,13 +286,13 @@ int trayectoria(int cuerpo, V3 r, V3 v, double t, Tramo *out, int max)
     while (n < max) {
         Tramo *s = &out[n++]; const Cuerpo *b = &cuerpos[cuerpo];
         s->cuerpo = cuerpo; s->r = r; s->v = v; s->t0 = t; s->fin = FIN_NADA; s->destino = -1; s->o = orbita(b->mu, r, v);
-        double tp = orbita_tiempo(&s->o, s->o.nu); /* segundos desde el periapsis */
+        double tp = isfinite(s->o.per) && s->o.tpe > s->o.per / 2 ? s->o.per - s->o.tpe : -s->o.tpe; /* segundos desde el periapsis */
         double fin = isfinite(s->o.per) ? s->o.per : 1e12, x;
-        if (b->padre >= 0 && s->o.ap > b->soi && (x = cruce(&s->o, b->soi)) > 0) { double dt = orbita_tiempo(&s->o, x) - tp; if (dt < 0 && isfinite(s->o.per)) dt += s->o.per; if (dt >= 0) { fin = fmin(fin, dt); s->fin = FIN_ESCAPE; s->destino = b->padre; } }
+        if (b->padre >= 0 && s->o.ap > b->soi * 1.0005 && (x = cruce(&s->o, b->soi * 1.0005)) > 0) { double dt = x - tp; if (dt < 0 && isfinite(s->o.per)) dt += s->o.per; if (dt >= 0) { fin = fmin(fin, dt); s->fin = FIN_ESCAPE; s->destino = b->padre; } }
         else if (!isfinite(fin) || fin > 1e11) fin = 2e8;
         double lim = b->radio + b->atm;
-        if (s->o.pe < lim && len(r) > lim && (x = cruce(&s->o, lim)) > 0) {
-            double dt = -orbita_tiempo(&s->o, x) - tp; if (dt < 0 && isfinite(s->o.per)) dt += s->o.per;
+        if (s->o.pe < lim && (len(r) > lim || tp > 0) && (x = cruce(&s->o, lim)) > 0) {
+            double dt = -x - tp; if (dt < 0 && isfinite(s->o.per)) dt += s->o.per;
             if (dt >= 0 && dt < fin) { fin = dt; s->fin = b->atm > 0 ? FIN_AIRE : FIN_IMPACTO; }
         }
         s->t1 = t + fin;
@@ -289,9 +307,9 @@ int trayectoria(int cuerpo, V3 r, V3 v, double t, Tramo *out, int max)
 }
 int cambiar_soi(int *c, V3 *r, V3 *v, double t)
 {
-    const Cuerpo *b = &cuerpos[*c]; V3 br, bv;
-    if (b->padre >= 0 && len(*r) > b->soi * 1.0005) { cuerpo_estado(*c, t, &br, &bv); *r = add(*r, br); *v = add(*v, bv); *c = b->padre; return 1; }
-    for (int i = 1; i < NCUERPOS; i++) if (cuerpos[i].padre == *c) {
+    const Cuerpo *b = &cuerpos[*c]; V3 br, bv; double d = len(*r);
+    if (b->padre >= 0 && d > b->soi * 1.0005) { cuerpo_estado(*c, t, &br, &bv); *r = add(*r, br); *v = add(*v, bv); *c = b->padre; return 1; }
+    for (int i = 1; i < NCUERPOS; i++) if (cuerpos[i].padre == *c && fabs(d - cuerpos[i].a) < cuerpos[i].soi) {
         cuerpo_estado(i, t, &br, &bv);
         if (len(sub(*r, br)) < cuerpos[i].soi) { *r = sub(*r, br); *v = sub(*v, bv); *c = i; return 1; }
     }
