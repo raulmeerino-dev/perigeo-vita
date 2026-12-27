@@ -107,6 +107,8 @@ static struct {
     int detalle, rueda_tactil, sas_pulsado, elegido, visible, arrastre;
     float demora, pulsacion_select, nx, ny, inicio_x, inicio_y;
     double inicio_valor;
+    int dedo;
+    float dx, dy;
 } hud;
 static Barco sin_editar;
 static void entra(void)
@@ -436,6 +438,14 @@ static void controles_vuelo(float dt, V3 *e)
     if (selector(dt)) return;
     float k = pref.mando * .01f;
     *e = v3(clampf(-curva(en.ly)*k,-1,1)*(pref.cabeceo?-1:1), clampf(-curva(en.lx)*k,-1,1), (en.pul & B_DER ? 1 : 0) - (en.pul & B_IZQ ? 1 : 0)); if (en.pul & B_CUAD) e->z = 0;
+    if (hud.dedo && (hud.dx || hud.dy)) {
+        e->x=clampf(hud.dy*k,-1,1)*(pref.cabeceo?-1:1);
+        e->y=clampf(-hud.dx*k,-1,1);
+        if (viva() && act.estado==S_VUELO) {
+            meta=0; nivel=0;
+            if (act.sas>SAS_FIJO) pon_sas(SAS_FIJO);
+        }
+    }
     if (!viva()) *e = v3(0, 0, 0);
     if (nivel > FISICOS && len(*e) > .5) { t_rep += dt; if (t_rep > .5f) { t_rep = -4; aviso(ORO_, "Con el tiempo a %dx no se puede girar", niveles[nivel]); } }
     if (en.nue & (B_R | B_L)) {
@@ -524,7 +534,7 @@ static void cadencia(float dt)
     float m = nave_masa(&act.v, NULL, NULL, NULL);
     twr_f = empuje_disponible(&act) / (m * cuerpos[act.cuerpo].g);
     comb_f = comb_etapa(); sit_v = situacion(&act); zona_v = sit_v == 2 || sit_v == 4 ? -1 : zona(act.cuerpo, a_fijo(act.cuerpo, norm(act.r), pa.t));
-    calor = 0; for (int i = 0; i < act.v.n; i++) { const Pieza *p = &piezas[act.v.h[i].p]; float m = p->marcas & F_ESCUDO ? 3000 : p->cat == C_MANDO ? 1450 : 1200; calor = fmaxf(calor, (act.v.h[i].temp - 300) / (m - 300)); }
+    calor = 0; for (int i = 0; i < act.v.n; i++) { const Pieza *p = &piezas[act.v.h[i].p]; float m = p->marcas & F_ESCUDO ? 3000 : p->marcas & F_PUNTA ? 1400 : p->cat == C_MANDO ? 1100 : 1200; calor = fmaxf(calor, (act.v.h[i].temp - 300) / (m - 300)); }
     calor = clampf(calor, 0, 1); if (act.estado == S_POSADA) act.g = cuerpos[act.cuerpo].g / 9.80665;
 }
 /* Reloj de la misión y velocidad del tiempo; la cifra solo sale cuando se acelera. */
@@ -620,11 +630,45 @@ static void ampliado(const Orbita *o)
 static void esfera_dib(void)
 {
     int orb = referencia_orbital(&act); if (orb != orbital) { orbital = orb; t_modo = 0; } double v = orb ? len(act.vel) : len(barco_vsup(&act)); if (act.estado == S_POSADA && !orb) v = 0;
-    u32 c = t_modo < 2 && fmod(reloj, .5) < .3 ? ORO_ : CREMA_; vidrio(402, 360, 156, 30); texto(T_NOR, 410, 362, c, IZQ, v < 99.95 ? "%.1f m/s" : "%.0f m/s", v); texto(T_PEQ, 550, 365, c == ORO_ ? c : GRIS_, DER, orb ? "Órbita" : "Suelo");
+    V3 up=norm(act.r), eje=eje_nave(), este=norm(v3(-up.y,up.x,0));
+    if (len(este)<.5) este=v3(0,1,0);
+    V3 norte=cross(up,este);
+    double elev=asin(clampd(dot(eje,up),-1,1))*180/M_PI;
+    /* En vertical el morro carece de azimut. La escala sigue el techo de cabina. */
+    int vertical=fabs(elev)>89.5;
+    V3 eje_ref=vertical?qrot(act.q,v3(0,1,0)):eje;
+    double az=atan2(dot(eje_ref,este),dot(eje_ref,norte))*180/M_PI;
+    if (az<0) az+=360;
+    const char *card[]={"N","NE","E","SE","S","SO","O","NO"};
+    vidrio(337,350,286,40);
+    for (int i=-14;i<=14;i++) {
+        int u=((int)round(az/5)+i)*5, deg=(u+360)%360;
+        float x=480+(u-az)*1.9f;
+        int major=!(deg%30), marca=!(deg%90);
+        u32 color=marca?TURQ_:major?CREMA_:GRIS_;
+        rect(x,380-(major?5:0),major?2:1,major?11:6,color);
+        if (major && fabsf(x-480)<129) {
+            if (marca) texto(T_PEQ,x,352,TURQ_,CEN,"%s",card[deg/45]);
+            else texto(T_PEQ,x,352,CREMA_,CEN,"%d",deg);
+        }
+    }
+    tri2(473,390,487,390,480,382,ORO_);
+    vidrio(560,396,152,140);
+    texto(T_PEQ,570,400,GRIS_,IZQ,"%s",orb?"Órbita":"Suelo");
+    texto(T_PEQ,702,400,CREMA_,DER,v<99.95?"%.1f m/s":"%.0f m/s",v);
+    texto(T_PEQ,570,426,GRIS_,IZQ,"Rumbo");
+    if (vertical) texto(T_PEQ,702,426,ORO_,DER,"Vertical");
+    else texto(T_PEQ,702,426,TURQ_,DER,"%03d° %s",(int)lround(az)%360,card[(int)lround(az/45)%8]);
+    texto(T_PEQ,570,452,GRIS_,IZQ,"Elevación");
+    texto(T_PEQ,702,452,CREMA_,DER,"%+.0f°",elev);
+    texto(T_PEQ,570,478,GRIS_,IZQ,"Potencia");
+    texto(T_PEQ,702,478,ORO_,DER,"%.0f %%",100*(act.empuje>0 && con_solido()==2?1:act.gas));
     esfera_actitud(&act, pa.t, 480, 464, 64);
     rect(385, 407, 14, 114, 0x90b5a698u); rect(386, 408, 12, 112, 0xff201610u); float g = act.gas; int solido = act.empuje > 0 && con_solido() == 2; if (solido) g = 1; rect(388, 518 - 108 * g, 8, 108 * g, act.empuje > 0 ? CORAL_ : GRIS_);
-    V3 up = norm(act.r), z = eje_nave(), no_ = norm(sub(v3(0, 0, 1), mul(up, up.z))), es = cross(no_, up); double cab = asin(clampd(dot(z, up), -1, 1)) * 180 / M_PI, ru = atan2(dot(z, es), dot(z, no_)) * 180 / M_PI; if (ru < 0) ru += 360;
-    int rumbo = fabs(cab) <= 86; float y = rumbo ? 480 : 504; vidrio(560, y, 152, ALTO - 8 - y); if (rumbo) { texto(T_PEQ, 570, 482, GRIS_, IZQ, "Rumbo"); texto(T_PEQ, 702, 482, CREMA_, DER, "%03.0f°", fmod(ru, 359.5)); }
+    if (hud.dedo && (hud.dx || hud.dy)) {
+        float x=480+hud.dx*54,y=464+hud.dy*54;
+        linea(480,464,x,y,3,ORO_); disco(x,y,8,TINTA); disco(x,y,5,ORO_);
+    }
     if (viva()) { texto(T_NOR, 570, 505, act.sas == SAS_NO ? GRIS_ : t_modo < 1 ? CORAL_ : TURQ_, IZQ, "{C} %s", act.sas == SAS_NO ? "SAS" : nombre_sas[act.sas]); } else texto(T_NOR, 570, 505, ROJO_, IZQ, "Sin energía");
 }
 static int rueda_abierta(void) { return hud.sas_pulsado && (hud.demora >= .24f || hud.elegido >= 0); }
@@ -633,6 +677,18 @@ static void instrumentos(const Orbita *o, float dt)
     double vv = dot(barco_vsup(&act), norm(act.r)); tiempo_dib(8, 8); vidrio(246, 8, 32, 30); rect(256, 16, 4, 14, CREMA_); rect(264, 16, 4, 14, CREMA_); altura_dib(vv);
     if (rueda_abierta()) return;
     if (!pref.ocultar) tripulacion_dib(8, 44);
+    if ((hud.detalle || (alt_mar()<cuerpos[act.cuerpo].atm && vv<0 && len(barco_vsup(&act))>600)) && act.v.n) {
+        int base=nave_geo(&act.v)->bas[0];
+        const Hueco *h=&act.v.h[base];
+        int protegido=piezas[h->p].marcas&F_ESCUDO;
+        int de_cara=dot(eje_nave(),barco_vsup(&act))<0;
+        vidrio(736,345,216,30);
+        if (protegido) {
+            float queda=clampf(h->abla/piezas[h->p].extra,0,1);
+            texto(T_PEQ,746,350,!queda?ROJO_:de_cara?TURQ_:ORO_,IZQ,"Escudo  %.0f %%   %s",100*queda,
+                !queda?"Agotado":de_cara?"Expuesto":"Gira");
+        } else texto(T_PEQ,746,350,ORO_,IZQ,nave_marca(&act.v,F_ESCUDO)?"Escudo cubierto":"Sin escudo en la base");
+    }
     float y = orbita_dib(o); if (act.nodo) nodo_dib(720, y, 232); else if (menu == M_NO && (act.t0 < 0 || hud.detalle)) encargo_dib(720, y, 232);
     if (hud.detalle) ampliado(o);
     etapas_dib(); medidas_dib(dt); esfera_dib(); vidrio(736, 506, 105, 30); texto(T_PEQ, 788, 511, CREMA_, CEN, "{T} Mapa"); vidrio(847, 506, 105, 30); texto(T_PEQ, 899, 511, CREMA_, CEN, "{O} Acciones");
@@ -640,7 +696,18 @@ static void instrumentos(const Orbita *o, float dt)
 
 static void tactil(void)
 {
+    if (en.toque!=1 || menu!=M_NO || edita || mapa || hud.sas_pulsado) hud.dedo=0;
+    hud.dx=hud.dy=0;
     if (menu != M_NO || edita || listado || hud.sas_pulsado) return;
+    if (!mapa && en.toque_nuevo && en.toque==1 && origen(416,396,128,148)) hud.dedo=1;
+    if (hud.dedo) {
+        float x=en.tx-gesto.x,y=en.ty-gesto.y,r=hypotf(x,y);
+        if (r>8) {
+            float escala=clampf((r-8)/48,0,1)/r;
+            hud.dx=x*escala; hud.dy=y*escala;
+        }
+        return;
+    }
     if (toque_breve(0, 0, 124, 42)) en.nue |= B_ABA;
     else if (toque_breve(124, 0, 118, 42)) en.nue |= B_ARR;
     else if (mapa) {

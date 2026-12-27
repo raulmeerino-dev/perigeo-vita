@@ -55,6 +55,11 @@ int main(void)
     dedo(100,520); en.toque = 2; en.pellizco = 20; cuadros(1); suelta();
     assert(act.estado == S_POSADA);
     toca(100,520); cuadros(20); assert(act.estado == S_VUELO);
+    V3 inicial=qrot(act.q,v3(0,0,1));
+    dedo(480,464); dedo(508,435); cuadros(10); foto("brujula"); suelta();
+    assert(dot(inicial,qrot(act.q,v3(0,0,1)))<.999 && act.sas==SAS_FIJO);
+    dedo(480,464); en.toque=2; cuadros(2); dedo(525,470); suelta();
+    toca(480,464); toca(245,282); assert(act.sas==SAS_PRO);
     puts("OK: ajustes, hangar, SAS, potencia, mapa, ciencia, pausa y despegue táctil");
     return 0;
 }

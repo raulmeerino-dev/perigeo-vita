@@ -448,6 +448,14 @@ void esfera_actitud(const Barco *b, double t, float x, float y, float r)
     /* Se mira hacia el morro (+Z) con +Y arriba: la derecha de la pantalla es -X. */
     M4 w = {{0}}; float kx = r * 2 / ANCHO, ky = r * 2 / ALTO; V3 e[3] = {X, Y, Z}; for (int i = 0; i < 3; i++) { w.m[i * 4] = -e[i].x * kx; w.m[i * 4 + 1] = e[i].y * ky; w.m[i * 4 + 2] = -e[i].z * .1f; } w.m[12] = x * 2 / ANCHO - 1; w.m[13] = 1 - y * 2 / ALTO; w.m[14] = .3f; w.m[15] = 1;
     u16 *ix = plat_cuadro(esfn[0] * 2); if (!ix) return; int n = 0; for (int i = 0; i < esfn[0]; i += 6) { const VT *a = &esf[0][esfi[0][i]], *q = &esf[0][esfi[0][i + 2]]; if ((a->x + q->x) * X.z + (a->y + q->y) * Y.z + (a->z + q->z) * Z.z > -.12f) { memcpy(ix + n, esfi[0] + i, 12); n += 6; } } plat_tex(&w, esf[0], ix, n, tactitud, 0xffffffffu);
+    /* Los puntos cardinales pertenecen al horizonte local y giran con él. */
+    V3 puntos[4]={X,mul(Y,-1),mul(X,-1),Y};
+    for (int i=0;i<4;i++) if (puntos[i].z>=-1e-4) {
+        float a=x-puntos[i].x*r*.81f, c=y-puntos[i].y*r*.81f;
+        if (hypotf(a-x,c-y)<r*.29f) continue;
+        disco(a,c,10,0xdb21170eu);
+        texto(T_PEQ,a,c-11,i?CREMA_:ORO_,CEN,"%c","NESO"[i]);
+    }
     V3 v = referencia_orbital(b) ? b->vel : barco_vsup(b); V3 p = norm(v), nn = barco_objetivo(b,t,SAS_NORMAL), ra = cross(p, nn), nd = b->nodo ? barco_objetivo(b, t, SAS_NODO) : p; struct { V3 d; int k; } mk[7] = {{p, 0}, {mul(p, -1), 1}, {nn, 2}, {mul(nn, -1), 3}, {ra, 4}, {mul(ra, -1), 5}, {nd, 6}};
     for (int i = len(v) > .6 ? 0 : 6; i < (b->nodo ? 7 : 6); i++) { V3 q = qrot(iq, mk[i].d); if (q.z < 0.02) continue; float a = x - q.x * r, c = y - q.y * r, s = r * .11f; u32 k = i < 2 ? 0xff50e0d8u : i < 4 ? 0xffe070d0u : i < 6 ? 0xfff0c860u : 0xff4e8cffu;
         if (i == 6) { tri2(a, c - s * 1.3f, a - s, c, a + s, c, k); tri2(a, c + s * 1.3f, a - s, c, a + s, c, k); disco(a, c, s * .4f, 0xff20140eu); continue; }
