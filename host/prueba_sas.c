@@ -87,6 +87,26 @@ int main(int argc,char **argv)
     Orbita o = orbita(c->mu,act.r,act.vel);
     printf("Órbita %.1f x %.1f km tras %.1f s\n",(o.pe-c->radio)/1000,(o.ap-c->radio)/1000,pa.t);
     assert(espacio && barco_en_railes(&act) && o.pe > c->radio + c->atm && o.ap < c->soi);
+    if (argc>1 && !strcmp(argv[1],"nix")) {
+        Etapa e[8]; int n=etapas(&act.v,9.81,e,8);
+        for (int j=0;j<n;j++) printf("Etapa %d   %.2f m/s\n",j,e[j].dv);
+        double masa=nave_masa(&act.v,NULL,NULL,NULL);
+        cuadros(15); pulsa(B_START); pulsa(B_TRI); pulsa(B_ARR); foto("salida_nix"); pulsa(B_CRUZ);
+        assert(vuelo_ruta());
+        int fase=0;
+        for (int j=0;j<32000 && vuelo_ruta();j++) {
+            if (fase!=vuelo_ruta()) {
+                fase=vuelo_ruta();
+                printf("Fase %d %s t %.2f h %.1f m\n",fase,cuerpos[act.cuerpo].nombre,pa.t,barco_altura(&act,pa.t));
+                if (fase==7) foto("capturada");
+            }
+            cuadros(1);
+        }
+        foto("mision"); cuadros(120); foto("mision_fin");
+        printf("Final %d, %s, altura %.2f, velocidad %.2f, consumo %.3f t\n",act.estado,cuerpos[act.cuerpo].nombre,barco_altura(&act,pa.t),len(barco_vsup(&act)),masa-nave_masa(&act.v,NULL,NULL,NULL));
+        assert(fase==9 && act.cuerpo==GUIJA && act.estado==S_POSADA && act.piloto[0]);
+        return 0;
+    }
     if (estacion) {
         assert(!nave_tripu(&act.v));
         assert(op_plataforma(&act));
