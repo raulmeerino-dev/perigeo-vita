@@ -134,7 +134,7 @@ void terreno_iniciar(void)
 
 enum { NTAU = 64 };
 typedef struct {
-    int c, atm; V3 cam, n, sol, vd, va, vt; const Cam *k; M4 rot; double alt, hor0, rocl; float lx, ly, nx, ny, esc, alfa;
+    int c, atm; V3 cam, n, sol, vd, va, vt; const Cam *k; M4 rot; double alt, hor0, rocl; float lx, ly, nx, ny, esc, alfa; int prisa;
     float tau[NTAU + 2], s0, G[256], E[258][4];
 } Ter;
 static struct { short t; u8 i; float e; } ped[NPED]; static int nped;
@@ -162,7 +162,7 @@ static void nodo(const Ter *T, int k, int fuera)
 {
     Trozo *t = &tz[k]; t->usado = tc; int vis = visible(T, t); if (!vis) return;
     if (vis == 1) fuera = 1;
-    float e = metrica(T, t) * (fuera ? .42f : 1);
+    float e = metrica(T, t) * (fuera ? T->prisa ? .05f : .42f : 1);
     if (e > (t->part + 1 >= tc ? .84f : 1) && t->cel > 7) {
         int faltan = 0; for (int i = 0; i < 4; i++) if (t->hijo[i] < 0) { faltan = 1; pide(k, i, e); } else tz[t->hijo[i]].usado = tc;
         if (faltan && !fuera && e > peor) peor = e;
@@ -200,6 +200,8 @@ static void trozo_luz(Trozo *t, const Ter *T)
     }
     t->luz = 1; t->alfa = T->alfa; t->elc = el0; t->tau = T->atm ? tau_en(T, len(O)) : 0;
 }
+/* Menos detalle si no cabe; con un suelo, porque cuando faltan trozos por crear la lista no encoge y no hay que hundirlo. */
+static void ajusta(Ter *T, float *esc) { for (int i = 0; i < 12 && nlista > MAX_TROZOS && *esc > .15f; i++) { T->esc = *esc *= .9f; recorre(T); } }
 void terreno_dib(const Cam *k, int c, V3 pos, double t, V3 sol, int precarga, float opaco)
 {
     static Ter T; static int antes = -1; static V3 cam0; static float esc = 1; static int urg; if (!hay_terreno(c)) return;
@@ -211,12 +213,14 @@ void terreno_dib(const Cam *k, int c, V3 pos, double t, V3 sol, int precarga, fl
     T.rocl = R + (c == BRISA ? 0 : lo * 1.15); T.hor0 = sqrt(fmax(0, D * D - T.rocl * T.rocl)) + 500;
     T.lx = ANCHO / 2 / k->f; T.ly = ALTO / 2 / k->f; T.nx = 1 / sqrtf(1 + T.lx * T.lx); T.ny = 1 / sqrtf(1 + T.ly * T.ly);
     if (antes != c || len(sub(T.cam, cam0)) > 4000 + T.alt * .4 || urg) precarga = 1;
+    if (precarga && esc < .7f) T.esc = esc = .7f;
+    T.prisa = precarga; /* de golpe, solo lo que está a la vista */
     antes = c; cam0 = T.cam; recorre(&T); terreno_creados = 0; terreno_urgente = 0;
-    if (precarga) { terreno_urgente = 1; for (int i = 0; i < 16 && peor > 1.3f; i++) { if (!crea(24)) break; recorre(&T); } }
+    if (precarga) { terreno_urgente = 1; for (int i = 0; i < 16 && peor > 1.3f && terreno_creados < 72; i++) { if (!crea(24)) break; /* el resto, en los cuadros siguientes */ recorre(&T); ajusta(&T, &esc); } }
     urg = precarga && peor > 1.3f;
     if (precarga) {} else if (crea(terreno_cupo)) recorre(&T);
     if (opaco <= 0) return;
-    for (int i = 0; i < 5 && nlista > MAX_TROZOS; i++) { T.esc = esc *= .9f; recorre(&T); }
+    ajusta(&T, &esc);
     if (T.atm) {
         float fu = fuerza(c), be[3], md; betas(c, be); T.s0 = 15000;
         for (int i = 0; i <= NTAU; i++) { double u = fmin((double)i / NTAU, .97), s = u * T.s0 / (1 - u) + 1, Dc = fmax(D, R + 2), ct = clampd((Dc * Dc + s * s - R * R) / (2 * Dc * s), -1, 1); T.tau[i] = rayo(c, Dc, acos(ct), s, &md); if (i && T.tau[i] < T.tau[i - 1]) T.tau[i] = T.tau[i - 1]; }
@@ -241,5 +245,5 @@ void terreno_dib(const Cam *k, int c, V3 pos, double t, V3 sol, int precarga, fl
         const Sol1 *z = sol_en(c, dot(q->up, T.sol)); float l = fmaxf(dot(q->up, T.sol), 0); V3 p = mul(sub(q->centro, T.cam), .9995); M4 m = m4escala(T.rot, .9995f); m.m[12] = p.x * r.m[0] + p.y * r.m[4]; m.m[13] = p.x * r.m[1] + p.y * r.m[5]; m.m[14] = p.z; m = m4mul(m, k->vp);
         plat_tex(&m, q->w, tidx, (TN - 1) * (TN - 1) * 6, tgrano, rgbaf((z->a[0] + z->s[0] * l) * .75f, (z->a[1] + z->s[1] * l) * .75f, (z->a[2] + z->s[2] * l) * .75f, a * .42f)); }
     plat_estado(1, 1, 0);
-    terreno_dibujados = nlista; esc = fminf(1.8f, esc * (nlista < MAX_TROZOS - 8 ? 1.012f : 1));
+    terreno_dibujados = nlista; esc = fminf(1.8f, esc * (nlista < MAX_TROZOS / 2 ? 1.05f : nlista < MAX_TROZOS - 8 ? 1.012f : 1));
 }

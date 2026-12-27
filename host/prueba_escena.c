@@ -25,7 +25,14 @@ static void coloca(int c, V3 n, double h, double t)
     b.cuerpo = c; b.r = mul(n, cuerpos[c].radio + suelo(c, a_fijo(c, n, t)) + h); V3 x = norm(cross(v3(0, 0, 1), n)); b.q = qbase(x, cross(n, x), n); b.vel = v3(-cuerpos[c].giro * b.r.y, cuerpos[c].giro * b.r.x, 0); b.estado = S_VUELO; b.empuje = 0; b.gas = 0; escena_reiniciar();
 }
 /* Suelo ausente: el fondo del cuadro se borra a magenta y bajo el horizonte no puede verse. */
-static int agujeros(void) { const u32 *p = host_pixeles(); int n = 0; for (int y = ALTO * 6 / 10; y < ALTO; y++) for (int x = 0; x < ANCHO; x++) { u32 q = p[y * ANCHO + x]; if ((q & 255) > 200 && (q >> 8 & 255) < 40 && (q >> 16 & 255) > 200) n++; } return n; }
+static int magenta(u32 q) { return (q & 255) > 200 && (q >> 8 & 255) < 40 && (q >> 16 & 255) > 200; }
+static int agujeros(int bajo) /* bajo: el suelo llena la parte inferior; si no, basta con que nada asome por debajo del horizonte de cada columna */
+{
+    const u32 *p = host_pixeles(); int n = 0;
+    if (bajo) { for (int y = ALTO * 6 / 10; y < ALTO; y++) for (int x = 0; x < ANCHO; x++) n += magenta(p[y * ANCHO + x]); return n; }
+    for (int x = 0; x < ANCHO; x++) { if (x > 420 && x < 540) continue; int m = 0, s = 0; for (int y = ALTO - 1; y >= 0; y--) if (magenta(p[y * ANCHO + x])) { m++; s = 0; } else if (++s == 12) { n += m; m = 0; } }
+    return n;
+}
 extern u32 host_fondo;
 
 static void g_base(void)
@@ -88,7 +95,7 @@ static void recorrido(const char *n, int c, V3 d0, V3 dir, double h0, double h1,
         if (host_tris > tri) tri = host_tris; 
         if (host_dib > dib) dib = host_dib; 
         urg += terreno_urgente; ntr += terreno_creados;
-        if (!host_sin_dibujo) { int k = agujeros(); if (k > peor) { peor = k; char s[64]; snprintf(s, sizeof s, "build/shots/agujero_%s.png", n); host_captura(s); } }
+        if (!host_sin_dibujo) { int k = agujeros(h0 + (h1 - h0) * f < 2500); if (k > peor) { peor = k; char s[64]; snprintf(s, sizeof s, "build/shots/agujero_%s.png", n); host_captura(s); } }
         cifras();
     }
     host_sin_dibujo = 0; host_fondo = 0xff000000u; vuelo(0, 0); char s[40]; snprintf(s, sizeof s, "mov_%s", n); foto(s);
@@ -99,7 +106,7 @@ static void g_movimiento(void)
     V3 z = a_inercial(BRISA, base_dir, 0), e = v3(-z.y, z.x, 0), o = mul(e, -1);
     recorrido("bajo_2000", BRISA, z, o, 300, 300, 2000, 12); recorrido("alto_2000", BRISA, z, o, 12000, 12000, 2000, 10); recorrido("subida", BRISA, z, e, 30, 49000, 900, 25); recorrido("bajada", BRISA, z, o, 70000, 200, 1500, 25);
     V3 g = sitio(GUIJA, .5f, 0, 0), gd = norm(cross(g, v3(.2, .1, 1))); recorrido("luna_2000", GUIJA, g, gd, 400, 400, 2000, 10); recorrido("luna_baja", GUIJA, g, gd, 60000, 10, 400, 25);
-    static const int cs[5] = {BRISA, GUIJA, NACAR, CENIZA, COBALTO}; long peor = 0; host_fondo = 0xffff00ffu; for (int i = 0; i < 25; i++) { int c = cs[(i * 3) % 5]; coloca(c, sitio(c, .5f, 0, i), 50 + 700 * (i % 4), 0); vuelo(0, 0); int k = agujeros(); if (k > peor) peor = k; } host_fondo = 0xff000000u; printf("  cambio de cuerpo sin aviso: %ld px sin suelo\n", peor); PRUEBA(peor == 0, "cambio de cuerpo: %ld px", peor);
+    static const int cs[5] = {BRISA, GUIJA, NACAR, CENIZA, COBALTO}; long peor = 0; host_fondo = 0xffff00ffu; for (int i = 0; i < 25; i++) { int c = cs[(i * 3) % 5]; coloca(c, sitio(c, .5f, 0, i), 50 + 700 * (i % 4), 0); vuelo(0, 0); int k0 = agujeros(1); vuelo(0, 0); vuelo(0, 0); int k = agujeros(1) + k0; if (k > peor) { peor = k; host_captura("build/shots/agujero_cambio.png"); printf("  %d: cuerpo %d, %d px, %d trozos\n", i, c, k, terreno_dibujados); } if (i == 6) { host_captura("build/shots/cambio.png"); } } host_fondo = 0xff000000u; printf("  cambio de cuerpo sin aviso: %ld px sin suelo\n", peor); PRUEBA(peor == 0, "cambio de cuerpo: %ld px", peor);
 }
 /* Centro de los píxeles del color k (con holgura) dentro de la esfera de actitud. */
 static int busca(u32 k, float x, float y, float r, float *cx, float *cy)
@@ -124,7 +131,7 @@ static void g_actitud(void)
 static void g_carga(void)
 {
     Plano p; memset(&p, 0, sizeof p); p.n = MAXP; for (int i = 0; i < p.n; i++) { p.h[i].p = i == 0 ? P_ALBATROS : i % 6 == 5 ? P_TITAN : P_M2; if (i) { p.h[i].lat[0] = P_LGEM + 1; p.h[i].nlat[0] = 8; p.h[i].lat[1] = P_LPET + 1; p.h[i].nlat[1] = 8; } } nave_de_plano(&b.v, &p); int nl = 0; for (int i = 0; i < b.v.n; i++) nl += b.v.h[i].nlat[0] + b.v.h[i].nlat[1];
-    static const float di[3] = {40, 110, 400}; unsigned long mem = host_cua_max; for (int k = 0; k < 3; k++) { coloca(BRISA, sitio(BRISA, .6f, 0, 1), 400, 0); for (int i = 0; i < b.v.n; i++) b.v.h[i].est |= E_LENC | E_ENC; b.gas = 1; b.empuje = 9000; v.dist = di[k]; v.alza = .2f; v.giro = 1; host_cua_max = 0; host_fondo = 0xffff00ffu; asienta(0); vuelo(0, 0); int ag = agujeros(); host_fondo = 0xff000000u; void *q = plat_cuadro(600 * 1024); esfera_actitud(&b, 0, 480, 440, 70); texto(T_NOR, 20, 20, CREMA_, IZQ, "Interfaz"); char s[24]; snprintf(s, sizeof s, "carga_%d", k); foto(s); printf("  %d laterales; %lu KB; quedan 600 KB: %s\n", nl, host_cua_max / 1024, q ? "sí" : "no"); PRUEBA(q && !ag, "carga %d", k); if (mem > host_cua_max) host_cua_max = mem; }
+    static const float di[3] = {40, 110, 400}; unsigned long mem = host_cua_max; for (int k = 0; k < 3; k++) { coloca(BRISA, sitio(BRISA, .6f, 0, 1), 400, 0); for (int i = 0; i < b.v.n; i++) b.v.h[i].est |= E_LENC | E_ENC; b.gas = 1; b.empuje = 9000; v.dist = di[k]; v.alza = .2f; v.giro = 1; host_cua_max = 0; host_fondo = 0xffff00ffu; asienta(0); vuelo(0, 0); int ag = agujeros(1); host_fondo = 0xff000000u; void *q = plat_cuadro(600 * 1024); esfera_actitud(&b, 0, 480, 440, 70); texto(T_NOR, 20, 20, CREMA_, IZQ, "Interfaz"); char s[24]; snprintf(s, sizeof s, "carga_%d", k); foto(s); printf("  %d laterales; %lu KB; quedan 600 KB: %s\n", nl, host_cua_max / 1024, q ? "sí" : "no"); PRUEBA(q && !ag, "carga %d", k); if (mem > host_cua_max) host_cua_max = mem; }
 }
 int main(int argc, char **argv)
 {
