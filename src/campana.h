@@ -26,12 +26,15 @@ typedef struct {
     Huella huella[NHUELLAS];
     int nhuellas;
     u8 taller, rampa, grupo[NGRUPOS], configurado;
+    u32 bajas_extra; u8 contacto_extra;
 } Partida;
 void marcar_impacto(int c,V3 r,double t);
 double relieve_impacto(int c,V3 n,float *carbon,float *lava);
 int coste_lanzamiento(const Plano *p);
 int limite_hangar(void);
 int limite_rampa(void);
+int ensayos_termicos(const Barco *b);
+void registrar_entrada(Barco *b);
 extern Partida pa;
 typedef struct { Partida p; Barco nave; double altmax,vmax; } Instante;
 int rapido_escribe(const Instante *i);

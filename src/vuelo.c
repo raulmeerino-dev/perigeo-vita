@@ -9,7 +9,7 @@ Barco act; int en_vuelo;
 /* --- estado de la pantalla; nada de esto se guarda --- */
 static const int niveles[] = {1, 2, 3, 4, 10, 50, 100, 1000, 10000, 100000};
 enum { FISICOS = 3, NNIV = LEN(niveles), NTR = 4 };
-enum { M_NO, M_ACCIONES, M_PAUSA, M_PERDIDA, M_TIEMPO, M_ATRAS, M_GUIA };
+enum { M_NO, M_ACCIONES, M_PAUSA, M_PERDIDA, M_TIEMPO, M_ATRAS, M_GUIA, M_GRUPOS };
 static Partida antes; static int antes_ok; static Plano plano_antes;      /* para volver a la rampa sin ganar ni perder */
 static int nivel, menu, msel, mapa, edita, esel, listado, lsel, primero, suelta_x, pide;
 static double meta; static const char *meta_que;                          /* "ir hasta": instante al que se acelera */
@@ -198,10 +198,11 @@ int lanzar(const Plano *q)
         int z = p.h[i].p;
         if (!pieza_libre(z)) { snprintf(s, sizeof s, "Falta investigar: %s", piezas[z].nombre); return no_lanza(s); }
     }
-    int precio = plano_precio(&p); if (!pa.libre && pa.fondos < precio) { dinero(d, sizeof d, ceil(precio - pa.fondos)); snprintf(s, sizeof s, "Faltan %s fondos para este cohete", d); return no_lanza(s); }
+    int precio = coste_lanzamiento(&p); if (!pa.libre && pa.fondos < precio) { dinero(d, sizeof d, ceil(precio - pa.fondos)); snprintf(s, sizeof s, "Faltan %s fondos para este cohete", d); return no_lanza(s); }
     antes = pa; plano_antes = p; barco_en_rampa(&act, &p, pa.t);
     if (!embarcar(&act)) { pa = antes; act.usada = 0; return no_lanza("No hay pilotos para esta nave"); }
     Partida *con = malloc(sizeof *con); if (con) { *con = pa; pa = antes; partida_guardar(); pa = *con; free(con); } /* en disco, como si no se hubiera lanzado */
+    act.precio=precio;
     if (!pa.libre) pa.fondos -= precio;
     if (sol_base(pa.t) < 0.1) { double t = pa.t; for (int i = 0; i < 2000 && sol_base(t) < 0.4; i++) t += 30; flota_avanza(pa.t, t - pa.t); pa.t = t; aviso(CREMA_, "Se espera a la mañana para despegar"); }
     if (leve) aviso(ORO_, "%s", w);
@@ -626,9 +627,82 @@ static void fila(float x, float y, float w, const char *s, const char *v, int se
     if (v && !ok && ancho_texto(T_NOR, s) + ancho_texto(T_PEQ, v) > w - 34) v = "Ahora no";
     rect(x, y, w, 32, sel ? CORAL_ : 0x90453022u); u32 c = sel ? 0xff1a1008u : ok ? CREMA_ : 0xff8c7e70u; texto(T_NOR, x + 12, y + 3, c, IZQ, "%s", s); if (v && v[0]) texto(T_PEQ, x + w - 12, y + 6, sel ? c : ok ? TURQ_ : 0xff8c7e70u, DER, "%s", v);
 }
+/* El panel se abre desde Acciones. Configurar pausa el reloj para
+   que se puedan preparar las combinaciones sin perder el periapsis. */
+enum { G_CORTE=1, G_RETRO=2, G_PRO=4, G_PATAS=8, G_SOL=16, G_RECOGE=32, G_DATOS=64, G_ENVIA=128 };
+static int grupo;
+static void ejecutar_grupo(int bits)
+{
+    if (!viva() || act.enlace || nexo_automatico()) { no("Nave sin control independiente"); return; }
+    int hechas=0; char msg[160];
+    nivel=0; meta=0;
+    if ((bits&G_CORTE) && con_solido()!=2) { act.gas=0; hechas++; }
+    if (act.estado==S_VUELO && (bits&(G_PRO|G_RETRO))) {
+        pon_sas(bits&G_RETRO?SAS_RETRO:SAS_PRO); hechas++;
+    }
+    if ((bits&G_PATAS) && lleva(F_PATA) && act.estado==S_VUELO) {
+        act.patas=1; sonido(SO_TREN); hechas++;
+    }
+    if (lleva(F_SOLAR)) {
+        if (bits&G_RECOGE) { act.solares=0; hechas++; }
+        else if ((bits&G_SOL) && act.qdin<=400) { act.solares=1; hechas++; }
+    }
+    if (bits&G_DATOS) for (int i=0;i<NEXP;i++)
+        if (ciencia_valor(&act,pa.t,i,NULL)>0 && experimentar(&act,pa.t,i,msg,sizeof msg)) hechas++;
+    if ((bits&G_ENVIA) && lleva(F_ANTENA) && transmitir(&act,msg,sizeof msg)>0) hechas++;
+    if (!hechas) { no("Ninguna acción disponible ahora"); return; }
+    menu=M_NO; suelta_x=1; sucio=1; sonido(SO_DATO);
+    aviso(TURQ_,"Grupo %d   ·   %d acciones realizadas",grupo+1,hechas);
+    guarda_vuelo();
+}
+static void grupos_dib(void)
+{
+    static const char *nom[]={"Cortar motor líquido","SAS retrógrado","SAS progrado","Extender patas",
+                              "Abrir paneles","Recoger paneles","Registrar experimentos","Transmitir datos"};
+    if (en.nue&(B_CIRC|B_START)) { menu=M_ACCIONES; msel=0; return; }
+    if (en.nue&(B_L|B_R)) grupo=(grupo+(en.nue&B_R?1:2))%NGRUPOS;
+    msel=menu_mover(msel,9);
+    for (int i=0;i<3;i++) if (toque_breve(250+154*i,94,152,42)) grupo=i;
+    u8 *bits=pa.grupo+grupo;
+    int x=en.nue&B_CRUZ;
+    for (int j=0;j<9;j++) if (toque_breve(250,142+36*j,460,35)) { msel=j; x=1; }
+    if (x && msel==8) { ejecutar_grupo(*bits); return; }
+    if (x) {
+        *bits^=1u<<msel;
+        if (msel==1 || msel==2) *bits&=~(1u<<(3-msel));
+        if (msel==4 || msel==5) *bits&=~(1u<<(9-msel));
+        sonido(SO_MOVER);
+    }
+    rect(0,0,960,544,0x990c0906u); panel(235,44,490,456);
+    texto(T_NOR,251,56,CREMA_,IZQ,"Grupos de acciones");
+    texto(T_PEQ,708,59,GRIS_,DER,"{L} {R}   Cambiar");
+    for (int i=0;i<3;i++) {
+        rect(250+154*i,94,152,40,i==grupo?TURQ_:PANEL2);
+        texto(T_NOR,326+154*i,100,i==grupo?TINTA:GRIS_,CEN,"G%d",i+1);
+    }
+    for (int j=0;j<9;j++) {
+        int y=142+36*j;
+        rect(250,y,460,34,j==msel?CORAL_:PANEL2);
+        u32 c=j==msel?TINTA:CREMA_;
+        texto(T_NOR,262,y+3,c,IZQ,"%s",j==8?"Ejecutar grupo":nom[j]);
+        texto(T_PEQ,697,y+6,j==msel?TINTA:(*bits>>j&1)?TURQ_:GRIS_,DER,"%s",j==8?"{X}":(*bits>>j&1)?"SÍ":"-");
+    }
+    pie("{X} Cambiar o ejecutar    {O} Acciones    ·    Solo se usan las disponibles");
+}
 static void menu_acciones(int maneja)
 {
     Accion a[NEXP+16]; int n = acciones(a), vis = n < 5 ? n : 5; float w = 376, x = ANCHO - w - 8, y = 180, h = 48 + (vis ? vis : 1) * 35;
+    if (maneja && !act.enlace && !nexo_automatico()) {
+        rect(x,413,w,40,PANEL2);
+        texto(T_NOR,x+w/2,419,TURQ_,CEN,"{T} Grupos de acciones");
+        if ((en.nue&B_TRI) || toque_breve(x,413,w,40)) {
+            if (!pa.configurado) {
+                pa.grupo[0]=G_CORTE|G_PRO|G_SOL; pa.grupo[1]=G_CORTE|G_RETRO|G_RECOGE|G_PATAS;
+                pa.grupo[2]=G_DATOS; pa.configurado=1;
+            }
+            msel=8; menu=M_GRUPOS; gesto.tap=0; return;
+        }
+    }
     if (maneja && gesto.tap) {
         int base = msel > 4 ? msel - 4 : 0;
         if (!origen(x, y, w, h)) en.nue |= B_CIRC;
@@ -1595,7 +1669,9 @@ void vuelo_cuadro(float dt)
         if (nt && act.estado == S_VUELO && tr[0].cuerpo == act.cuerpo) { tr[0].r = act.r; tr[0].v = act.vel; tr[0].t0 = pa.t; tr[0].o = orbita(cuerpos[act.cuerpo].mu, act.r, act.vel); if (tr[0].fin == FIN_NADA && !solapa) tr[0].t1 = pa.t + (isfinite(tr[0].o.per) ? tr[0].o.per : 1e9); else if (pa.t > tr[0].t1 + 5 && t_tray > .5f) sucio = 1; }
         if (!edita && act.nodo && !nodo_ej && act.empuje <= 0 && pa.t > act.nodo_t + fmax(60, nodo_tq)) { nodo_quita(); if (act.sas == SAS_NODO) { act.sas = SAS_FIJO; act.qsas = act.q; } aviso(ORO_, "La maniobra ha pasado de largo"); }
         if (nodo_ej && act.empuje <= 0 && len(act.nodo_resto) < 1) acaba_nodo();
+        registrar_entrada(&act);
         if (!pa.libre && act.t0>=0 && act.estado!=S_PERDIDA) {
+            if (act.cuerpo==GUIJA && act.estado==S_POSADA && !(pa.logros&(1u<<FARO_TREN)) && barco_apoyos(&act,pa.t)>=3) faro(FARO_TREN);
             if (alt_mar()>=5000 && act.cuerpo==BRISA) faro(FARO_VUELO);
             if (act.cuerpo==GUIJA && act.estado==S_POSADA) faro(FARO_NIX);
             if (act.cuerpo==BRISA && barco_en_railes(&act) && nt && tr[0].o.pe>cuerpos[BRISA].radio+cuerpos[BRISA].atm &&
@@ -1653,7 +1729,8 @@ void vuelo_cuadro(float dt)
         } else vidrio(302,84,356,42);
         texto(T_NOR,480,91,TURQ_,CEN,"%s    {O} Cancelar",orden);
     }
-    if (menu==M_GUIA) menu_guia();
+    if (menu==M_GRUPOS) grupos_dib();
+    else if (menu==M_GUIA) menu_guia();
     else if (menu == M_PAUSA) menu_pausa(); else if (menu == M_PERDIDA) menu_perdida(); else if (menu==M_TIEMPO || menu==M_ATRAS) tiempo_menu();
     d2_fin();
 }
