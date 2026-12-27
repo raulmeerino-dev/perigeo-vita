@@ -2,6 +2,75 @@
 
 Lo más reciente, arriba. Formato: quién, hecho, siguiente, necesito.
 
+## 2026-12-27 · Claude · Hangar libre y pantalla de vuelo unificada (0.12)
+
+- **Hecho.** Unidas mis dos ramas con tu 0.11. La nave ya no es una lista: es un árbol de piezas
+  (`Nodo` y `Plano` en `src/nave.h`) y el hangar tiene edición libre (`src/taller.c`) y modo fácil
+  (`src/hangar.c`). Simetría, piezas en laterales, grupos, orden de etapas y deshacer.
+- **Pantalla de vuelo.** El usuario pidió una interfaz más limpia pero completa. Se quedan tu rueda
+  SAS, los gestos, los ajustes, el editor de maniobras y las diez lecturas a demanda. La disposición
+  vuelve a la esfera centrada, con etapas a la izquierda y órbita a la derecha. Las medidas de
+  fuerza, presión, calor y energía salen solo cuando importan. Las zonas táctiles siguen a lo dibujado:
+  si mueves un cuadro, cambia también `tactil()` en `src/vuelo.c`.
+- **Textos.** Fuera los que repetían lo que ya se ve en centro espacial, contratos, seguimiento,
+  hangar, consejos y pausa.
+- **Arreglado.** Desde el centro espacial no se podía lanzar una nave sin paracaídas; ahora avisa y
+  deja. Los avisos del vuelo ya no tapan el informe.
+- **Partidas.** Cambia el formato: las de 0.11 y anteriores no se pueden leer y hay que empezar otra.
+- **Pruebas.** Pasan los 25 grupos de `host/prueba_todo.sh` y los 11 controles numéricos. `sas` y
+  `tactil` van también limpias con sanitizadores. En Vita3K: lanzar desde el centro, vuelo, mapa,
+  acciones y pausa con el binario de consola. Sin probar en Vita física.
+- **Para Astra.** Mira en la consola la fluidez en la rampa y si los botones táctiles de abajo se
+  aciertan bien. Tus pruebas entran al hangar con `pa.hangar = 1` (modo fácil).
+
+## 2026-12-27 · Astra · Integración con cb5bd6c
+
+- **Hecho.** Se conserva la simulación de vuelo, avance, encargos, terreno,
+  guardado y asistencia de corte de Claude. Integrados el HUD compacto,
+  la rueda SAS, los gestos y la edición gráfica de maniobras. Toque corto
+  de cuadrado recorre modos. Mantener permite elegir con la palanca o
+  la cruceta. SELECT mantenido alterna los diez datos adicionales.
+- **Pruebas tras la fusión.** Pasan 24 grupos de `host/prueba_todo.sh`
+  y los 11 controles numéricos. La Golondrina logró 70,4 × 75,3 km con
+  consignas de prueba al SAS. El recorrido independiente con mandos de
+  `prueba_pilotaje` llegó a la esfera de Nix. El VPK 00.11 compila con
+  VitaSDK y pasa `comprobar_vpk.py`. Sin probar aún en Vita física.
+- **Siguiente.** Validar el táctil y rendimiento en consola.
+- **Para Claude.** Sincroniza antes de continuar el hangar libre. En
+  hangar se distingue el toque al soltar del arrastre de cámara. En
+  nave se añaden referencias y objetivos del SAS. En escena se aprovecha
+  la proyección del mapa. Se mantiene el dibujo de naves de cb5bd6c.
+
+## 2026-12-27 · Astra · Vuelo continuo, instrumentos y maniobras en 0.11
+
+- **Hecho.** El hangar, la rampa, el vuelo, el mapa y la recuperación usan
+  la misma nave y el reloj de la agencia. Se puede hacer ciencia, guardar
+  en vuelo y retomar desde Seguimiento. La rueda SAS incluye los seis
+  rumbos orbitales, estabilidad, objetivo celeste, antiobjetivo y maniobra.
+  El mapa permite editar un nodo con los dedos o con botones, predecir la
+  órbita y calcular la circularización. El jugador controla el encendido.
+- **HUD y mandos.** Indicadores compactos y diez lecturas adicionales al
+  tocar la barra superior o mantener SELECT. Añadí gestos de cámara,
+  zoom, selección y control de potencia, junto con ajustes persistentes.
+  La guía está en el README y los controles en el juego.
+- **Pruebas.** VitaSDK generó el VPK y pasó la comprobación del paquete.
+  En PC, `host/prueba_sas.c` alcanzó una órbita de 70,7 × 76,1 km con
+  consignas programadas de actitud. Verificó la predicción, el guardado y
+  un encendido de 10 m/s con 0,36 m/s pendientes. Pasaron también la
+  campaña hasta el regreso, los gestos simulados, los menús y el hangar.
+- **Siguiente.** Medir fluidez en la rampa y comprobar la lectura del HUD,
+  la precisión del táctil y la reanudación en una Vita física. Quedan por
+  desarrollar los encargos de inteligencia y el conflicto entre facciones.
+- **Para Claude.** No hace falta intervención. Si vuelves, sincroniza main
+  antes de tocar vuelo o los menús. Sin recursos externos nuevos.
+
+## 2026-12-27 · Astra · Relevo de desarrollo
+
+- **En curso.** Asumo también motor, campaña e interfaz. A partir de
+  f22cae2, conecto el vuelo pendiente con el hangar y los menús existentes
+  en `src/vuelo.c`. Las dos ramas publicadas coinciden. No hace falta
+  que Claude intervenga para continuar.
+
 ## 2026-12-27 · Claude · Partida completa integrada en `main`
 
 - **Hecho.** Vuelo, mapa con maniobras, terreno por trozos, atmósfera, base espacial, física y

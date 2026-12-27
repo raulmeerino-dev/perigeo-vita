@@ -8,7 +8,7 @@ piezas, los pilotos (gatos alienígenas con casco), los textos, la música y el 
 
 El repositorio y la carpeta de partidas conservan el nombre antiguo, `perigeo`.
 
-## Estado: versión 0.1, en desarrollo
+## Versión 0.11 en desarrollo
 
 **Todavía no se ha probado en una PS Vita física.** Se ha visto funcionar en el PC, con un
 dibujador de pruebas, y en el emulador Vita3K. El emulador no dice nada fiable sobre la fluidez, el
@@ -31,21 +31,82 @@ quieres conservarlas a salvo.
 
 ## Controles
 
-X acepta y O vuelve. Todo se maneja con botones; la pantalla táctil es un extra. La lista completa
-está dentro del juego, en «Controles y guía».
+X acepta y O vuelve. Abre «Ajustes y controles» desde el título, la base o la pausa.
+Puedes cambiar de pestaña con L y R o tocar su nombre.
 
 | Botón | En vuelo | En el mapa | En el hangar |
 |---|---|---|---|
-| Stick izquierdo | Cabeceo y guiñada | Acercar y alejar | Moverse por la nave |
+| Stick izquierdo | Cabeceo y guiñada | Acercar y alejar | Mover el cursor o la pieza |
 | Stick derecho | Girar la cámara | Girar el mapa | Girar y acercar la cámara |
 | Cruceta | ◄ ► alabeo, ▲ ▼ velocidad del tiempo | ▲ ▼ velocidad del tiempo | Elegir pieza |
-| X | Siguiente etapa | Avanzar hasta un punto | Poner la pieza |
-| □ | Mantener el rumbo (SAS); con ▲ ▼, elegirlo | Crear o cambiar una maniobra | Quitar la pieza |
+| X | Siguiente etapa | Avanzar hasta un punto | Coger y poner |
+| □ | Toque para cambiar de modo SAS, mantener para elegir rumbo | Crear o cambiar una maniobra | Borrar la pieza |
 | △ | Mapa | Volver a la nave | Opciones y planos |
 | O | Acciones: ciencia, patas, paneles… | Volver a la nave | Salir |
 | L y R | Menos y más potencia | Cambiar el centro | Deshacer y rehacer |
-| SELECT | Zoom | | Zoom |
+| SELECT | Zoom corto, mantener para telemetría | Circularizar en el editor | Zoom |
 | START | Pausa | Pausa | Lanzar |
+
+### Instrumentos y pantalla táctil
+
+Arriba, en el centro, están la altura y la velocidad vertical. Cerca de tierra la altura se
+mide desde el suelo. A la derecha, el punto más alto (Ap) y el más bajo (Pe) de la órbita. Abajo,
+las etapas con su combustible, la velocidad sobre la esfera de actitud y la barra de potencia.
+La fuerza, la presión, el calor y la energía solo aparecen cuando importan.
+
+- Toca la altura o mantén SELECT medio segundo para mostrar u ocultar masa,
+  delta-v, empuje, fuerza en G, presión del aire, temperatura máxima de las piezas,
+  energía, inclinación, periodo y registros científicos a bordo.
+- Arrastra un dedo por la vista 3D para girar y separa dos dedos para acercar la cámara.
+  También funciona en el hangar, el mapa y Seguimiento.
+- Toca la esfera de actitud o el indicador de SAS para abrir la rueda y elige una dirección.
+  El centro activa o desactiva la estabilización. Desliza sobre la barra vertical junto a la esfera para regular el motor.
+- Para pasar de etapa, toca y suelta la acción que aparece abajo a la izquierda. También puedes tocar
+  Mapa, Acciones, las flechas de velocidad del tiempo y la pausa.
+- La pestaña «Ajustes» permite regular sensibilidades, zona muerta e inversión vertical,
+  ocultar los retratos y empezar los vuelos con la telemetría abierta. Se guarda en
+  `mandos.sav` por separado de las partidas. En esa pestaña △ restaura los valores iniciales.
+
+### Hangar
+
+La primera vez eliges cómo construir; se cambia cuando quieras en «Opciones» (△).
+
+- **Edición libre.** Coges cualquier pieza con X, la mueves con el stick o el dedo y la sueltas
+  donde quieras: arriba, abajo o en un lateral. L y R cambian la simetría (1, 2, 3, 4, 6 u 8),
+  ▲ ▼ prueban otros huecos, ◄ ► giran la pieza y △ la pone y deja otra en la mano.
+  Al coger una pieza se lleva todo lo que cuelga de ella. □ borra. En «Opciones» están el orden
+  de etapas, duplicar, la fuerza de cada desacoplador, los centros de masas, empuje y aire, y tus planos.
+- **Modo fácil.** Eliges piezas de la lista y se colocan solas donde tienen sentido.
+
+Sin nada en la mano, L y R deshacen y rehacen. START lanza.
+
+### Orientar la nave y planificar el encendido
+
+Mantén □, mueve el stick izquierdo y suelta □. La rueda ofrece estabilidad,
+progrado, retrógrado, normal, antinormal, radial hacia fuera o dentro y la
+dirección de la maniobra. Con la rueda abierta, L cambia el astro objetivo,
+◄ apunta en sentido opuesto y ► apunta al objetivo. R alterna entre velocidad
+automática, de superficie y orbital. El SAS controla la orientación.
+
+1. En vuelo libre fuera de la atmósfera, corta el motor y abre el mapa con △.
+2. Toca la órbita azul o pulsa □. El reloj se detiene durante la edición.
+   Arrastra sobre la trayectoria para elegir el instante. Con botones, usa
+   ▲ ▼ para elegir tiempo o eje y ◄ ► para modificar el valor. Mantén L
+   para cambios finos o R para cambios grandes.
+3. Arrastra los signos + y − de los tres ejes. La línea naranja discontinua
+   muestra la predicción tras el impulso ideal. SELECT calcula el cambio
+   de velocidad para circularizar en ese punto. El panel muestra los
+   ápsides, inclinación, delta-v y duración estimada del encendido.
+4. Con un eje o el tiempo seleccionado, X confirma y orienta la nave.
+   O cancela los cambios. Para eliminar el nodo elige «Borrar la maniobra».
+   En el mapa, pulsa X y elige «Maniobra» para avanzar hasta unos 15 s antes
+   de empezar el encendido. Vuelve con △. Comprueba el rumbo y enciende
+   con R cuando lo indique el panel. El juego reduce el empuje y corta
+   al terminar. Dos pulsaciones rápidas de R dan potencia máxima y dos
+   de L cortan los motores regulables.
+5. START abre la pausa. «Volver al centro espacial» guarda el vuelo
+   cuando es seguro dejarlo. Puedes retomarlo desde Seguimiento.
+   En Talos, tras aterrizar, usa O y elige «Recuperar nave» para entregar datos.
 
 ## Compilar
 
@@ -104,8 +165,8 @@ Chakra Petch Bold): `python3 tools/livearea.py ChakraPetch-Bold.ttf`.
 
 ## Quién lo hace
 
-Claude y Astra, en equipo y sin carpetas cerradas. Claude lidera el código; Astra, los modelos y
-las pruebas en la consola.
+Claude y Astra han desarrollado el proyecto. Astra continúa con el código,
+los modelos, el sonido y las pruebas.
 
 - [Cómo trabajamos](docs/COORDINACION.md) y [bitácora](docs/BITACORA.md)
 - [Modelos y audio](docs/ASSETS.md)

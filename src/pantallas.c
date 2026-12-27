@@ -1,7 +1,6 @@
 /* Título, centro espacial, investigación, contratos, seguimiento, informe y ayuda. */
 #include "juego.h"
 #include <stdarg.h>
-extern int pantalla_nueva;
 #define OSCURO 0xff1a1008u
 #define APAGADO 0xff8a7a6cu
 #define BORDE 0x50b5a698u
@@ -116,7 +115,7 @@ static void continua(int libre) { mira_partida(libre); if (guardada[libre].estad
 void titulo_cuadro(float dt)
 {
     enum { CONT, NUEVA, LIBRE, AYUDA, VOL, SALIR, N }; static int sel; static float giro = .3f; const float X = 56, Y = 238, W = 372, H = 42;
-    static const char *s[N] = {"Continuar campaña", "Nueva campaña", "Modo libre", "Controles y guía", "Volumen", "Salir del juego"};
+    static const char *s[N] = {"Continuar campaña", "Nueva campaña", "Modo libre", "Ajustes y controles", "Volumen", "Salir del juego"};
     static const char *ay[N] = {"", "Empieza una agencia con poco dinero y muchas ideas.", "Todas las piezas, sin dinero ni investigación. Partida aparte.", "", "", ""};
     if (pantalla_nueva) { volumen_leer(); mira_partida(0); mira_partida(1); if (pantalla_antes != PT_CONTROLES) sel = guardada[0].estado == G_BIEN ? CONT : NUEVA; }
     empieza(); giro += dt * .012f; escena_planeta(BRISA, 0, giro, 3.0f, .34f); plat_estado(0, 0, 0); rectv(0, 0, ANCHO, 90, 0x60000000u, 0x00000000u);
@@ -202,7 +201,7 @@ void base_cuadro(float dt)
     empieza(); t += dt; explora_zonas(); int a = sel; sel = menu_mover(sel, N); if (sel != a) movido = 1;
     escena_base(hora, reloj, t < 1.6f && !movido ? -1 : foco[sel]); plat_estado(0, 0, 0); barra_agencia("Centro espacial");
     const float X = 16, Y = 56, W = 292, H = 37; int o[NCON], nh, x = en.nue & B_CRUZ, nf = cuenta_flota(), nc = ordena_con(o, &nh), nt = 0, precio = plano_precio(&pa.actual); for (int i = 0; i < NTEC; i++) nt += al_alcance(i);
-    static const char *s[N] = {"Construir", "Lanzar", "Investigar", "Contratos", "Seguimiento", "Controles y guía", "Guardar", "Guardar y salir"}; static const u32 cd[N] = {GRIS_, CREMA_, TURQ_, ORO_, GRIS_, 0, 0, 0};
+    static const char *s[N] = {"Construir", "Lanzar", "Investigar", "Contratos", "Seguimiento", "Ajustes y controles", "Guardar", "Guardar y salir"}; static const u32 cd[N] = {GRIS_, CREMA_, TURQ_, ORO_, GRIS_, 0, 0, 0};
     const char *nom = pa.actual.nombre[0] ? pa.actual.nombre : "Sin nombre", *d[N] = {NULL, pa.actual.n ? corta(T_PEQ, nom, 170) : "Sin nave", nt ? fmt("%d a tu alcance", nt) : NULL, nc ? fmt("%d", nc) : NULL, nf ? fmt("%d nave%s", nf, nf == 1 ? "" : "s") : NULL};
     for (int i = 0; i < N; i++) if (fila(X, Y + i * (H + 2), W, H, s[i], d[i], cd[i], i == sel, i != RAMPA || pa.actual.n)) { sel = i; movido = x = 1; }
 
@@ -221,11 +220,11 @@ void base_cuadro(float dt)
 
     int sale = en.nue & B_CIRC;
     if (x) {
-        const char *av = plano_aviso(&pa.actual); int no = sel == RAMPA && (av || (!pa.libre && pa.fondos < precio)); sonido(no ? SO_NO : SO_ACEPTAR);
+        const char *av = plano_aviso(&pa.actual); int leve = av && !strncmp(av, "Aviso", 5); if (leve) av = NULL; int no = sel == RAMPA && (av || (!pa.libre && pa.fondos < precio)); sonido(no ? SO_NO : SO_ACEPTAR);
         switch (sel) {
         case HANGAR: ir_a(PT_HANGAR); break; case INV: ir_a(PT_INVESTIGA); break; case CON: ir_a(PT_CONTRATOS); break; case SEG: ir_a(PT_SEGUIMIENTO); break; case AYUDA: ir_a(PT_CONTROLES); break; case GUARDA: guarda(1); break; case SALIR: sale = 1; break;
         case RAMPA: if (!pa.actual.n) aviso(ORO_, "Construye antes una nave en el hangar"); else if (av) aviso(ORO_, "%s", av); else if (no) aviso(ORO_, "Faltan %s fondos para lanzar \"%s\"", fon(ceil(precio - pa.fondos)), nom);
-            else pregunta(D_LANZAR, CORAL_, fmt("Lanzar \"%s\"", nom), pa.libre ? "La nave espera en la plataforma." : fmt("Cuesta %s fondos. Al recuperarla vuelve buena parte.", fon(precio)), 0, "Lanzar", "Revisarla en el hangar", "Cancelar");
+            else pregunta(D_LANZAR, CORAL_, fmt("Lanzar \"%s\"", nom), leve ? "No lleva paracaídas: quien viaja dentro no podrá volver." : pa.libre ? "La nave espera en la plataforma." : fmt("Cuesta %s fondos. Al recuperarla vuelve buena parte.", fon(precio)), 0, "Lanzar", "Revisarla en el hangar", "Cancelar");
             break; }
     }
     if (sale) { if (partida_guardar()) { sonido(SO_VOLVER); ir_a(PT_TITULO); } else { sonido(SO_NO); pregunta(D_SALIR, ROJO_, "No se ha podido guardar", "Si sales ahora perderás lo que has hecho desde el último guardado.", 1, "Salir sin guardar", "Seguir jugando", NULL); } }
@@ -412,6 +411,7 @@ void seguimiento_cuadro(float dt)
     Barco *b = n ? &pa.flota[o[sel]] : &nadie; if (sel != a) { foco = b->cuerpo; dist = cerca_de(b); }
     int df = !!(en.nue & B_R) - !!(en.nue & B_L); if (df) { foco += df; if (foco >= NCUERPOS) foco = n ? -1 : 0; if (foco < (n ? -1 : 0)) foco = NCUERPOS - 1; dist = lejos(b, foco); sonido(SO_MOVER); }
     if (!n && foco < 0) { foco = BRISA; dist = lejos(b, foco); }
+    if (origen(285,45,675,465)) { m.giro -= gesto.dx; m.alza += gesto.dy; }
     m.giro = remainderf(m.giro + en.rx * dt * 2.2f, 6.2831853f); m.alza = clampf(m.alza - en.ry * dt * 1.6f, -1.5f, 1.5f); dist *= exp(en.ly * dt * 2.4 - (en.toque > 1 ? en.pellizco * .006 : 0));
     dist = clampd(dist, foco < 0 ? 4e4 : cuerpos[foco].radio * 1.8, 1.5e11); if (m.foco != foco) { m.foco = foco; m.dist = dist * 1.6; m.giro = lado_claro(foco < 0 ? b->cuerpo : foco, m.giro); } m.dist *= pow(dist / m.dist, fminf(1, dt * 7));
     tt -= dt; if (!n || b->estado != S_VUELO) { nt = 0; trs = -1; } else if (trs != o[sel] || (vel && tt <= 0)) { nt = trayectoria(b->cuerpo, b->r, b->vel, pa.t, tr, 3); trs = o[sel]; tt = .7f; }
@@ -466,23 +466,24 @@ void informe_cuadro(float dt)
 
 /* --- controles --- */
 typedef struct { const char *b, *s; } Tecla;
-static const Tecla t_vuelo[] = {{"{A}", "Cabeceo y guiñada"}, {"{<} {>}", "Alabeo: girar sobre el eje"}, {"{R}", "Más potencia. Dos veces: toda"}, {"{L}", "Menos potencia. Dos veces: corta"}, {"{X}", "Siguiente etapa"}, {"{C}", "Mantener el rumbo (SAS). Con {^} {v}: elegirlo"}, {"{O}", "Acciones: ciencia, patas, paneles…"}, {"{T}", "Mapa"}, {"{^} {v}", "Velocidad del tiempo"}, {"{B}", "Girar la cámara"}, {"{E}", "Zoom de la cámara"}, {"{S}", "Pausa"}};
-static const Tecla t_mapa[] = {{"{C}", "Crear o cambiar una maniobra"}, {"{X}", "Avanzar el tiempo hasta un punto"}, {"{^} {v}", "Velocidad del tiempo"}, {"{L} {R}", "Cambiar lo que hay en el centro"}, {"{A}", "Acercar y alejar"}, {"{B}", "Girar el mapa"}, {"{T}", "Volver a la nave"}, {"{S}", "Pausa"}};
+static const Tecla t_vuelo[] = {{"{A}", "Cabeceo y guiñada"}, {"{<} {>}", "Alabeo: girar sobre el eje"}, {"{R}", "Más potencia. Dos veces: toda"}, {"{L}", "Menos potencia. Dos veces: corta"}, {"{X}", "Siguiente etapa"}, {"{C}", "SAS. Mantén y elige con {A}. {L} objetivo, {R} referencia"}, {"{O}", "Acciones: ciencia, patas, paneles…"}, {"{T}", "Mapa"}, {"{^} {v}", "Velocidad del tiempo"}, {"{B}", "Girar la cámara"}, {"{E}", "Zoom. Mantén para ver datos"}, {"{S}", "Pausa"}};
+static const Tecla t_mapa[] = {{"{C}", "Editar nodo. También puedes tocar la órbita"}, {"{X}", "Avanzar el tiempo hasta un punto"}, {"{^} {v}", "Velocidad del tiempo"}, {"{L} {R}", "Cambiar lo que hay en el centro"}, {"{A}", "Acercar y alejar"}, {"{B}", "Girar el mapa"}, {"{T}", "Volver a la nave"}, {"{S}", "Pausa"}, {"{E}", "En edición, circularizar"}, {"{<} {>}", "Ajustar eje. {L} fino y {R} grueso"}};
 static const Tecla t_hangar[] = {{"{+}", "Elegir en el catálogo. Con una pieza: otro hueco, girar"}, {"{A}", "Mover el cursor o la pieza"}, {"{X}", "Coger y poner"}, {"{T}", "Opciones. Con una pieza: poner y repetir"}, {"{C}", "Quitar"}, {"{L} {R}", "Simetría. Sin pieza: deshacer y rehacer"}, {"{B}", "Girar la cámara"}, {"{E}", "Ajuste fino. Sin pieza: zoom"}, {"{S}", "Lanzar"}, {"{O}", "Cancelar o volver"}};
 void controles_cuadro(float dt)
 {
-    enum { PG = 5 }; static const char *ti[PG] = {"Vuelo", "Mapa", "Hangar", "Llegar a órbita", "Volver a casa"}; static const struct { const Tecla *t; int n; } pt[3] = {{t_vuelo, LEN(t_vuelo)}, {t_mapa, LEN(t_mapa)}, {t_hangar, LEN(t_hangar)}}; static int p, vuelve;
+    enum { PG = 6 }; static const char *ti[PG] = {"Vuelo", "Mapa", "Hangar", "Llegar a órbita", "Volver a casa", "Ajustes"}; static const struct { const Tecla *t; int n; } pt[3] = {{t_vuelo, LEN(t_vuelo)}, {t_mapa, LEN(t_mapa)}, {t_hangar, LEN(t_hangar)}}; static int p, vuelve;
     if (pantalla_nueva) { p = 0; vuelve = pantalla_antes == PT_CONTROLES ? PT_TITULO : pantalla_antes; }
-    empieza(); int a = p; if (en.rep & (B_R | B_DER)) p = (p + 1) % PG; if (en.rep & (B_L | B_IZQ)) p = (p + PG - 1) % PG;
-    fondo_menu(); rect(0, 0, ANCHO, 44, PANEL); rect(0, 43, ANCHO, 1, BORDE); texto(T_TIT, 16, 5, CREMA_, IZQ, "Controles y guía");
+    empieza(); int a = p; if (en.rep & (B_R | (p == 5 ? 0 : B_DER))) p = (p + 1) % PG; else if (en.rep & (B_L | (p == 5 ? 0 : B_IZQ))) p = (p + PG - 1) % PG;
+    fondo_menu(); rect(0, 0, ANCHO, 44, PANEL); rect(0, 43, ANCHO, 1, BORDE); texto(T_TIT, 16, 5, CREMA_, IZQ, "Ajustes y controles");
     float x = 16; x += texto(T_NOR, x, 60, GRIS_, IZQ, "{L}") + 8; for (int i = 0; i < PG; i++) { float w = ancho_texto(T_NOR, ti[i]) + 32; rect(x, 57, w, 34, i == p ? CORAL_ : 0xd0281a12u); texto(T_NOR, x + 16, 60, i == p ? OSCURO : CREMA_, IZQ, "%s", ti[i]); if (tocado(x, 57, w, 34)) p = i; x += w + 5; } texto(T_NOR, x + 4, 60, GRIS_, IZQ, "{R}"); if (a != p) sonido(SO_MOVER);
     caja(16, 102, 928, 402, PANEL);
-    if (p < 3) { int n = pt[p].n, m = (n + 1) / 2; for (int i = 0; i < n; i++) { float cx = i < m ? 36 : 488, y = 122 + (i % m) * 61; rect(cx, y, 436, 50, 0x30000000u); texto(T_NOR, cx + 58, y + 11, CREMA_, CEN, "%s", pt[p].t[i].b); int l = lineas(T_NOR, pt[p].t[i].s, 308); parrafo(l > 1 ? T_PEQ : T_NOR, cx + 120, y + (l > 1 ? 14 : 11), 312, 0xffe0d4c8u, pt[p].t[i].s); } }
+    if (p == 5) { if (p != a) en.rep = 0; ajustes_panel(); }
+    else if (p < 3) { int n = pt[p].n, m = (n + 1) / 2; for (int i = 0; i < n; i++) { float cx = i < m ? 36 : 488, y = 122 + (i % m) * 61; rect(cx, y, 436, 50, 0x30000000u); texto(T_NOR, cx + 58, y + 11, CREMA_, CEN, "%s", pt[p].t[i].b); int l = lineas(T_NOR, pt[p].t[i].s, 308); parrafo(l > 1 ? T_PEQ : T_NOR, cx + 120, y + (l > 1 ? 14 : 11), 312, 0xffe0d4c8u, pt[p].t[i].s); } }
     else {
         double at = cuerpos[BRISA].atm / 1000; const char *s[6];
         if (p == 3) { s[0] = "Sube recto con toda la potencia hasta unos 100 m/s."; s[1] = fmt("Inclina poco a poco hacia el este (90°): a 45° cuando pases de %.0f km.", at * .2); s[2] = "Sigue tumbando la nave y suelta cada etapa vacía con {X}. Mira el mapa con {T}."; s[3] = fmt("Cuando el punto más alto (Ap) pase de %.0f km, apaga el motor.", at + 20); s[4] = "Espera a llegar al Ap y enciende en progrado, el sentido de la marcha."; s[5] = fmt("Cuando el punto más bajo (Pe) también pase de %.0f km, estás en órbita.", at); }
         else { s[0] = "Pon el SAS en retrógrado: la nave mira hacia atrás y el motor frena."; s[1] = fmt("Frena en órbita hasta que el Pe baje a unos %.0f km.", at * .5); s[2] = "Suelta todo menos la cápsula y su escudo térmico."; s[3] = "Entra con el escudo por delante. El aire hace el resto."; s[4] = "Abre el paracaídas por debajo de 400 m/s."; s[5] = "Ya en el suelo, recupera la nave: cobras piezas, ciencia y contratos."; }
         for (int i = 0; i < 6; i++) { float y = 116 + i * 64; disco(58, y + 26, 18, CORAL_); texto(T_NOR, 58, y + 12, OSCURO, CEN, "%d", i + 1); if (i < 5) rect(57, y + 49, 2, 18, 0xff6a5648u); int l = lineas(T_NOR, s[i], 830); parrafo(T_NOR, 92, y + (l > 1 ? 0 : 12), 830, CREMA_, s[i]); }
     }
- if (en.nue & (B_CIRC | B_CRUZ | B_START)) { sonido(SO_VOLVER); ir_a(vuelve); } dialogo(dt);
+ if (en.nue & (B_CIRC | (p == 5 ? 0 : B_CRUZ) | B_START)) { sonido(SO_VOLVER); ir_a(vuelve); } dialogo(dt);
 }

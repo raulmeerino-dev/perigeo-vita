@@ -10,7 +10,7 @@ static Partida antes; static int antes_ok; static Plano plano_antes;      /* par
 static int nivel, menu, msel, mapa, edita, esel, listado, lsel, primero, suelta_x, pide;
 static double meta; static const char *meta_que;                          /* "ir hasta": instante al que se acelera */
 static float t_etapa, t_pide, t_r, t_l, t_alarma, t_contrato, t_cad, t_tray, t_perdida, t_modo, t_rep;
-static Vista vista; static float zoomf, tamano; static VistaMapa vmapa; static int sas_lista, sas_movido; static float t_sas;
+static Vista vista; static float zoomf, tamano; static VistaMapa vmapa;
 static Tramo tr[NTR], tn[NTR]; static int nt, nn, sucio, solapa;
 static int nodo_ej, soltado; static V3 nodo_r; static double nodo_tq, nodo_min;
 static Etapa et[8]; static int net; static float comb_f, calor, dvt, twr_f;
@@ -103,12 +103,19 @@ static void recalcula(void)
 static double nodo_ini(void) { return act.nodo_t - nodo_tq / 2; }
 
 /* --- entrada y salida --- */
+static struct {
+    int detalle, rueda_tactil, sas_pulsado, elegido, visible, arrastre;
+    float demora, pulsacion_select, nx, ny, inicio_x, inicio_y;
+    double inicio_valor;
+} hud;
+static Barco sin_editar;
 static void entra(void)
 {
-    nivel = menu = msel = mapa = edita = listado = nodo_ej = pide = sas_lista = orbital = soltado = 0; meta = 0; sucio = primero = suelta_x = 1; causa[0] = 0; altmax = vmax = 0;
+    memset(&hud,0,sizeof hud); hud.detalle=pref.detalle;
+    nivel = menu = msel = mapa = edita = listado = nodo_ej = pide = orbital = soltado = 0; meta = 0; sucio = primero = suelta_x = 1; causa[0] = 0; altmax = vmax = 0;
     t_etapa = t_pide = t_perdida = t_contrato = t_consejo = t_alarma = t_rep = 0; t_cad = 9; t_r = t_l = -9; t_modo = 9; consejo = -1;
-    vista.giro = 0; vista.alza = .16f; zoomf = 1; tamano = nave_alto(&act.v) + nave_ancho(&act.v) * .5f;
-    vmapa.foco = act.cuerpo; vmapa.giro = 1; vmapa.alza = .8f; vmapa.dist = fmax(len(act.r) * 4, cuerpos[act.cuerpo].radio * 4.5);
+    vista.giro = -2.2f; vista.alza = .12f; zoomf = 1; tamano = nave_alto(&act.v) + nave_ancho(&act.v) * .5f;
+    vmapa.foco = act.cuerpo; vmapa.giro = atan2(act.r.y,act.r.x); vmapa.alza = 1.04f; vmapa.dist = len(act.r) * 4.4;
     if (act.estado == S_POSADA) barco_posado(&act, pa.t);
     act.w = v3(0, 0, 0); act.qsas = act.q; act.gas = act.empuje = 0; act.nodo_inic = 0; neventos = 0; en_vuelo = 1; escena_reiniciar(); net = etapas(&act.v, 9.80665, et, LEN(et)); ir_a(PT_VUELO);
 }
@@ -169,8 +176,8 @@ static void deja(void)
     act.usada = 0; en_vuelo = antes_ok = 0; partida_guardar(); ir_a(PT_BASE);
 }
 static int recuperable(void) { return act.estado == S_POSADA && act.cuerpo == BRISA && act.t0 >= 0; }
-static void recupera(void) { recuperar(&act, pa.t); act.usada = 0; en_vuelo = antes_ok = 0; partida_guardar(); sonido(SO_CONTRATO); ir_a(PT_INFORME); }
-static void da_por_perdida(void) { perder(&act); act.usada = 0; en_vuelo = antes_ok = 0; partida_guardar(); ir_a(PT_INFORME); }
+static void recupera(void) { avisos_fuera(); recuperar(&act, pa.t); act.usada = 0; en_vuelo = antes_ok = 0; partida_guardar(); sonido(SO_CONTRATO); ir_a(PT_INFORME); }
+static void da_por_perdida(void) { avisos_fuera(); perder(&act); act.usada = 0; en_vuelo = antes_ok = 0; partida_guardar(); ir_a(PT_INFORME); }
 
 /* --- simulación --- */
 static void mete_evento(int tipo) { if (neventos >= LEN(eventos)) return; Evento *e = &eventos[neventos++]; memset(e, 0, sizeof *e); e->tipo = tipo; e->pos = act.r; e->vel = act.vel; e->q = act.q; }
@@ -300,9 +307,135 @@ static void mas_tiempo(int d)
 }
 static void pon_sas(int m) { act.sas = m; act.qsas = act.q; soltado = m == SAS_FIJO; t_modo = 0; sonido(SO_MOVER); }
 static void ir_hasta(double t, const char *q) { if (t <= pa.t + 1) { no("Ya estás ahí"); return; } if (act.empuje > 0) { no("Corta el motor antes de acelerar"); return; } act.gas = 0; meta = t; meta_que = q; sonido(SO_ACEPTAR); }
+/* Cuadro del HUD: más ligero que los de los menús y sin borde, para que se vea el vuelo. */
+#define VIDRIO 0xb0281a12u
+static void vidrio(float x, float y, float w, float h) { rect(x, y, w, h, VIDRIO); }
+/* Sentido horario desde arriba. Los pares de vectores quedan enfrentados. */
+static const int rueda[] = {SAS_FIJO, SAS_NORMAL, SAS_RETRO, SAS_RADIALM,
+                            SAS_NODO, SAS_ANTI, SAS_PRO, SAS_RADIAL};
+
+static void fija_sas(int sas)
+{
+    if (sas == SAS_NODO && !act.nodo) { no("Crea una maniobra en el mapa"); return; }
+    if (!act.tripu && act.energia <= .01f) { no("Sonda sin energía"); return; }
+    pon_sas(sas);
+    meta = 0;
+    nivel = 0;
+
+}
+
+static int selector(float dt)
+{
+    if (hud.rueda_tactil) {
+        int s = -1;
+        if (toque_breve(744,81,202,43)) act.objetivo = (cuerpo_objetivo(&act)+1)%NCUERPOS+1;
+        else if (toque_breve(744,124,202,32)) s = SAS_OBJ;
+        else if (toque_breve(744,156,202,31)) s = SAS_OPOST;
+        else if (toque_breve(744,187,202,46)) act.referencia = (act.referencia+1)%3;
+        else if (gesto.tap) {
+            float x=gesto.x-480, y=gesto.y-282;
+            if (hypotf(x,y)<76) s=act.sas?SAS_NO:SAS_FIJO;
+            else if (fabsf(x)<303 && fabsf(y)<196) {
+                if (hypotf(x,y)>150) x*=.75f;
+                int k=(int)lroundf(atan2f(x,-y)*4/M_PI);
+                s=rueda[(k+8)%8];
+            } else hud.sas_pulsado = hud.rueda_tactil = 0;
+        }
+        if (s>=0) { fija_sas(s); hud.sas_pulsado = hud.rueda_tactil = 0; }
+        if (en.nue & B_CUAD) hud.sas_pulsado = hud.rueda_tactil = 0;
+        return 1;
+    }
+    if (en.nue & B_CUAD) {
+        hud.sas_pulsado = 1;
+        hud.elegido = -1;
+        hud.demora = 0;
+        nivel = 0;
+        meta = 0;
+    }
+    if (!hud.sas_pulsado) return 0;
+    if (!(en.pul & B_CUAD)) {
+        if (hud.elegido >= 0) fija_sas(hud.elegido);
+        else if (hud.demora < .24f) {
+            int m=(act.sas+1)%NSAS;
+            if (m==SAS_NODO && !act.nodo) m++;
+            fija_sas(m);
+        }
+        hud.sas_pulsado = 0;
+        return 1;
+    }
+    hud.demora += dt;
+    if (en.nue & B_L) act.objetivo = (cuerpo_objetivo(&act) + 1) % NCUERPOS + 1;
+    if (en.nue & B_R) act.referencia = (act.referencia + 1) % 3;
+    if (en.nue & (B_L | B_R)) hud.demora = .25f;
+    int d = !!(en.rep & B_ABA) - !!(en.rep & B_ARR);
+    if (en.nue & (B_IZQ | B_DER)) hud.elegido = en.nue & B_IZQ ? SAS_OPOST : SAS_OBJ;
+    else if (d) {
+        int n = NSAS;
+        int inicio = hud.elegido < 0 ? act.sas : hud.elegido;
+        hud.elegido = (inicio + n + d) % n;
+        if (!act.nodo && hud.elegido == SAS_NODO) hud.elegido += d;
+        fija_sas(hud.elegido);
+    } else if (hypotf(en.lx, en.ly) > .52f) {
+        int k = (int)lroundf(atan2f(en.lx, -en.ly) * 4 / M_PI);
+        int sas = rueda[(k + 8) % 8];
+        if (hud.elegido != sas) sonido(SO_MOVER);
+        hud.elegido = sas;
+    }
+    return 1;
+}
+
+static void dib_selector(void)
+{
+    const float x = 480, y = 282;
+    rect(0, 60, ANCHO, 454, 0x870b0704u);
+    disco(x, y, 156, 0xdf24170eu);
+    for (int i = 0; i < 8; i++) {
+        int s = rueda[i], sel = hud.elegido == s;
+        float a = i * M_PI / 4 - M_PI / 2;
+        float px = x + 224 * cosf(a), py = y + 168 * sinf(a);
+        u32 color = s == SAS_FIJO ? TURQ_ : s <= SAS_RETRO ? ORO_ :
+                    s <= SAS_ANTI ? 0xffe890dcu : s <= SAS_RADIALM ? 0xffffc179u : CORAL_;
+        if (s == SAS_NODO && !act.nodo) color = GRIS_;
+        arco(x, y, 85, 145, a - .37f, a + .37f, sel ? color : PANEL2);
+        arco(x, y, 145, 149, a - .37f, a + .37f, color);
+        float u = x + 114 * cosf(a), v = y + 114 * sinf(a);
+        u32 tinta = sel ? TINTA : color;
+        if (s == SAS_NORMAL || s == SAS_ANTI) {
+            float h = s == SAS_NORMAL ? 10 : -10;
+            tri2(u, v - h, u - 11, v + h, u + 11, v + h, tinta);
+        } else if (s == SAS_NODO) {
+            tri2(u, v - 13, u - 10, v, u + 10, v, tinta);
+            tri2(u, v + 13, u - 10, v, u + 10, v, tinta);
+        } else {
+            arco(u, v, 9, 12, 0, 6.284f, tinta);
+            if (s == SAS_RETRO || s == SAS_RADIALM) {
+                linea(u - 5, v - 5, u + 5, v + 5, 2, tinta);
+                linea(u - 5, v + 5, u + 5, v - 5, 2, tinta);
+            } else disco(u, v, 3, tinta);
+            if (s == SAS_RADIAL || s == SAS_RADIALM) for (int j = 0; j < 4; j++) {
+                float q = j * M_PI / 2 + M_PI / 4;
+                linea(u + 10*cosf(q), v + 10*sinf(q), u + 16*cosf(q), v + 16*sinf(q), 2, tinta);
+            }
+        }
+        rect(px - 72, py - 17, 144, 34, sel ? color : PANEL);
+        texto(T_NOR, px, py - 13, sel ? TINTA : color, CEN, "%s", nombre_sas[s]);
+    }
+    texto(T_TIT, x, y - 34, CREMA_, CEN, "SAS");
+    texto(T_PEQ, x, y + 5, TURQ_, CEN, "%s", nombre_sas[act.sas]);
+    vidrio(744, 81, 202, 152);
+    texto(T_NOR, 757, 91, CREMA_, IZQ, "{L}  %s", cuerpos[cuerpo_objetivo(&act)].nombre);
+    texto(T_PEQ, 757, 129, hud.elegido == SAS_OBJ ? ORO_ : GRIS_, IZQ, "{>}  Objetivo");
+    texto(T_PEQ, 757, 157, hud.elegido == SAS_OPOST ? ORO_ : GRIS_, IZQ, "{<}  Antiobjetivo");
+    texto(T_PEQ, 757, 196, TURQ_, IZQ, "{R}  %s", act.referencia == REF_ORB ? "Órbita" : act.referencia == REF_SUP ? "Superficie" : "Automático");
+    if (hud.rueda_tactil) pie("{C} Cerrar");
+    else pie("{A} Elegir    Suelta {C} para fijar");
+}
+
 static void controles_vuelo(float dt, V3 *e)
 {
-    *e = v3(-curva(en.ly), -curva(en.lx), (en.pul & B_DER ? 1 : 0) - (en.pul & B_IZQ ? 1 : 0)); if (en.pul & B_CUAD) e->z = 0;
+    if (selector(dt)) return;
+    float k = pref.mando * .01f;
+    *e = v3(clampf(-curva(en.ly)*k,-1,1)*(pref.cabeceo?-1:1), clampf(-curva(en.lx)*k,-1,1), (en.pul & B_DER ? 1 : 0) - (en.pul & B_IZQ ? 1 : 0)); if (en.pul & B_CUAD) e->z = 0;
     if (!viva()) *e = v3(0, 0, 0);
     if (nivel > FISICOS && len(*e) > .5) { t_rep += dt; if (t_rep > .5f) { t_rep = -4; aviso(ORO_, "Con el tiempo a %dx no se puede girar", niveles[nivel]); } }
     if (en.nue & (B_R | B_L)) {
@@ -314,14 +447,20 @@ static void controles_vuelo(float dt, V3 *e)
     if (en.nue & B_ARR && !(en.pul & B_CUAD)) mas_tiempo(1);
     if (en.nue & B_ABA && !(en.pul & B_CUAD)) mas_tiempo(-1);
     if (en.nue & B_CRUZ && !suelta_x) etapa();
-    if (en.nue & B_CUAD) { t_sas = 0; sas_movido = 0; }
-    if (en.pul & B_CUAD) {
-        t_sas += dt; if (t_sas > .3f) sas_lista = 1;
-        int d = (en.rep & B_ABA ? 1 : 0) - (en.rep & B_ARR ? 1 : 0); if (d) { sas_lista = sas_movido = 1; int m = act.sas; do m = (m + d + NSAS) % NSAS; while (m == SAS_NODO && !act.nodo); pon_sas(m); }
-    } else { if (t_sas > 0 && !sas_movido && !sas_lista) { int m = act.sas; do m = (m + 1) % NSAS; while (m == SAS_NODO && !act.nodo); pon_sas(m); } t_sas = 0; sas_lista = 0; }
-    if (en.nue & B_SELECT) { zoomf = zoomf < .8f ? 1 : zoomf < 1.6f ? 2.4f : zoomf < 5 ? 9 : .6f; sonido(SO_MOVER); }
+    if (en.pul & B_SELECT) {
+        if (hud.pulsacion_select >= 0 && (hud.pulsacion_select += dt) >= .45f) {
+            hud.detalle ^= 1;
+            hud.pulsacion_select = -1;
+        }
+    } else {
+        if (hud.pulsacion_select > 0) {
+            zoomf = zoomf < .8f ? 1 : zoomf < 1.6f ? 2.4f : zoomf < 5 ? 9 : .6f;
+            sonido(SO_MOVER);
+        }
+        hud.pulsacion_select = 0;
+    }
     if (en.nue & B_TRI) { mapa = 1; edita = listado = 0; sucio = 1; sonido(SO_ACEPTAR); }
-    if (en.nue & B_CIRC) { menu = M_ACCIONES; msel = 0; en.nue = en.rep = 0; sonido(SO_ACEPTAR); }
+    if (en.nue & B_CIRC) { menu = M_ACCIONES; gesto.tap = 0; msel = 0; en.nue = en.rep = 0; sonido(SO_ACEPTAR); }
     if (en.toque > 1) zoomf = clampf(zoomf * expf(-en.pellizco * .006f), .4f, 30);
 }
 
@@ -365,6 +504,11 @@ static void fila(float x, float y, float w, const char *s, const char *v, int se
 static void menu_acciones(int maneja)
 {
     Accion a[16]; int n = acciones(a), vis = n < 5 ? n : 5; float w = 376, x = ANCHO - w - 8, y = 180, h = 48 + (vis ? vis : 1) * 35;
+    if (maneja && gesto.tap) {
+        int base = msel > 4 ? msel - 4 : 0;
+        if (!origen(x, y, w, h)) en.nue |= B_CIRC;
+        else for (int i = 0; i < vis && i + base < n; i++) if (toque_breve(x + 8, y + 40 + i * 35, w - 16, 34)) { msel = base + i; en.nue |= B_CRUZ; }
+    }
     if (maneja) { if (n) { msel = msel >= n ? n - 1 : msel; msel = menu_mover(msel, n); } if (en.nue & B_CIRC) { menu = M_NO; sonido(SO_VOLVER); return; } if (en.nue & B_CRUZ && n && !suelta_x) { hace(&a[msel]); if (menu != M_ACCIONES) return; n = acciones(a); if (msel >= n) msel = n ? n - 1 : 0; } }
     int d = msel > 4 ? msel - 4 : 0; panel(x, y, w, h); char lugar[80]; snprintf(lugar, sizeof lugar, "%s, %s", cuerpos[act.cuerpo].nombre, zona_v >= 0 ? zonas[zona_v] : situaciones[sit_v]); texto(T_NOR, x + 14, y + 6, CREMA_, IZQ, "Acciones"); texto(T_PEQ, x + w - 14, y + 9, GRIS_, DER, "%s", lugar);
     if (!n) texto(T_NOR, x + 14, y + 40, GRIS_, IZQ, "Esta nave no tiene nada que hacer");
@@ -383,9 +527,6 @@ static void cadencia(float dt)
     calor = 0; for (int i = 0; i < act.v.n; i++) { const Pieza *p = &piezas[act.v.h[i].p]; float m = p->marcas & F_ESCUDO ? 3000 : p->cat == C_MANDO ? 1450 : 1200; calor = fmaxf(calor, (act.v.h[i].temp - 300) / (m - 300)); }
     calor = clampf(calor, 0, 1); if (act.estado == S_POSADA) act.g = cuerpos[act.cuerpo].g / 9.80665;
 }
-/* Cuadro del HUD: más ligero que los de los menús y sin borde, para que se vea el vuelo. */
-#define VIDRIO 0xb0281a12u
-static void vidrio(float x, float y, float w, float h) { rect(x, y, w, h, VIDRIO); }
 /* Reloj de la misión y velocidad del tiempo; la cifra solo sale cuando se acelera. */
 static void tiempo_dib(float x, float y)
 {
@@ -406,7 +547,6 @@ static void tripulacion_dib(float x, float y)
     for (int i = 0; i < 4; i++) if (act.piloto[i] && act.piloto[i] <= NPILOTOS) { float px = x + k++ * (t + 4); vidrio(px, y, t, t); if (e) rect(px, y + t - 2, t, 2, c); piloto_dib(act.piloto[i], px + 2, y + 2 + tiembla, t - 4, -.14f); }
     if (e) { float a = x + n * (t + 4); vidrio(a, y + 11, ancho_texto(T_PEQ, e) + 16, 28); texto(T_PEQ, a + 8, y + 14, c, IZQ, "%s", e); }
 }
-static void info_dib(void) { tiempo_dib(8, 8); tripulacion_dib(8, 44); }
 static void altura_dib(double vv)
 {
     char s[40]; double alt = alt_mar(), agl = alt < 9000 ? barco_altura(&act, pa.t) : 1e9; int cerca = agl < 3000 && act.estado != S_PERDIDA; if (act.estado == S_POSADA || fabs(agl) < .5) agl = 0;
@@ -464,12 +604,22 @@ static void medidas_dib(float dt)
     snprintf(s[0], 24, "%.1f G", act.g); snprintf(s[1], 24, "%.0f kPa", act.qdin / 1000); snprintf(s[2], 24, "%.0f %%", calor * 100); snprintf(s[3], 24, "%.0f %%", en_ * 100);
     for (int i = 0; i < 4; i++) { ver[i] = si[i] ? 2 : primero ? 0 : ver[i] - dt; n += ver[i] > 0; }
     if (!n) return;
-    float y = ALTO - 8 - (n * 24 + 6); vidrio(736, y, 216, n * 24 + 6); y += 4;
+    float y = ALTO - 44 - (n * 24 + 6); vidrio(736, y, 216, n * 24 + 6); y += 4;
     for (int i = 0; i < 4; i++) if (ver[i] > 0) { texto(T_PEQ, 746, y, GRIS_, IZQ, "%s", nom[i]); rect(814, y + 6, 66, 9, 0xff201610u); rect(814, y + 6, 66 * clampf(f[i], 0, 1), 9, c[i]); texto(T_PEQ, 942, y, c[i] == ROJO_ ? ROJO_ : CREMA_, DER, "%s", s[i]); y += 24; }
 }
+/* Diez lecturas más, solo si se piden: SELECT mantenido o un toque en la altura. */
+static void ampliado(const Orbita *o)
+{
+    double temp = 0; for (int i = 0; i < act.v.n; i++) temp = fmax(temp, act.v.h[i].temp);
+    static const char *const nom[] = {"Masa", "Delta-v", "Empuje", "Fuerza", "Presión", "Temperatura", "Energía", "Inclinación", "Vuelta", "Datos"}; char v[10][40];
+    snprintf(v[0], 40, "%.2f t", nave_masa(&act.v, NULL, NULL, NULL)); snprintf(v[1], 40, "%.0f m/s", dvt); snprintf(v[2], 40, "%.0f kN", act.empuje); snprintf(v[3], 40, "%.1f G", act.g); snprintf(v[4], 40, "%.1f kPa", act.qdin / 1000); snprintf(v[5], 40, "%.0f K", temp);
+    snprintf(v[6], 40, "%.0f de %.0f", act.energia, capacidad()); snprintf(v[7], 40, "%.1f°", o->incl * 180 / M_PI); if (o->pe > cuerpos[act.cuerpo].radio && isfinite(o->per)) duracion(v[8], 40, o->per); else strcpy(v[8], "-"); snprintf(v[9], 40, "%d de %d", act.nexp, LEN(act.dat));
+    vidrio(8, 100, 232, 248); for (int i = 0; i < 10; i++) { texto(T_PEQ, 18, 104 + 24 * i, GRIS_, IZQ, "%s", nom[i]); texto(T_PEQ, 230, 104 + 24 * i, CREMA_, DER, "%s", v[i]); }
+}
+
 static void esfera_dib(void)
 {
-    double alt = alt_mar(); int orb = alt >= fmax(cuerpos[act.cuerpo].atm * .7, 9000); if (orb != orbital) { orbital = orb; t_modo = 0; } double v = orb ? len(act.vel) : len(barco_vsup(&act)); if (act.estado == S_POSADA && !orb) v = 0;
+    int orb = referencia_orbital(&act); if (orb != orbital) { orbital = orb; t_modo = 0; } double v = orb ? len(act.vel) : len(barco_vsup(&act)); if (act.estado == S_POSADA && !orb) v = 0;
     u32 c = t_modo < 2 && fmod(reloj, .5) < .3 ? ORO_ : CREMA_; vidrio(402, 360, 156, 30); texto(T_NOR, 410, 362, c, IZQ, v < 99.95 ? "%.1f m/s" : "%.0f m/s", v); texto(T_PEQ, 550, 365, c == ORO_ ? c : GRIS_, DER, orb ? "Órbita" : "Suelo");
     esfera_actitud(&act, pa.t, 480, 464, 64);
     rect(385, 407, 14, 114, 0x90b5a698u); rect(386, 408, 12, 112, 0xff201610u); float g = act.gas; int solido = act.empuje > 0 && con_solido() == 2; if (solido) g = 1; rect(388, 518 - 108 * g, 8, 108 * g, act.empuje > 0 ? CORAL_ : GRIS_);
@@ -477,11 +627,37 @@ static void esfera_dib(void)
     int rumbo = fabs(cab) <= 86; float y = rumbo ? 480 : 504; vidrio(560, y, 152, ALTO - 8 - y); if (rumbo) { texto(T_PEQ, 570, 482, GRIS_, IZQ, "Rumbo"); texto(T_PEQ, 702, 482, CREMA_, DER, "%03.0f°", fmod(ru, 359.5)); }
     if (viva()) { texto(T_NOR, 570, 505, act.sas == SAS_NO ? GRIS_ : t_modo < 1 ? CORAL_ : TURQ_, IZQ, "{C} %s", act.sas == SAS_NO ? "SAS" : nombre_sas[act.sas]); } else texto(T_NOR, 570, 505, ROJO_, IZQ, "Sin energía");
 }
-static void sas_dib(void)
+static int rueda_abierta(void) { return hud.sas_pulsado && (hud.demora >= .24f || hud.elegido >= 0); }
+static void instrumentos(const Orbita *o, float dt)
 {
-    int n = act.nodo ? NSAS : NSAS - 1; float h = 40 + n * 27, x = 560, y = 472 - h; vidrio(x, y, 200, h); texto(T_PEQ, x + 12, y + 6, GRIS_, IZQ, "{^} {v} Modo");
-    for (int i = 0; i < n; i++) { if (i == act.sas) rect(x + 6, y + 32 + i * 27, 188, 26, CORAL_); texto(T_NOR, x + 14, y + 31 + i * 27, i == act.sas ? 0xff1a1008u : CREMA_, IZQ, "%s", nombre_sas[i]); }
+    double vv = dot(barco_vsup(&act), norm(act.r)); tiempo_dib(8, 8); vidrio(246, 8, 32, 30); rect(256, 16, 4, 14, CREMA_); rect(264, 16, 4, 14, CREMA_); altura_dib(vv);
+    if (rueda_abierta()) return;
+    if (!pref.ocultar) tripulacion_dib(8, 44);
+    float y = orbita_dib(o); if (act.nodo) nodo_dib(720, y, 232); else if (menu == M_NO && (act.t0 < 0 || hud.detalle)) encargo_dib(720, y, 232);
+    if (hud.detalle) ampliado(o);
+    etapas_dib(); medidas_dib(dt); esfera_dib(); vidrio(736, 506, 105, 30); texto(T_PEQ, 788, 511, CREMA_, CEN, "{T} Mapa"); vidrio(847, 506, 105, 30); texto(T_PEQ, 899, 511, CREMA_, CEN, "{O} Acciones");
 }
+
+static void tactil(void)
+{
+    if (menu != M_NO || edita || listado || hud.sas_pulsado) return;
+    if (toque_breve(0, 0, 124, 42)) en.nue |= B_ABA;
+    else if (toque_breve(124, 0, 118, 42)) en.nue |= B_ARR;
+    else if (mapa) {
+        if (toque_breve(8, 44, 116, 32)) en.nue |= B_L; else if (toque_breve(124, 44, 116, 32)) en.nue |= B_R;
+        else if (origen(0, 76, 960, 437)) { vmapa.giro -= gesto.dx; vmapa.alza = clampf(vmapa.alza + gesto.dy, -1.5f, 1.5f); }
+    }
+    else if (recuperable() && toque_breve(360, 300, 240, 36)) en.nue |= B_CIRC;
+    else if (toque_breve(242, 0, 46, 44)) en.nue |= B_START;
+    else if (toque_breve(380, 0, 200, 70) || (hud.detalle && toque_breve(8, 100, 232, 248))) hud.detalle ^= 1;
+    else if (toque_breve(730, 500, 114, 44)) en.nue |= B_TRI;
+    else if (toque_breve(844, 500, 116, 44)) en.nue |= B_CIRC;
+    else if (toque_breve(0, 498, 244, 46)) en.nue |= B_CRUZ;
+    else if (toque_breve(416, 396, 128, 148) || toque_breve(560, 476, 152, 68)) { nivel = 0; meta = 0; hud.sas_pulsado = hud.rueda_tactil = 1; hud.demora = .3f; hud.elegido = -1; gesto.tap = 0; }
+    else if (origen(350, 392, 64, 152)) { if (en.toque == 1) { act.gas = clampf((518 - en.ty) / 108, 0, 1); nivel = 0; meta = 0; } }
+    else { vista.giro -= gesto.dx; vista.alza = clampf(vista.alza + gesto.dy, -1.4f, 1.4f); }
+}
+
 static void alertas(float dt)
 {
     const char *s = NULL; double agl = act.estado == S_VUELO && alt_mar() < 9000 ? barco_altura(&act, pa.t) : 1e9, vv = dot(barco_vsup(&act), norm(act.r));
@@ -528,6 +704,8 @@ static void velo(void) { rect(0, 0, ANCHO, ALTO, 0x9014100cu); }
 static int caja(const char *ti, const char *const *s, const char *const *v, const int *ok, int n, int extra)
 {
     float w = 560, h = 62 + extra + n * 35, x = (ANCHO - w) / 2, y = (ALTO - h) / 2; msel = msel >= n ? n - 1 : menu_mover(msel, n); velo(); panel(x, y, w, h); rect(x, y, w, 3, CORAL_); texto(T_TIT, x + 20, y + 8, CREMA_, IZQ, "%s", ti);
+    if (gesto.tap && menu == M_PAUSA && !origen(x, y, w, h)) en.nue |= B_CIRC;
+    for (int i = 0; i < n; i++) if (toque_breve(x + 12, y + 50 + extra + i * 35, w - 24, 34)) { msel = i; en.nue |= B_CRUZ; }
     for (int i = 0; i < n; i++) fila(x + 12, y + 50 + extra + i * 35, w - 24, s[i], v[i], i == msel, ok[i]);
     return en.nue & B_CRUZ && !suelta_x;
 }
@@ -537,7 +715,7 @@ static void menu_pausa(void)
     #define OP(i, t, o, m) do { id[n] = i; s[n] = t; ok[n] = o; v[n++] = m; } while (0)
     OP(P_SEGUIR, "Seguir volando", 1, ""); if (recuperable()) OP(P_RECUPERAR, "Recuperar la nave", 1, "Fin del vuelo"); if (act.t0 >= 0) OP(P_CENTRO, "Volver al centro espacial", !q, q ? q : "La nave se queda en la flota");
     if (antes_ok) { if (act.t0 >= 0) OP(P_RAMPA, "Volver a la rampa", 1, pide == P_RAMPA + 10 ? "¿Seguro? {X} otra vez" : "Deshace el vuelo"); OP(P_HANGAR, "Volver al hangar", 1, pide == P_HANGAR + 10 ? "¿Seguro? {X} otra vez" : "Deshace el vuelo"); }
-    OP(P_CONTROLES, "Controles", 1, ""); if (!antes_ok && q && !recuperable()) OP(P_PERDER, "Dar la nave por perdida", 1, pide == P_PERDER + 10 ? "¿Seguro? {X} otra vez" : tripulada(&act) ? "Se pierde el piloto" : "");
+    OP(P_CONTROLES, "Ajustes y controles", 1, ""); if (!antes_ok && q && !recuperable()) OP(P_PERDER, "Dar la nave por perdida", 1, pide == P_PERDER + 10 ? "¿Seguro? {X} otra vez" : tripulada(&act) ? "Se pierde el piloto" : "");
     #undef OP
     int x = caja(act.nombre, s, v, ok, n, 0); if (act.t0 >= 0) encargo_dib(200, (ALTO + 62 + n * 35) / 2.f + 8, 560); if (en.nue & (B_CIRC | B_START)) { menu = M_NO; sonido(SO_VOLVER); return; }
     if (!x) return;
@@ -571,16 +749,105 @@ static double paso_ed(float dt, double fino, double medio, double grueso)
     cuenta += dt * (t < 1.5f ? 12 : t < 3 ? 30 : 60); int n = (int)cuenta; cuenta -= n; return d * u * n;
 }
 enum { N_TIEMPO, N_PRO, N_NOR, N_RAD, N_IR, N_BORRA, NFIL };
+#define NOY 82   /* arriba del editor de maniobras */
+static const u32 color_eje[] = {TURQ_, ORO_, 0xffe890dcu, 0xffffc179u};
+static const float ux[] = {1,-1,.5f,-.5f,-.5f,.5f};
+static const float uy[] = {0,0,-.866f,.866f,-.866f,.866f};
+
+static void circularizar(Barco *b)
+{
+    int c; V3 r, v;
+    nodo_dv_mundo(b, pa.t, &c, &r, &v);
+    V3 p = norm(v), n = norm(cross(r, v)), radial = cross(p, n);
+    V3 circular = mul(norm(cross(n, r)), sqrt(cuerpos[c].mu / len(r)));
+    V3 cambio = sub(circular, v);
+    b->nodo_dv = v3(dot(cambio, p), 0, dot(cambio, radial));
+}
+
+static void mover_nodo(Barco *b, double **valor)
+{
+    if (en.toque != 1) { hud.arrastre = 0; return; }
+    if (en.toque_nuevo) {
+        hud.arrastre = 0;
+        if (en.ty < 68 || en.ty >= ALTO - 30 || (en.tx < 240 && en.ty >= NOY + 172)) return;
+        if (en.tx < 240 && en.ty >= NOY + 36 && en.ty < NOY + 172) {
+            esel = (int)((en.ty - NOY - 36) / 34);
+            return;
+        }
+        hud.inicio_x = en.tx;
+        hud.inicio_y = en.ty;
+        if (hud.visible) for (int i = 0; i < 6; i++) {
+            if (hypotf(en.tx-hud.nx-ux[i]*57, en.ty-hud.ny-uy[i]*57) > 24) continue;
+            hud.arrastre = i + 2;
+            esel = i / 2 + 1;
+            hud.inicio_valor = *valor[esel];
+            return;
+        }
+        hud.arrastre = mapa_instante(b,pa.t,en.tx,en.ty,35)>0 ? 1 : -1;
+    }
+    if (hud.arrastre >= 2) esel = (hud.arrastre-2)/2 + 1;
+    if (hud.arrastre == 1) {
+        double punto = mapa_instante(b, pa.t, en.tx, en.ty, 42);
+        if (punto > 0) { b->nodo_t = punto; esel = 0; }
+    } else if (hud.arrastre < 0) {
+        vmapa.giro -= gesto.dx;
+        vmapa.alza = clampf(vmapa.alza+gesto.dy,-1.5f,1.5f);
+    } else if (hud.arrastre >= 2) {
+        int i = hud.arrastre - 2;
+        float delta = (en.tx-hud.inicio_x)*ux[i] + (en.ty-hud.inicio_y)*uy[i];
+        double dv = delta * (1 + fabsf(delta) * .023f);
+        *valor[i/2 + 1] = round(hud.inicio_valor + (i % 2 ? -dv : dv));
+    }
+}
+
+static void mandos_nodo(void)
+{
+    float x,y;
+    hud.visible = mapa_punto(act.cuerpo, nodo_r, &x, &y);
+    if (!hud.visible) return;
+    hud.nx = clampf(x, 386, 876);
+    hud.ny = clampf(y, 150, 425);
+    linea(x, y, hud.nx, hud.ny, 2, CREMA_);
+    for (int i = 0; i < 6; i++) {
+        float px = hud.nx + 57 * ux[i], py = hud.ny + 57 * uy[i];
+        int eje = 1 + i / 2;
+        u32 color = color_eje[eje];
+        linea(hud.nx, hud.ny, px, py, 5, TINTA);
+        linea(hud.nx, hud.ny, px, py, 2, color);
+        disco(px, py, 17, TINTA);
+        disco(px, py, 14, color);
+        if (esel == eje) arco(px, py, 17, 19, 0, 6.284f, CREMA_);
+        linea(px-6, py, px+6, py, 3, TINTA);
+        if (!(i % 2)) linea(px, py-6, px, py+6, 3, TINTA);
+    }
+    disco(hud.nx, hud.ny, 12, TINTA);
+    arco(hud.nx, hud.ny, 7, 10, 0, 6.284f, CREMA_);
+    disco(hud.nx, hud.ny, 4, CORAL_);
+}
+
 static void nodo_edita(float dt)
 {
     if (!act.nodo) { edita = 0; return; }
+    double *valor[] = {&act.nodo_t,&act.nodo_dv.x,&act.nodo_dv.y,&act.nodo_dv.z};
+    mover_nodo(&act,valor);
+    if (hud.arrastre>0 && esel<=N_RAD) {
+        if (esel) *valor[esel] = clampd(*valor[esel],-20000,20000);
+        else act.nodo_t = clampd(act.nodo_t,pa.t+5,pa.t+4e8);
+        sucio=1;
+    }
+    if ((en.nue&B_SELECT) || toque_breve(8,NOY+292,232,39)) {
+        circularizar(&act);
+        esel=N_PRO; sucio=1;
+    }
+    for (int i=N_IR;i<=N_BORRA;i++) if (toque_breve(14,NOY+36+34*i,220,34)) {
+        esel=i; en.nue|=B_CRUZ;
+    }
     esel = menu_mover(esel, NFIL); double x = esel == N_TIEMPO ? paso_ed(dt, 1, 10, 120) : esel <= N_RAD ? paso_ed(dt, .1, 1, 10) : 0;
     if (x != 0 && nodo_ej) { nodo_ej = 0; }
     if (x != 0) { double *d[] = {&act.nodo_t, &act.nodo_dv.x, &act.nodo_dv.y, &act.nodo_dv.z}; *d[esel] += x; if (esel) *d[esel] = clampd(round(*d[esel] * 10) / 10, -20000, 20000); else act.nodo_t = clampd(act.nodo_t, pa.t + 5, pa.t + 4e8); sucio = 1; act.nodo_inic = 0; }
     if (en.nue & B_CRUZ && !suelta_x) {
         if (esel == N_IR) { ir_hasta(nodo_ini() - 15, "prepara la maniobra"); edita = 0; } else if (esel == N_BORRA) { nodo_quita(); if (act.sas == SAS_NODO) pon_sas(SAS_FIJO); sonido(SO_VOLVER); return; }
-        else if (esel == N_TIEMPO && nt) { const Orbita *o = &tr[0].o; double ap = pa.t + t_ap(o), pe = pa.t + o->tpe; act.nodo_t = fabs(act.nodo_t - ap) < 1 && o->tpe > 0 ? pe : isfinite(ap) ? ap : pe; if (act.nodo_t < pa.t + 5) act.nodo_t = pa.t + 5; sucio = 1; act.nodo_inic = 0; sonido(SO_MOVER); }
-        else { double *d[] = {NULL, &act.nodo_dv.x, &act.nodo_dv.y, &act.nodo_dv.z}; *d[esel] = 0; sucio = 1; act.nodo_inic = 0; sonido(SO_VOLVER); }
+        else { edita=0; if (len(act.nodo_dv)>.01) pon_sas(SAS_NODO); else nodo_quita(); }
     }
 }
 static int foco_sig(int f, int d) { return (f + 1 + d + NCUERPOS + 1) % (NCUERPOS + 1) - 1; }
@@ -594,14 +861,33 @@ static int destinos(double *t, const char **s)
 static void controles_mapa(float dt)
 {
     vmapa.dist = clampd(vmapa.dist * exp(en.ly * dt * 2.4 - (en.toque > 1 ? en.pellizco * .006 : 0)), cuerpos[vmapa.foco < 0 ? act.cuerpo : vmapa.foco].radio * (vmapa.foco < 0 ? .02 : 1.4), 3e11);
-    if (en.nue & B_TRI || (en.nue & B_CIRC && !edita && !listado)) { mapa = edita = listado = 0; sonido(SO_VOLVER); return; }
-    if (listado) { double t[5]; const char *s[5]; int n = destinos(t, s); if (!n || en.nue & B_CIRC) { listado = 0; sonido(SO_VOLVER); return; } if (lsel >= n) lsel = 0; lsel = menu_mover(lsel, n); if (en.nue & B_CRUZ && !suelta_x) { ir_hasta(t[lsel], s[lsel]); listado = 0; } return; }
-    if (edita) { if (en.nue & (B_CUAD | B_CIRC)) { edita = 0; sonido(SO_VOLVER); return; } nodo_edita(dt); return; }
+    if (en.nue & B_TRI || (en.nue & B_CIRC && !edita && !listado)) { if (edita && len(act.nodo_dv)<.01) nodo_quita(); mapa = edita = listado = 0; sonido(SO_VOLVER); return; }
+    if (listado) { double t[5]; const char *s[5]; int n = destinos(t, s); for (int i=0;i<n;i++) if (toque_breve(298,210+i*35,364,34)) { lsel=i; en.nue|=B_CRUZ; }
+        if (!n || en.nue & B_CIRC || toque_breve(290,210+35*n,380,40)) { listado = 0; sonido(SO_VOLVER); return; } if (lsel >= n) lsel = 0; lsel = menu_mover(lsel, n); if (en.nue & B_CRUZ && !suelta_x) { ir_hasta(t[lsel], s[lsel]); listado = 0; } return; }
+    if (edita) {
+        if (en.nue & (B_CUAD | B_CIRC)) {
+            if (en.nue & B_CIRC) act=sin_editar;
+            else if (len(act.nodo_dv)<.01) nodo_quita();
+            edita=0; sucio=1; sonido(SO_VOLVER); return;
+        }
+        nodo_edita(dt); return;
+    }
     if (en.nue & B_L) mapa_enfoca(foco_sig(vmapa.foco, -1));
     if (en.nue & B_R) mapa_enfoca(foco_sig(vmapa.foco, 1));
     if (en.nue & B_ARR) mas_tiempo(1);
     if (en.nue & B_ABA) mas_tiempo(-1);
-    if (en.nue & B_CUAD) { if (act.nodo) { edita = 1; esel = N_TIEMPO; sonido(SO_ACEPTAR); } else nodo_nuevo(); }
+    double punto = toque_breve(0,104,960,410) && act.estado==S_VUELO ?
+        mapa_instante(&act, pa.t, gesto.x, gesto.y, 24) : -1;
+    if ((en.nue&B_CUAD) || punto>0) {
+        if (nodo_ej) { no("Termina el encendido antes de editar"); return; }
+        sin_editar=act; hud.arrastre=hud.visible=0;
+        if (act.nodo) { edita=1; esel=N_TIEMPO; sonido(SO_ACEPTAR); }
+        else nodo_nuevo();
+        if (edita) {
+            meta=0; nivel=0;
+            if (punto>0) { act.nodo_t=fmax(pa.t+5,punto); sucio=1; }
+        }
+    }
     if (en.nue & B_CRUZ && !suelta_x) { double t[5]; const char *s[5]; if (destinos(t, s)) { listado = 1; lsel = 0; sonido(SO_ACEPTAR); } else no(act.estado == S_POSADA ? "En el suelo, acelera con {^}" : "No hay adónde ir"); }
 }
 static float ficha(float x, float y, float w, const Tramo *s, int n, int plan)
@@ -624,14 +910,33 @@ static void mapa_dib(const Orbita *o)
     }
     tiempo_dib(8, 8); vidrio(8, 44, 232, 32); texto(T_NOR, 18, 47, CREMA_, IZQ, "%s", vmapa.foco < 0 ? act.nombre : cuerpos[vmapa.foco].nombre); texto(T_PEQ, 230, 50, GRIS_, DER, "{L} {R}");
     if (edita && act.nodo) {
-        static const char *nom[] = {"Tiempo", "Progrado", "Normal", "Radial", "Ir hasta la maniobra", "Borrar la maniobra"}; float x = 8, y = 82, w = 300; vidrio(x, y, w, 94 + NFIL * 34); texto(T_NOR, x + 12, y + 5, CORAL_, IZQ, "Maniobra"); texto(T_NOR, x + w - 12, y + 5, CREMA_, DER, "%.1f m/s", len(act.nodo_dv));
-        for (int i = 0; i < NFIL; i++) { d[0] = 0; if (i == N_TIEMPO) { duracion(s, sizeof s, act.nodo_t - pa.t); snprintf(d, sizeof d, "%s%s", act.nodo_t < pa.t ? "hace " : "en ", s); } else if (i <= N_RAD) snprintf(d, sizeof d, "%.1f m/s", i == 1 ? act.nodo_dv.x : i == 2 ? act.nodo_dv.y : act.nodo_dv.z); fila(x + 6, y + 36 + i * 34, w - 12, nom[i], d, i == esel, 1); }
-        double q = len(act.nodo_dv); duracion(s, sizeof s, nodo_tq); float yy = y + 40 + NFIL * 34; if (q > dvt + 1) texto(T_PEQ, x + 12, yy, ROJO_, IZQ, "Quedan solo %.0f m/s de combustible", dvt); else texto(T_PEQ, x + 12, yy, GRIS_, IZQ, "Encendido de %s, quedan %.0f m/s", s, dvt); if (esel <= N_RAD) texto(T_PEQ, x + 12, yy + 24, GRIS_, IZQ, "{L} fino   {R} grueso   {X} %s", esel == N_TIEMPO ? "al Ap o Pe" : "a cero");
+        mandos_nodo();
+        static const char *nom[] = {"Tiempo", "Progrado", "Normal", "Radial", "Ir hasta la maniobra", "Borrar la maniobra"};
+        const float x=8, y=NOY, w=232;
+        vidrio(x,y,w,NFIL*34+127);
+        texto(T_NOR,x+12,y+5,CREMA_,IZQ,"Maniobra");
+        texto(T_NOR,x+w-12,y+5,ORO_,DER,"%.1f m/s",len(act.nodo_dv));
+        for (int i=0;i<NFIL;i++) {
+            d[0]=0;
+            if (i==N_TIEMPO) duracion(d,sizeof d,act.nodo_t-pa.t);
+            else if (i<=N_RAD) snprintf(d,sizeof d,"%+.1f m/s",i==1?act.nodo_dv.x:i==2?act.nodo_dv.y:act.nodo_dv.z);
+            float yy=y+36+i*34;
+            u32 c=i<=N_RAD?color_eje[i]:CORAL_;
+            rect(x+6,yy,w-12,32,i==esel?c:0x80453022u);
+            rect(x+6,yy,4,32,c);
+            texto(T_PEQ,x+18,yy+5,i==esel?TINTA:CREMA_,IZQ,"%s",nom[i]);
+            texto(T_PEQ,x+w-14,yy+5,i==esel?TINTA:c,DER,"%s",d);
+        }
+        duracion(s,sizeof s,nodo_tq);
+        if (len(act.nodo_dv)>dvt+1) texto(T_PEQ,20,y+246,ROJO_,IZQ,"Solo quedan %.0f m/s",dvt);
+        else texto(T_PEQ,20,y+246,GRIS_,IZQ,"Encendido   %s",s);
+        if (nn) texto(T_PEQ,20,y+271,CREMA_,IZQ,"Inclinación   %.1f°",tn[0].o.incl*180/M_PI);
+        texto(T_NOR,20,y+297,TURQ_,IZQ,"{E} Circularizar");
     } else if (act.nodo) nodo_dib(8, 82, 232);
     float y = 8; if (act.estado == S_VUELO) { y = orbita_dib(o); if (o->pe >= cuerpos[act.cuerpo].radio) { vidrio(720, y, 232, 50); texto(T_PEQ, 730, y + 3, GRIS_, IZQ, "Inclinación"); texto(T_PEQ, 942, y + 3, CREMA_, DER, "%.1f°", o->incl * 180 / M_PI); duracion(s, sizeof s, o->per); texto(T_PEQ, 730, y + 24, GRIS_, IZQ, "Vuelta"); texto(T_PEQ, 942, y + 24, CREMA_, DER, "%s", isfinite(o->per) ? s : "no vuelve"); y += 56; } }
     y = ficha(720, y, 232, tr, nt, 0); if (nn) ficha(720, y, 232, tn, nn, 1);
     if (listado) { double t[5]; const char *q[5]; int n = destinos(t, q); panel(290, 170, 380, 50 + n * 35); texto(T_NOR, 306, 176, CREMA_, IZQ, "Avanzar hasta…"); for (int i = 0; i < n; i++) { duracion(s, sizeof s, t[i] - pa.t); fila(298, 210 + i * 35, 364, q[i], s, i == lsel, 1); } }
-    if (!edita && !listado) pie(act.nodo ? "{C} Editar maniobra    {X} Avanzar hasta…    {L} {R} Centrar    {T} Nave" : "{C} Crear maniobra    {X} Avanzar hasta…    {L} {R} Centrar    {T} Nave");
+    if (listado) pie("{X} Ir    {O} Cancelar"); else if (edita) pie("{X} Aceptar    {O} Deshacer    {<} {>} Ajustar    {L} Fino    {R} Grueso"); else pie(act.nodo ? "{C} Editar maniobra    {X} Avanzar hasta…    {L} {R} Centrar    {T} Nave" : "{C} Crear maniobra    {X} Avanzar hasta…    {L} {R} Centrar    {T} Nave");
 }
 
 /* --- cuadro --- */
@@ -645,36 +950,43 @@ void vuelo_cuadro(float dt)
 {
     static Barco buena; static double t_buena;
     if (!en_vuelo) { ir_a(PT_BASE); if (act.v.n) escena_vuelo(&act, pa.t, &vista, 0); d2_fin(); audio_vuelo(0, 1, 0, 0); return; }
+    if (act.estado != S_PERDIDA) tactil();
     V3 e = v3(0, 0, 0); if (suelta_x && !(en.pul & B_CRUZ)) suelta_x = 0;
     if (en.nue & B_CRUZ && suelta_x) suelta_x = 0;
     t_etapa -= dt; t_pide -= dt; if (t_pide <= 0) pide = 0;
     t_modo += dt; if (act.estado == S_PERDIDA) { mapa = 0; if (menu != M_PERDIDA) menu = M_NO; t_perdida += dt; if (t_perdida > 2.4f && menu != M_PERDIDA) { menu = M_PERDIDA; msel = 0; suelta_x = 1; } }
-    else if (menu == M_NO && en.nue & B_START) { menu = M_PAUSA; msel = 0; sonido(SO_ACEPTAR); en.nue &= ~B_START; en.rep = 0; }
+    else if (menu == M_NO && en.nue & B_START) { if (edita) {act=sin_editar; edita=0; sucio=1;} menu = M_PAUSA; gesto.tap = 0; hud.sas_pulsado = hud.rueda_tactil = 0; hud.pulsacion_select = 0; msel = 0; sonido(SO_ACEPTAR); en.nue &= ~B_START; en.rep = 0; }
     int mandos = act.estado != S_PERDIDA;
     if (menu != M_PAUSA && menu != M_PERDIDA) {
         float *g = mapa ? &vmapa.giro : &vista.giro, *z = mapa ? &vmapa.alza : &vista.alza; *g += en.rx * dt * (mapa ? 2.2f : -2.4f); if (fabsf(*g) > 6.2832f) *g -= copysignf(6.2832f, *g); *z = clampf(*z + en.ry * dt * (mapa ? -1.6f : 1.6f), mapa ? -1.5f : -1.3f, 1.5f);
         if (mandos) { if (mapa) controles_mapa(dt); else if (menu == M_ACCIONES) { e = v3(-curva(en.ly), -curva(en.lx), 0); if (!viva()) e = v3(0, 0, 0); } else controles_vuelo(dt, &e); }
         if (sana()) { buena = act; t_buena = pa.t; }
-        if (sucio && (!edita || t_tray > .08f || !nt)) recalcula();
-        avanza(dt, e);
+        if (sucio && (!edita || t_tray > .08f || !nt || !en.toque)) recalcula();
+        if (!edita) avanza(dt, e);
         if (!sana()) { act = buena; act.w = v3(0, 0, 0); act.gas = act.empuje = 0; pa.t = t_buena; neventos = 0; sucio = 1; }   /* nunca se sigue con números rotos */
         t_tray += dt; int cambia = act.estado == S_VUELO && (act.empuje > 0 || act.qdin > .5 || (alt_mar() < techo(act.cuerpo) && !barco_en_railes(&act))); if (cambia && t_tray > (mapa || act.nodo ? .3f : 1)) sucio = 1;
         if (nt && act.estado == S_VUELO && tr[0].cuerpo == act.cuerpo) { tr[0].r = act.r; tr[0].v = act.vel; tr[0].t0 = pa.t; tr[0].o = orbita(cuerpos[act.cuerpo].mu, act.r, act.vel); if (tr[0].fin == FIN_NADA && !solapa) tr[0].t1 = pa.t + (isfinite(tr[0].o.per) ? tr[0].o.per : 1e9); else if (pa.t > tr[0].t1 + 5 && t_tray > .5f) sucio = 1; }
-        if (act.nodo && !nodo_ej && act.empuje <= 0 && pa.t > act.nodo_t + fmax(60, nodo_tq)) { nodo_quita(); if (act.sas == SAS_NODO) { act.sas = SAS_FIJO; act.qsas = act.q; } aviso(ORO_, "La maniobra ha pasado de largo"); }
+        if (!edita && act.nodo && !nodo_ej && act.empuje <= 0 && pa.t > act.nodo_t + fmax(60, nodo_tq)) { nodo_quita(); if (act.sas == SAS_NODO) { act.sas = SAS_FIJO; act.qsas = act.q; } aviso(ORO_, "La maniobra ha pasado de largo"); }
         if (nodo_ej && act.empuje <= 0 && len(act.nodo_resto) < 1) acaba_nodo();
         altmax = fmax(altmax, alt_mar()); vmax = fmax(vmax, len(barco_vsup(&act)));
         t_contrato += dt; if (t_contrato > .5f && act.estado != S_PERDIDA && act.t0 >= 0) { char m[200]; t_contrato = 0; if (contratos_revisar(&act, pa.t, m, sizeof m)) { char *d = strstr(m, ": "); if (d) { aviso(CREMA_, "%s", d + 2); d[0] = 0; } aviso(ORO_, "%s", m); sonido(SO_CONTRATO); guarda_vuelo(); } }
-        escena_eventos(&act, pa.t); escena_simular(&act, pa.t, nivel > FISICOS ? dt : dt * niveles[nivel]); neventos = 0; cadencia(dt); sonido_motor(0);
+        escena_eventos(&act, pa.t); if (!edita) escena_simular(&act, pa.t, nivel > FISICOS ? dt : dt * niveles[nivel]); neventos = 0; cadencia(dt); sonido_motor(0);
     } else { neventos = 0; audio_vuelo(0, 1, 0, 0); }
     if (!en_vuelo) { escena_vuelo(&act, pa.t, &vista, 0); d2_fin(); return; }
     Orbita o = orbita(cuerpos[act.cuerpo].mu, act.r, act.vel);
     if (mapa) { mapa_dib(&o); avisos_dib(74); }
     else {
         float q = fmaxf(3, nave_alto(&act.v) + nave_ancho(&act.v) * .5f + (act.semi > .3f && act.estado == S_VUELO ? 9 : 0)); if (act.estado != S_PERDIDA) tamano += (q - tamano) * clampf(dt * 1.6f, 0, 1); vista.dist = clampf(tamano * 2.5f * zoomf, 5, 4000);
-        escena_vuelo(&act, pa.t, &vista, primero); d2_fin();
+        /* Conserva el horizonte al subir sin cambiar el ángulo elegido a mano. */
+        Vista cam = vista;
+        double horizonte = acos(clampd(cuerpos[act.cuerpo].radio/len(act.r),0,1));
+        cam.alza = clampf(vista.alza + .84f*horizonte, -1.5f, 1.5f);
+        cam.dist = fmaxf(5, vista.dist * .9f);
+        escena_vuelo(&act, pa.t, &cam, primero); d2_fin();
         if (act.estado != S_PERDIDA) {
-            double vv = dot(barco_vsup(&act), norm(act.r)); info_dib(); altura_dib(vv); float y = orbita_dib(&o); if (act.nodo) nodo_dib(720, y, 232); else if (act.t0 < 0 && menu == M_NO) encargo_dib(720, y, 232); etapas_dib(); medidas_dib(dt); esfera_dib(); if (sas_lista) sas_dib(); alertas(dt);
-            consejos(&o, dt); if (menu == M_ACCIONES) menu_acciones(1);
+            instrumentos(&o, dt);
+            if (rueda_abierta()) dib_selector();
+            else { alertas(dt); if (!hud.detalle && menu == M_NO) consejos(&o, dt); if (menu == M_ACCIONES) menu_acciones(1); }
             if (recuperable() && menu == M_NO) { rect(360, 300, 240, 36, CORAL_); texto(T_NOR, 480, 305, 0xff1a1008u, CEN, "{O} Recuperar la nave"); }
         }
         avisos_dib(74); primero = 0;

@@ -4,14 +4,21 @@
 cd "$(dirname "$0")/.."; R=$PWD; mkdir -p build/r
 [ -f build/data/modelos.pak ] || { mkdir -p build/data; python3 tools/convertir_modelos.py build/data/modelos.pak; }
 una() {
-  n=$1; b=$2; shift 2; d=build/r/d_$n; mkdir -p $d/build/shots; ln -sfn $R/data $d/data; ln -sfn $R/build/data $d/build/data
+  n=$1; b=$2; shift 2; d=build/r/d_$n
+  # Las pruebas de mandos rechazan una carpeta con partidas anteriores.
+  case "$n" in
+    sas|tactil) if [ -e "$d/build" ]; then d=$(mktemp -d "build/r/d_$n.XXXXXX") || exit 1; fi;;
+  esac
+  mkdir -p $d/build/shots; ln -sfn $R/data $d/data; ln -sfn $R/build/data $d/build/data
   (cd $d && timeout 170 $R/build/r/$b "$@" > ../$n.log 2>&1); s=$?; m=$(grep -c '^ *MAL' build/r/$n.log)
   [ $s = 0 ] && echo "bien   $n" || echo "FALLA  $n (salida $s, $m comprobaciones mal)"
 }
-case "$1" in _una) shift; una "$@"; exit;; _comp) host/compila.sh build/r/$2 host/prueba_$2.c > build/r/$2.c.log 2>&1 || echo "NO COMPILA $2"; exit;; esac
-H=${1:-4}; ls host/prueba_*.c | sed 's/.*prueba_//;s/\.c//' | xargs -P$H -n1 "$0" _comp
-xargs -P$H -L1 "$0" _una <<L
+case "$1" in _una) shift; una "$@"; exit;; _comp) sh host/compila.sh build/r/$2 host/prueba_$2.c > build/r/$2.c.log 2>&1 || echo "NO COMPILA $2"; exit;; esac
+H=${1:-4}; ls host/prueba_*.c | sed 's/.*prueba_//;s/\.c//' | xargs -P$H -n1 sh "$0" _comp
+xargs -P$H -L1 sh "$0" _una <<L
 audio audio
+sas sas
+tactil tactil
 campana campana
 escena escena base vuelo cuerpos sol transicion planetas mapa actitud carga mini piezas
 escena_mov escena movimiento

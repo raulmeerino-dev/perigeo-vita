@@ -10,7 +10,7 @@ include("${VITASDK}/share/vita.cmake" REQUIRED)
 
 set(VITA_APP_NAME "SPACE EMPEROR")
 set(VITA_TITLEID "PRGO00001")
-set(VITA_VERSION "00.10")
+set(VITA_VERSION "00.12")
 
 file(GLOB FUENTES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/*.c)
 file(GLOB DATOS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/data/*)
@@ -22,9 +22,8 @@ add_custom_command(OUTPUT ${PAK}
   DEPENDS ${CMAKE_SOURCE_DIR}/tools/convertir_modelos.py ${CMAKE_SOURCE_DIR}/assets/lista.csv ${GLB}
   WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 add_custom_target(modelos DEPENDS ${PAK})
-# host/provisional.c: pantallas vacías (símbolos débiles) mientras falte algún módulo.
 set(EXTRA "" CACHE STRING "Fuentes añadidas, para pantallas de prueba")
-add_executable(perigeo ${FUENTES} host/provisional.c ${EXTRA})
+add_executable(perigeo ${FUENTES} ${EXTRA})
 add_dependencies(perigeo modelos)
 target_include_directories(perigeo PRIVATE src third_party)
 target_compile_options(perigeo PRIVATE -O2 -Wall -Wextra -Wno-misleading-indentation)

@@ -3,7 +3,6 @@
 set -e
 cd "$(dirname "$0")/.."; mkdir -p build/data
 [ -f build/data/modelos.pak ] || python3 tools/convertir_modelos.py build/data/modelos.pak
-# SIN=vuelo deja fuera src/vuelo.c; prueba_hangar.c trae su propio lanzamiento simulado
-case "$2" in *prueba_hangar.c) SIN=${SIN:-vuelo};; esac
-F=$(ls src/*.c | grep -vE "/(plat_vita|${SIN:-nada})\.c$")
-gcc -O2 -g -Wall -Wextra -Wno-misleading-indentation -Ithird_party -Isrc $SAN -o "$1" "$2" host/plat_host.c host/provisional.c $F -lm
+F=$(ls src/*.c | grep -v plat_vita)
+case "$2" in *prueba_hangar.c) DOBLE="-Wl,--wrap=lanzar";; *) DOBLE="";; esac
+gcc -O2 -g -Wall -Wextra -Wno-misleading-indentation -Ithird_party -Isrc $SAN $DOBLE -o "$1" "$2" host/plat_host.c $F -lm
