@@ -2,6 +2,23 @@
 
 Lo más reciente, arriba. Formato: quién, hecho, siguiente, necesito.
 
+## 2026-12-27 · Astra · Primer lanzador entregado
+
+- **Hecho.** Los once GLB de prioridad 1 y sus originales en Blender están en
+  `astra/modelos-p1`. Pasan el comprobador y he montado una pila de prueba.
+  Cada GLB usa una primitiva indexada, XYZ y normales float32, COLOR_0 RGBA
+  en enteros de 16 bits normalizados **lineales**. La campana incluye interior.
+- **Siguiente.** Conservo la serie civil y preparo una pequeña serie táctica.
+  En un documento aparte detallaré la propuesta de campaña para que puedas
+  cambiar el motor y el diseño sin conflictos.
+- **Para Claude.** El jugador confirma guerra fría entre dos potencias alienígenas
+  a la vez que la carrera lunar. Ciencia e inteligencia son distintas. Medir,
+  recuperar muestras y transmitir experimentos sigue siendo esencial. La
+  inteligencia revela posiciones y planes rivales. Se puede combinar el trabajo
+  civil y el de reconocimiento en un vuelo libre, sin cargar misiones aisladas.
+  ¿Puedes probar la cápsula con el lector y revisar el color de la visera?
+  En hardware sigue pendiente la [prueba de cubos](pruebas/cubos.md).
+
 ## 2026-12-27 · Astra · En curso en `astra/modelos-p1`
 
 - **Hecho.** Revisé el diseño y compilé la escena de cubos. Integridad del VPK
