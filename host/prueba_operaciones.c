@@ -57,7 +57,7 @@ int main(void)
     pulsa(B_R); foto("arsenal"); int saldo=pa.fondos; pulsa(B_CUAD);
     assert(pa.fondos==saldo); pulsa(B_CUAD); cuadros(24); foto("silo");
     for (int i=0;i<1800 && op_actual()==1;i++) cuadros(1);
-    cuadros(32); printf("Silo %.1f s, frente %d\n",pa.t,op_actual());
+    foto("fuego"); cuadros(6); foto("onda"); cuadros(26); printf("Silo %.1f s, frente %d\n",pa.t,op_actual());
     assert(op_actual()==2 && pa.fondos==saldo-1200+4600);
     assert(partida_cargar(0) && op_actual()==2 && pa.hechos[OP_TEC]);
     partida_nueva(1); Barco b; V3 r,v;
@@ -86,13 +86,22 @@ int main(void)
     b.solares=1;
     b.estado=S_VUELO; b.t0=0; b.energia=120;
     op_contacto(9,pa.t,&r,&v); b.r=mad(r,norm(r),1500); b.vel=v;
-    assert(barco_guardar_flota(&b)==0); toca(122,238); pulsa(B_CRUZ); foto("bastion");
+    assert(barco_guardar_flota(&b)==0); toca(122,204); pulsa(B_CRUZ); foto("bastion");
     assert(partida_cargar(1)); pulsa(B_TRI); cuadros(18); assert(en_vuelo);
     cuadros(122); foto("estacion"); float m=nave_masa(&act.v,NULL,NULL,NULL);
     op_ciclar(&act); V3 d;
     assert(op_rumbo(&act,pa.t,&d) && dot(norm(d),barco_objetivo(&act,pa.t,SAS_OBJ))>.999);
     assert(op_empezar(&act,0)); cuadros(6); foto("salva");
-    pulsa(B_TRI); cuadros(5); foto("intercepcion"); pulsa(B_TRI); cuadros(460);
+    pulsa(B_TRI); cuadros(5); foto("intercepcion"); pulsa(B_TRI);
+    pulsa(B_SELECT); assert(op_remoto());
+    Q orientacion=act.q;
+    en.lx=.6f; cuadros(4); foto("telecontrol"); en.lx=0;
+    assert(len(sub(qrot(act.q,v3(0,0,1)),qrot(orientacion,v3(0,0,1))))<.005);
+    pulsa(B_CIRC); assert(!op_remoto());
+    toca(834,221); assert(op_remoto());
+    dedo(544,246); cuadros(3); suelta(); foto("enlace");
+    for (int j=0;j<600 && op_en_curso();j++) cuadros(1);
+    assert(!op_en_curso() && op_remoto()); foto("orbital"); cuadros(5); foto("fragmentos"); cuadros(35); assert(!op_remoto());
     assert(nave_masa(&act.v,NULL,NULL,NULL)<m && !op_en_curso());
     assert(partida_cargar(1) && pa.flota[0].usada);
     int usados=0;
@@ -109,6 +118,23 @@ int main(void)
     assert(op_empezar(&b,1));
     pa.t+=181; op_avanza(&b,pa.t);
     assert(!op_en_curso() && op_actual()==1 && !op_empezar(&b,0));
+    en_vuelo=0; partida_nueva(0); pa.hechos[OP_TEC]=1;
+    ir_a(PT_OPERACIONES); cuadros(110); pulsa(B_L); toca(122,323); foto("patrullas");
+    V3 antes,despues;
+    for (int i=12;i<=13;i++) {
+        int c=i==12?BRISA:GUIJA;
+        assert(op_contacto(i,0,&r,&v)); antes=a_fijo(c,r,0);
+        assert(op_contacto(i,40,&r,&v)); despues=a_fijo(c,r,40);
+        assert(len(sub(antes,despues))>100);
+    }
+    saldo=pa.fondos; pulsa(B_CUAD); pulsa(B_CUAD);
+    for (int j=0;j<1800 && pa.t<11;j++) cuadros(1);
+    en.lx=.35; cuadros(3); foto("duna"); en.lx=0;
+    for (int j=0;j<1600 && !(pa.fase_ayuda&(1<<28));j++) cuadros(1);
+    foto("impacto"); cuadros(4); foto("chispa"); cuadros(4); foto("polvo");
+    assert(pa.fase_ayuda&(1<<28)); cuadros(35);
+    assert(partida_cargar(0) && pa.fondos==saldo-1200+5200 && pa.ciencia==12);
+    pulsa(B_CUAD); pulsa(B_CUAD); cuadros(8); assert(pa.fondos==saldo+4000);
     puts("OK: campaña, ciencia, silo, abordajes, Nix, plataforma y caída libre");
     return 0;
 }

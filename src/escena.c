@@ -193,16 +193,53 @@ void nave_dib(const Nave *v, V3 pos, Q q, const Cam *c, Luz l, float gas, int pa
         for (int j = 0; j < b->n; j++) llama(c, &w, o->x + b->x[j] * C - b->y[j] * S, o->y + b->x[j] * S + b->y[j] * C, o->z + b->z, b->r[j], (b->r[j] * 5 + 1) * (.8f + 1.5f * e) * (s ? 1.5f : 1), vac, i * 4 + j, s, piezas[z].marcas & F_NUCLEAR); }
 }
 
+void escena_estela(const Cam *cam,const M4 *m)
+{
+    llama(cam,m,0,0,-1.18f,.12f,1.7f,.8f,9,0,0);
+}
+
 /* --- partículas y restos --- */
 static void nueva(V3 p, V3 v, float vida, float t0, float t1, u32 c0, u32 c1, int suma) { Part *q = &part[npart++ % LEN(part)]; q->p = p; q->v = v; q->edad = 0; q->vida = vida; q->t0 = t0; q->t1 = t1; memcpy(q->c0, &c0, 4); memcpy(q->c1, &c1, 4); q->suma = suma; }
 static V3 aire_v(int c, V3 r) { double w = cuerpos[c].giro; return v3(-w * r.y, w * r.x, 0); }
 static V3 azv(float s) { return v3((azarf(&sem) - .5f) * s, (azarf(&sem) - .5f) * s, (azarf(&sem) - .5f) * s); }
 static void explosion(V3 p, V3 v, float e) { for (int i = 0; i < 16; i++) nueva(add(p, azv(e)), add(v, azv(14 * e)), .5f + azarf(&sem) * .7f, e * .6f, e * 3.2f, 0xff80e0ffu, 0x002040e0u, 1); for (int i = 0; i < 12; i++) nueva(add(p, azv(e * 2)), add(v, azv(8 * e)), 1.4f + azarf(&sem) * 1.6f, e, e * 5, 0xc0404448u, 0x00505458u, 0); }
+/* Una sola reserva de partículas para destello, chispas y polvo.
+   En órbita los fragmentos conservan la velocidad del contacto. */
+void escena_impacto(int cuerpo,V3 p,V3 v,float e,int cerca)
+{
+    double h=len(p)-cuerpos[cuerpo].radio;
+    int tierra=h<12000;
+    int aire=densidad(cuerpo,h)>.0001;
+    V3 z=norm(p),x=norm(cross(v3(0,0,1),z)),y=cross(z,x);
+    nueva(p,v,.24f,e*1.5f,e*8,0xffffffffu,0x0053baffu,1);
+    for (int i=0;i<32;i++) {
+        V3 d=norm(azv(1));
+        if (tierra) d=mad(d,z,fmax(0,-1.7*dot(d,z)));
+        float vida=.28f+azarf(&sem)*.68f;
+        nueva(mad(p,d,e*.84),mad(v,d,e*(3+7*azarf(&sem))),vida,e*.63f,e*2.7f,
+            i%3?0xee337affu:0xff9be8ffu,0x00001bb9u,1);
+        float empuje=e*(8+14*azarf(&sem));
+        for (int j=0;j<3;j++)
+            nueva(p,mad(v,d,empuje*(1-j*.07)),vida*1.6f,e*(.35f-.08f*j),e*.04f,
+                j?0xfe3da3ffu:0xffd0ffffu,0x00105fffu,1);
+    }
+    if (tierra) for (int i=0;i<30;i++) {
+        float a=2*M_PI*i/30;
+        V3 d=mad(mul(x,cos(a)),y,sin(a));
+        nueva(mad(p,d,e),mad(mad(v,d,(11+azarf(&sem)*2)*e),z,e),1.25f,e*.8f,e*2.7f,
+            0xe499b3c9u,0x00748091u,0);
+    }
+    if (aire) for (int i=0;i<18;i++) {
+        nueva(add(p,azv(e*3)),add(mad(v,z,e*12),azv(e*16)),2+azarf(&sem),e,e*5,
+            0xdc343336u,0x00414145u,0);
+    }
+    if (cerca) sacudida=.72f;
+}
 void escena_reiniciar(void) { memset(part, 0, sizeof part); memset(restos, 0, sizeof restos); sacudida = 0; }
 void escena_eventos(const Barco *b, double t)
 {
     (void)t; for (int i = 0; i < neventos; i++) { Evento *e = &eventos[i];
-        if (e->tipo == EV_EXPLOTA) { explosion(e->pos, e->vel, e->v.n ? clampf(nave_ancho(&e->v) * .9f, .6f, 3) : 1.2f); sacudida = 1; }
+        if (e->tipo == EV_EXPLOTA) { escena_impacto(b->cuerpo,e->pos, e->vel, e->v.n ? clampf(nave_ancho(&e->v) * .9f, .6f, 3) : 1.2f,1); sacudida = 1; }
         if (e->tipo == EV_SEPARA && e->v.n) { Resto *r = &restos[0]; for (int k = 0; k < LEN(restos); k++) { if (!restos[k].usado) { r = &restos[k]; break; } if (restos[k].edad > r->edad) r = &restos[k]; } memset(r, 0, sizeof *r); r->usado = 1; r->cuerpo = b->cuerpo; r->n = e->v; r->masa = nave_masa(&e->v, NULL, NULL, NULL); r->area = nave_alto(&e->v) * nave_ancho(&e->v) * .7f; r->punta = nave_ancho(&e->v) * nave_ancho(&e->v) * .25f; r->p = e->pos; r->v = e->vel; r->q = e->q; r->w = add(e->w, azv(0.25f)); for (int k = 0; k < 3; k++) nueva(add(e->pos, azv(1.5f)), add(e->vel, azv(5)), .6f, .4f, 2, 0x90d0d4d8u, 0x00c0c4c8u, 0); }
         if (e->tipo == EV_AGUA) for (int k = 0; k < 14; k++) nueva(add(e->pos, azv(3)), add(mad(e->vel, norm(e->pos), 4 + 5 * azarf(&sem)), azv(6)), 1.2f, .5f, 2.4f, 0xb0fff4e8u, 0x00fff4e8u, 0);
     }
@@ -359,10 +396,17 @@ void escena_vuelo(const Barco *b, double t, Vista *vi, int precarga)
     V3 h = add(mul(es, cos(vi->giro)), mul(no, sin(vi->giro))), mira = norm(add(mul(h, cos(vi->alza)), mul(up, -sin(vi->alza)))); if (sacudida > 0) mira = norm(add(mira, azv(.018f * sacudida)));
     int servicio=b==&act && en_vuelo && (act.enlace || nexo_automatico());
     V3 foco=b==&act && eva_activa()?eva_foco():servicio?nexo_foco():b->r;
-    V3 pos = mad(foco, mira, -vi->dist); const Cuerpo *k = &cuerpos[c]; double alt = len(pos) - k->radio; if (alt < 9000 && hay_terreno(c)) { double s = suelo(c, a_fijo(c, norm(pos), t)) + 1.8; if (alt < s) { pos = mul(norm(pos), k->radio + s); alt = s; mira = norm(sub(foco, pos)); } }
-    float ce = clampf(vi->dist * .06f, .3f, 40); Cam lej = camara(pos, mira, up, .95f, .05f, 5000), cer = camara(pos, mira, up, .95f, ce, 290000);
+    float distancia=vi->dist;
+    V3 vertical=up;
+    int enlace=op_camara(b,&foco,&mira,&vertical,&distancia);
+    if (enlace) {
+        up=norm(foco); sol=dir_sol(c,foco,t);
+        if (fabs(dot(mira,vertical))>.9999) vertical=v3(0,0,1);
+    }
+    V3 pos = mad(foco, mira, -distancia); const Cuerpo *k = &cuerpos[c]; double alt = len(pos) - k->radio; if (alt < 9000 && hay_terreno(c)) { double s = suelo(c, a_fijo(c, norm(pos), t)) + 1.8; if (alt < s) { pos = mul(norm(pos), k->radio + s); alt = s; mira = norm(sub(foco, pos)); } }
+    float ce = clampf(distancia * .06f, .3f, 40); Cam lej = camara(pos, mira, vertical, .95f, .05f, 5000), cer = camara(pos, mira, vertical, .95f, ce, 290000);
     /* entre 36 y 52 km el terreno se funde sobre la esfera con textura */
-    float f = hay_terreno(c) ? 1 - suave(36000, 52000, alt) : 0; fondo(&lej, c, pos, t, sol, f < 1); Luz l = luz_de(c, b->r, sol);
+    float f = hay_terreno(c) ? 1 - suave(36000, 52000, alt) : 0; fondo(&lej, c, pos, t, sol, f < 1); Luz l = luz_de(c, enlace?foco:b->r, sol);
     if (alt < 80000) terreno_dib(&cer, c, pos, t, sol, precarga, f);
     if (c == BRISA && f > 0) { const Sol1 *s = sol_en(c, dot(up, sol)); float q = fmaxf(dot(up, sol), 0); plat_estado(0, 0, 0); nubes(&lej, mul(pos, -1), t, f * clampf((alt - 9000) / 20000, 0, 1), rgbaf(s->a[0] * 1.5f + s->s[0] * q, s->a[1] * 1.5f + s->s[1] * q, s->a[2] * 1.5f + s->s[2] * q, 0)); }
     plat_estado(1, 1, 0); if (c == BRISA && alt < 12000) { base_dib(&cer, pos, t, l); focos(&cer, pos, t, sol); }
@@ -375,7 +419,7 @@ void escena_vuelo(const Barco *b, double t, Vista *vi, int precarga)
             l.luz+=.41f*f;
         }
     }
-    if (b->estado != S_PERDIDA) { sombra(&cer, b, pos, t, sol); nave_dib(&b->v, sub(b->r, pos), b->q, &cer, l, b->empuje > 0 ? b->gas : 0, b->patas, b->solares, b->semi, clampf(densidad(c, len(b->r) - k->radio) / 1.225f, 0, 1), 0);
+    if (b->estado != S_PERDIDA && !(enlace && b==&act)) { sombra(&cer, b, pos, t, sol); nave_dib(&b->v, sub(b->r, pos), b->q, &cer, l, b->empuje > 0 ? b->gas : 0, b->patas, b->solares, b->semi, clampf(densidad(c, len(b->r) - k->radio) / 1.225f, 0, 1), 0);
         V3 vs = barco_vsup(b); double ve = len(vs), rho = densidad(c, len(b->r) - k->radio); if (ve > 900 && rho > 1e-5) { float q = clampf(sqrt(rho) * pow(ve / 1000, 3) * .32, 0, 1); if (q > .03f) plasma(&cer, b, pos, mul(vs, 1 / ve), q); } }
     for (int i = 0; i < NFLOTA; i++) if (pa.flota[i].usada && pa.flota[i].cuerpo == c) { Barco *o = &pa.flota[i]; if (o->estado == S_POSADA) barco_posado(o, t); V3 d = sub(o->r, pos); if (len(d) < 12000) nave_dib(&o->v, d, o->q, &cer, l, -1, o->patas, o->solares, 0, 0, 0); }
     for (int i = 0; i < LEN(restos); i++) if (restos[i].usado) { Resto *r = &restos[i]; nave_dib(&r->n, sub(r->p, pos), r->q, &cer, l, -1, 0, 0, 0, 1, 0); }
@@ -388,7 +432,7 @@ void escena_vuelo(const Barco *b, double t, Vista *vi, int precarga)
         }
     }
     eva_dib(b,&cer,pos,l,t);
-    if (en_vuelo && b==&act) op_escena(b,t,&cer,pos,l);
+    if ((en_vuelo && b==&act) || enlace) op_escena(b,t,&cer,pos,l);
     particulas(&cer, pos, clampf(l.luz + l.amb, 0, 1)); plat_estado(0, 0, 0);
 }
 void escena_base(double t, float fase, int foco)
@@ -442,6 +486,12 @@ static void mini(const Nave *v, const Modelo *o, int piloto, float x, float y, f
         malla_dib(o, &mm, &c, &l);
     }
     plat_estado(0, 0, 0);
+}
+void movil_mini(float x,float y,float tam,float giro)
+{
+    preparar();
+    int m=modelo("rover_tejon");
+    if (m>=0) mini(NULL,&modelos[m],0,x,y,tam,tam,giro);
 }
 void puesto_mini(float x,float y,float tam,float giro)
 {

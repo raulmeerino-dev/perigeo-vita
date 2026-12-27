@@ -1399,7 +1399,7 @@ void vuelo_cuadro(float dt)
 {
     static Barco buena; static double t_buena;
     if (!en_vuelo) { ir_a(PT_BASE); if (act.v.n) escena_vuelo(&act, pa.t, &vista, 0); d2_fin(); audio_vuelo(0, 1, 0, 0); return; }
-    if (act.estado != S_PERDIDA && !eva_activa()) tactil();
+    if (act.estado != S_PERDIDA && !eva_activa() && !op_remoto()) tactil();
     if (nexo_automatico() || act.enlace) { hud.rueda_tactil=hud.sas_pulsado=hud.dedo=0; }
     V3 e = v3(0, 0, 0); if (suelta_x && !(en.pul & B_CRUZ)) suelta_x = 0;
     if (en.nue & B_CRUZ && suelta_x) suelta_x = 0;
@@ -1412,7 +1412,10 @@ void vuelo_cuadro(float dt)
         if (!eva_activa()) {
         float *g = mapa ? &vmapa.giro : &vista.giro, *z = mapa ? &vmapa.alza : &vista.alza; *g += en.rx * dt * (mapa ? 2.2f : -2.4f); if (fabsf(*g) > 6.2832f) *g -= copysignf(6.2832f, *g); *z = clampf(*z + en.ry * dt * (mapa ? -1.6f : 1.6f), mapa ? -1.5f : -1.3f, 1.5f);
         }
-        if (guia) {
+        if (mandos && !mapa && menu==M_NO && (op_mando() || op_remoto())) {
+            nivel=0; meta=0; hud.pulsacion_select=hud.dedo=hud.sas_pulsado=0;
+        }
+        else if (guia) {
             if ((en.nue&(B_CIRC|B_CRUZ|B_CUAD|B_L|B_R|B_ABA)) ||
                 (!mapa && (fabs(en.lx)>.25 || fabs(en.ly)>.25 || hud.dedo)) ||
                 toque_breve(302,84,356,42)) {
@@ -1475,7 +1478,7 @@ void vuelo_cuadro(float dt)
             if (nexo_activo()) { nexo_mapa(); if (!act.nodo) nexo_hud(1); }
             else { op_mapa(&act,pa.t); if (!act.nodo) op_hud(&act,1); }
         }
-        avisos_dib(guia?132:74);
+        avisos_dib(ruta.fase?156:guia?132:74);
     }
     else {
         float q = fmaxf(3, nave_alto(&act.v) + nave_ancho(&act.v) * .5f + (act.semi > .3f && act.estado == S_VUELO ? 9 : 0)); if (act.estado != S_PERDIDA) tamano += (q - tamano) * clampf(dt * 1.6f, 0, 1); vista.dist = clampf(tamano * 2.5f * zoomf, 5, 4000);
@@ -1485,7 +1488,8 @@ void vuelo_cuadro(float dt)
         cam.alza = clampf(vista.alza + .84f*horizonte, -1.5f, 1.5f);
         cam.dist = fmaxf(5, vista.dist * .9f);
         escena_vuelo(&act, pa.t, &cam, primero); d2_fin();
-        if (act.estado != S_PERDIDA) {
+        if (op_remoto() && act.estado!=S_PERDIDA) op_pantalla();
+        else if (act.estado != S_PERDIDA) {
             instrumentos(&o, dt);
             if (!rueda_abierta() && !menu && !hud.detalle && !act.nodo) {
                 if (nexo_activo()) nexo_hud(0); else op_hud(&act,0);
@@ -1494,7 +1498,7 @@ void vuelo_cuadro(float dt)
             else { alertas(dt); if (!hud.detalle && menu == M_NO) consejos(&o, dt); if (menu == M_ACCIONES) menu_acciones(1); }
             if (recuperable() && menu == M_NO) { rect(360, 300, 240, 36, CORAL_); texto(T_NOR, 480, 305, 0xff1a1008u, CEN, "{O} Recuperar la nave"); }
         }
-        avisos_dib(guia?132:74); primero = 0;
+        avisos_dib(ruta.fase?156:guia?132:74); primero = 0;
     }
     if (guia && menu==M_NO) {
         if (ruta.fase) {
