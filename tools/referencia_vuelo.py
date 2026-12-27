@@ -1,4 +1,4 @@
-"""Casos de control de vuelo para PERIGEO. Unidades SI, sin dependencias.
+"""Casos de control de vuelo para Space Emperor. Unidades SI, sin dependencias.
 
 python3 tools/referencia_vuelo.py
 python3 tools/referencia_vuelo.py --json

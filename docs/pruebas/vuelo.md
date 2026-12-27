@@ -1,7 +1,7 @@
-# Referencia de vuelo para PERIGEO
+# Referencia de vuelo para Space Emperor
 
 Usar metros, segundos, kilogramos y coordenadas planetocéntricas inerciales.
-Brisa tiene un radio de 400 000 m y g superficial de 9,80665 m/s² según el diseño.
+Talos tiene un radio de 400 000 m y g superficial de 9,80665 m/s² según el diseño.
 Para estos controles esféricos sin rotación, μ = gR² = 1,569064 × 10¹² m³/s².
 El mapa muestra alturas sobre la superficie. La gravedad emplea la distancia al
 centro. Los casos de vacío aíslan el empuje del arrastre y de la gravedad.
@@ -34,7 +34,7 @@ en C recorre 21 ajustes y verifica también una vuelta de cada cuerpo orbital.
 | Aceleración del tiempo | Comparar el mismo instante en vuelo normal y acelerado. Detener o reducir la aceleración al entrar en la atmósfera o cambiar de esfera de influencia. |
 | Motor en vacío | 2400 kg al empezar, 1800 kg al terminar, 30 kN e impulso específico de 300 s. Esperar 846,359 m/s de delta v en 58,840 s. Agotar el depósito dentro del último paso sin volver negativa la masa. |
 | Desacoplamiento | En un eje, 900 y 300 kg a 1700 m/s, separación relativa de 2 m/s. Tras el impulso deben quedar a 1700,5 y 1698,5 m/s, conservando el momento total. |
-| Entrada y contacto | Sin atmósfera no debe haber arrastre ni frenado con paracaídas. En Brisa comprobar calentamiento y carga dinámica según velocidad relativa al aire. Comparar una toma suave, una aleta rota y un choque destructivo. |
+| Entrada y contacto | Sin atmósfera no debe haber arrastre ni frenado con paracaídas. En Talos comprobar calentamiento y carga dinámica según velocidad relativa al aire. Comparar una toma suave, una aleta rota y un choque destructivo. |
 | Explosión | Resolver daños por pieza y estado de los depósitos. La pérdida de un panel no debería detonar la nave entera. Conservar movimiento de fragmentos grandes. En aire, humo que se dispersa. En vacío, destello breve, expansión libre y telemetría de cabina, sin humo suspendido ni sonido exterior. |
 
 Para la órbita, registrar error de posición y velocidad, energía específica y momento
@@ -42,7 +42,7 @@ angular antes y después de varias vueltas. Probar también el guardado y la car
 a mitad de una vuelta. Usar precisión doble para el estado orbital y restar la
 posición de la cámara antes de convertir la geometría cercana a float.
 
-La escala de Brisa es propia del juego. Los controles se basan en los principios
+La escala de Talos es propia del juego. Los controles se basan en los principios
 de [mecánica orbital](https://science.nasa.gov/learn/basics-of-space-flight/chapter3-3/),
 [órbitas planetarias](https://science.nasa.gov/learn/basics-of-space-flight/chapter5-1/)
 y la [ecuación ideal del cohete](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/ideal-rocket-equation/)

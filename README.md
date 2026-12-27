@@ -1,4 +1,4 @@
-# PERIGEO (nombre provisional)
+# Space Emperor
 
 Simulador espacial 3D original para PS Vita. Construyes cohetes, los pilotas con
 física orbital y amplías tu programa espacial investigando.

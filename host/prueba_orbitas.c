@@ -20,17 +20,17 @@ int main(void)
     for (int i = 0; i < 40000; i++) { V3 g = mul(R, -mu / pow(len(R), 3)); W = mad(W, g, h / 2); R = mad(R, W, h); g = mul(R, -mu / pow(len(R), 3)); W = mad(W, g, h / 2); }
     kepler(mu, r, v, 2000, &a, &b); ver(len(sub(a, R)) < 5, "Kepler frente a integración (m)", len(sub(a, R)));
     Orbita o = orbita(mu, r, v); kepler(mu, r, v, o.tpe, &a, &b); ver(fabs(len(a) - o.pe) < 1, "tiempo al periapsis (m)", len(a) - o.pe);
-    /* transferencia a Guija: buscar la ventana barriendo la fase */
+    /* transferencia a Nix: buscar la ventana barriendo la fase */
     double r0 = 4.7e5, ag = cuerpos[GUIJA].a, dv = sqrt(2 * mu * (1 / r0 - 1 / (r0 + ag))); int hay = 0; Tramo tr[4]; int nt = 0;
     for (int i = 0; i < 360 && !hay; i++) { double f = i * M_PI / 180; nt = trayectoria(BRISA, v3(r0 * cos(f), r0 * sin(f), 0), v3(-dv * sin(f), dv * cos(f), 0), 0, tr, 4); if (tr[0].fin == FIN_ENCUENTRO && tr[0].destino == GUIJA) hay = 1; }
-    ver(hay, "encuentro con Guija hallado, tramos", nt);
+    ver(hay, "encuentro con Nix hallado, tramos", nt);
     if (hay) {
         int c = BRISA; V3 p = tr[0].r, q = tr[0].v; double t = 0, paso = 20; int ok = 0;
         while (t < tr[0].t1 + 100) { kepler(cuerpos[c].mu, p, q, paso, &p, &q); t += paso; if (cambiar_soi(&c, &p, &q, t)) { ok = c == GUIJA; break; } }
         ver(ok && fabs(t - tr[0].t1) < 60, "el vuelo entra cuando dice la predicción (s)", t - tr[0].t1);
         ver(tr[1].fin == FIN_ESCAPE || tr[1].fin == FIN_IMPACTO, "segundo tramo coherente", tr[1].fin);
     }
-    double vo = sqrt(cuerpos[LUMBRE].mu / cuerpos[BRISA].a); ver(vo > 5000 && vo < 12000, "velocidad orbital de Brisa", vo);
+    double vo = sqrt(cuerpos[LUMBRE].mu / cuerpos[BRISA].a); ver(vo > 5000 && vo < 12000, "velocidad orbital de Talos", vo);
     for (int c = 0; c < NCUERPOS; c++) {
         double lo = 1e9, hi = -1e9; int agua = 0; for (int i = 0; i < 20000; i++) { V3 n = norm(v3(azarf(&s) - .5, azarf(&s) - .5, azarf(&s) - .5)); double z = altura(c, n); if (z < lo) lo = z; if (z > hi) hi = z; agua += z < 0; }
         printf("    %-9s soi %.3g m  alturas %.0f..%.0f  <0: %.0f%%\n", cuerpos[c].nombre, cuerpos[c].soi, lo, hi, agua / 200.0);
