@@ -10,4 +10,5 @@ V3 eva_foco(void);
 Vista eva_camara(void);
 void eva_dib(const Barco *b,const Cam *cam,V3 pos,Luz luz,double t);
 void eva_hud(void);
+void eva_mapa(int cuerpo);
 #endif

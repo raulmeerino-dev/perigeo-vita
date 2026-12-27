@@ -135,6 +135,13 @@ static void montar(int tipo)
     }
     aviso(ORO_,"Límite de módulos de superficie");
 }
+static int alimentado(V3 u,double limite)
+{
+    int i=cerca(EX_SOL,u,limite);
+    if (i<0) return 0;
+    V3 rayos=norm(mul(cuerpo_abs(act.cuerpo,pa.t),-1));
+    return dot(a_inercial(act.cuerpo,pa.puestos[i].suelo,pa.t),rayos)>0;
+}
 static void campo(void)
 {
     const char *op[]={"Montar rover Tejón","Montar laboratorio","Montar generador","Tomar muestra","Analizar en laboratorio"};
@@ -154,6 +161,7 @@ static void campo(void)
     Puesto *p=pa.puestos+lab;
     if (p->analizado) { aviso(ORO_,"Estudio ya completado"); return; }
     if (cerca(EX_SOL,p->suelo,16)<0) { aviso(ORO_,"Monta un generador a menos de 16 m"); return; }
+    if (!alimentado(p->suelo,16)) { aviso(ORO_,"Espera a que amanezca"); return; }
     for (int i=0;i<act.nexp;i++) if (act.dat[i].exp==1 && act.dat[i].cuerpo==act.cuerpo && !(act.enviados>>i&1)) {
         p->analizado=1; pa.ciencia+=act.cuerpo==GUIJA?35:10;
         act.enviados|=1u<<i;
@@ -199,7 +207,7 @@ static void superficie(float dt)
         v+=(fuerza-g*clampd(pendiente,-.6,.6)-.012*v*fabs(v))*dt;
         double freno=dt*((en.pul&B_CUAD)?6:.14);
         e.velocidad=clampd(copysign(fmax(0,fabs(v)-freno),v),-5,13);
-        p->bateria=clampf(p->bateria-dt*(fabs(fuerza)*.15+.022)+(cerca(EX_SOL,e.u,12)>=0?dt*9:0),0,100);
+        p->bateria=clampf(p->bateria-dt*(fabs(fuerza)*.15+.022)+(alimentado(e.u,12)?dt*9:0),0,100);
         p->rumbo=e.rumbo;
     }
     V3 u=norm(mad(e.u,dir,e.velocidad*dt/radio()));
@@ -309,6 +317,23 @@ void eva_dib(const Barco *b,const Cam *cam,V3 pos,Luz luz,double t)
     else modelo_dib(id,&m,cam,&luz);
     if (e.espacio) proyecta(cam,sub(mad(mad(pie,x,-.15),up,.34),pos),&cx,&cy);
     visible=proyecta(cam,sub(e.espacio?puerta():act.r,pos),&mx,&my);
+}
+/* El laboratorio sirve de referencia para volver con otra expedición. */
+void eva_mapa(int cuerpo)
+{
+    float xs[NPUESTOS],ys[NPUESTOS]; int n=0;
+    for (int i=0;i<NPUESTOS;i++) {
+        const Puesto *p=pa.puestos+i;
+        if (p->tipo!=EX_LAB || p->cuerpo!=cuerpo) continue;
+        float x,y;
+        if (!mapa_punto(cuerpo,pisar(cuerpo,p->suelo,pa.t),&x,&y) || y<78 || y>480) continue;
+        int tapado=0;
+        for (int k=0;k<n;k++) if (fabsf(xs[k]-x)<102 && fabsf(ys[k]-y)<42) tapado=1;
+        if (tapado) continue;
+        xs[n]=x; ys[n++]=y;
+        marco(x-6,y-6,12,12,2,TURQ_);
+        texto(T_PEQ,clampf(x,68,892),y-32,TURQ_,CEN,"Refugio %d",i+1);
+    }
 }
 void eva_hud(void)
 {
