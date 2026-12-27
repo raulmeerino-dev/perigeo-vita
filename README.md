@@ -8,12 +8,13 @@ piezas, los pilotos (gatos alienígenas con casco), los textos, la música y el 
 
 El repositorio y la carpeta de partidas conservan el nombre antiguo, `perigeo`.
 
-## Versión 0.14 en desarrollo
+## Versión 0.15 en desarrollo
 
-La 0.14 incluye piloto automático, rebobinado, puertos Nexo y Programa Faros.
+La 0.15 añade el vuelo automático de Talos a Nix, la cámara del Azor,
+dos patrullas móviles y explosiones en el escenario 3D.
 Se ha probado con el ejecutable de PC y empaquetado con VitaSDK.
 Falta comprobar reposo, batería, rendimiento y memoria en una PS Vita física.
-Se admiten partidas normales de 0.11, 0.12 y 0.13. Antes de actualizar, copia
+Se admiten partidas normales de 0.11 a 0.14. Antes de actualizar, copia
 la carpeta completa de partidas `ux0:data/perigeo/`.
 
 ## Instalar en la consola
@@ -83,6 +84,31 @@ La consola puede entrar en reposo según sus ajustes. Al recibir el aviso de
 suspensión se interrumpen dibujo y mezcla de audio. Al despertar, el vuelo
 queda en pausa a velocidad normal. Usa el guardado rápido antes de cerrar el juego.
 
+### Llévame a Nix
+
+1. Pon la nave en órbita baja de Talos. Puedes usar **Golondrina** en modo libre.
+   Intenta que el Ap y el Pe queden entre 70 y 85 km. Reserva la etapa superior
+   con su motor líquido activado y corta la potencia con dos toques de L.
+2. Guarda el vuelo con **START y □**. Si tienes una maniobra pendiente,
+   ejecútala o bórrala en el mapa.
+3. Pulsa **START y △**, sube una fila desde la primera opción y elige
+   **Llévame a Nix** con X. También se puede tocar la última fila.
+   La primera cifra estima los m/s necesarios con margen y la segunda
+   indica los disponibles en la etapa. Por ejemplo, la Golondrina de prueba
+   tenía unos 2321 m/s disponibles al salir de Talos.
+4. El piloto corrige la inclinación si hace falta, espera la ventana de salida
+   y ejecuta el encendido. Recalcula la trayectoria, ajusta el paso por Nix,
+   frena para entrar en órbita y después inicia el descenso. Despliega los
+   paneles y las patas si la nave los lleva. △ permite consultar el mapa.
+   **O cancela el viaje y corta la potencia.** START pausa el vuelo.
+
+La orden está pensada para una sola etapa con suficiente combustible y empuje.
+La órbita inicial admite excentricidad hasta 0,22, Pe desde 50,5 km y Ap hasta
+1500 km. Monta paneles y batería en las sondas. El cálculo de consumo es una
+estimación. Un vehículo inestable o una pendiente pueden complicar el aterrizaje.
+El piloto no elige una zona llana ni prepara el regreso. Una carga rápida
+restaura la nave con el piloto automático desactivado. Guarda antes de salir.
+
 ### Piloto automático
 
 Con un motor líquido ya activado y combustible, pulsa **START y △**.
@@ -93,8 +119,8 @@ El piloto utiliza el SAS y los motores que llevas. Las etapas las separas tú.
   impulso del nodo que aceptaste en el mapa.
 - **Entrar en órbita** calcula y ejecuta la circularización. En un ascenso con
   apogeo seguro utiliza el Ap. Si la trayectoria ya entra en la esfera de otro
-  astro, muestra su nombre y frena en el Pe. Para ir a Nix primero debes
-  preparar el encuentro. Borra cualquier nodo pendiente si prefieres esta orden.
+  astro, muestra su nombre y frena en el Pe. Para que prepare también
+  el encuentro con Nix y el alunizaje, elige «Llévame a Nix».
 - **Frenar 50 m/s** aplica un impulso retrógrado usando la referencia de velocidad
   seleccionada. Puedes repetirlo. La gravedad sigue actuando.
 - **Aterrizar** regula el descenso final bajo 12 km, compensa la deriva y despliega
@@ -225,8 +251,17 @@ automática, de superficie y orbital. El SAS controla la orientación.
   Vigía, Cernícalo, Gavilán y Argos si hay espacio en tu colección.
 - Para empezar, lanza Vigía y usa **○ Acciones → Reconocer con Lince** por encima
   de 5 km y con visibilidad sobre Nimbo. Investiga Control Azor. En Arsenal, selecciona
-  el frente o un objetivo opcional. ✕ fija el contacto de vuelo. Para los dos puestos
-  cercanos de Talos, □ permite lanzar desde la base tras confirmar el coste.
+  el frente o un objetivo opcional. ✕ fija el contacto de vuelo. Para contactos cercanos
+  en la superficie de Talos, □ permite lanzar desde la base tras confirmar el coste.
+- **Caravana Duna** recorre Talos y **Columna Ópalo** patrulla Nix. El mapa
+  señala su recorrido previsto. La campaña recuerda qué patrullas se han
+  neutralizado. Cada recompensa se cobra una vez.
+- **Telecontrol**. Tras disparar un Azor desde una nave, pulsa SELECT o toca
+  el panel del contacto para ver la cámara del misil. El stick izquierdo o el
+  dedo en la zona central desvían el vuelo. Suelta para recuperar la asistencia.
+  O o SELECT devuelven el control a tu nave. La carga de caída libre carece de
+  telecontrol. En el silo el enlace se abre tras los primeros diez segundos
+  simulados. El guiado del Azor es una asistencia simplificada del juego.
 - Construye tu propia plataforma con Mirlo, batería, antena, paneles y al menos un
   grupo Azor. Conserva estas piezas al separar el lanzador. Investiga Intercepción
   orbital. Una vez en órbita estable, despliega los paneles y corta el motor.

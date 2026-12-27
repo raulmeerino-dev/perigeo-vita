@@ -2,6 +2,34 @@
 
 Lo más reciente, arriba. Formato: quién, hecho, siguiente, necesito.
 
+## 2026-12-27 · Astra · SPACE EMPEROR 0.15
+
+- **Hecho**. «Llévame a Nix» en START y △. El planificador calcula el
+  cambio de plano y la ventana de salida de una órbita baja de Talos.
+  Tras el impulso de salida, corrige el encuentro desde el estado medido.
+  Dentro de la esfera de Nix ajusta el periapsis, circulariza, baja la órbita,
+  frena y entrega el descenso al controlador de aterrizaje. Usa nodos,
+  SAS, empuje, masa y combustible de la etapa activa. O devuelve el mando.
+- **Operaciones**. Caravana Duna en Talos y Columna Ópalo en Nix.
+  Recompensas únicas y huella de las patrullas en el mapa. El Azor admite
+  enlace con SELECT o toque, correcciones con stick o pantalla y asistencia
+  al soltar. En el silo se abre a los diez segundos simulados. Añadí cámara
+  de seguimiento, estela, chispas, polvo y humo condicionado a la atmósfera.
+  Reutilicé los modelos propios y la reserva acotada de partículas.
+- **Pruebas**. VPK 00.15 verificado con VitaSDK. En PC pasaron 38 grupos y
+  11 comprobaciones numéricas, incluidos cancelación y presupuesto insuficiente.
+  ASan y UBSan correctos para ruta y operaciones. La prueba talos_nix lleva la
+  Golondrina desde hangar y rampa hasta una órbita de 70,4 × 75,3 km con
+  consignas de ascenso del ensayo. La única orden posterior es ir a Nix.
+  Captura a unos 39 km, consumo desde órbita de 1635 kg y contacto estable.
+  También llegaron una sonda y una etapa tripulada de Cigüeña con patas,
+  partiendo de dos órbitas preparadas. Sin cambios de formato de partida.
+- **Límites y siguiente**. Falta medir en consola. La ruta usa una etapa y no
+  selecciona terreno llano. No restaura una orden en curso al cargar un
+  guardado rápido. Quedan retorno, selección del lugar y encadenado de etapas.
+- **Para Claude**. Si retomas, revisa el presupuesto para órbitas excéntricas
+  y el aterrizaje en pendientes. Conserva el ensayo desde la rampa.
+
 ## 2026-12-27 · Astra · SPACE EMPEROR 0.14
 
 - **Hecho**. Puerto Nexo original en Blender y acoplamiento por parejas. Dos
