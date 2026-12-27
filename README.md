@@ -40,7 +40,7 @@ Puedes cambiar de pestaña con L y R o tocar su nombre.
 | Stick derecho | Girar la cámara | Girar el mapa | Girar y acercar la cámara |
 | Cruceta | ◄ ► alabeo, ▲ ▼ velocidad del tiempo | ▲ ▼ velocidad del tiempo | Elegir pieza |
 | X | Siguiente etapa | Avanzar hasta un punto | Poner la pieza |
-| □ | Toque para alternar SAS, mantener para elegir rumbo | Crear o cambiar una maniobra | Quitar la pieza |
+| □ | Toque para cambiar de modo SAS, mantener para elegir rumbo | Crear o cambiar una maniobra | Quitar la pieza |
 | △ | Mapa | Volver a la nave | Opciones y planos |
 | O | Acciones: ciencia, patas, paneles… | Volver a la nave | Salir |
 | L y R | Menos y más potencia | Cambiar el centro | Deshacer y rehacer |
@@ -78,17 +78,20 @@ automática, de superficie y orbital. El SAS controla la orientación.
 2. Toca la órbita azul o pulsa □. El reloj se detiene durante la edición.
    Arrastra sobre la trayectoria para elegir el instante. Con botones, usa
    ▲ ▼ para elegir tiempo o eje y ◄ ► para modificar el valor. Mantén L
-   para ajustar de diez en diez o R de cien en cien.
+   para cambios finos o R para cambios grandes.
 3. Arrastra los signos + y − de los tres ejes. La línea naranja discontinua
    muestra la predicción tras el impulso ideal. SELECT calcula el cambio
    de velocidad para circularizar en ese punto. El panel muestra los
-   ápsides, inclinación, delta-v y una estimación a máxima potencia.
-4. X confirma, O cancela y □ borra el nodo. En el mapa, X avanza hasta
-   15 segundos antes del nodo. Para encendidos largos deja suficiente
-   margen y vuelve antes con △. Enciende con R y corta con L mientras
-   observas el impulso pendiente. Dos pulsaciones rápidas dan potencia
-   máxima o cortan los motores regulables.
-5. START abre la pausa. Puedes guardar un vuelo y retomarlo desde Seguimiento.
+   ápsides, inclinación, delta-v y duración estimada del encendido.
+4. Con un eje o el tiempo seleccionado, X confirma y orienta la nave.
+   O cancela los cambios. Para eliminar el nodo elige «Borrar la maniobra».
+   En el mapa, pulsa X y elige «Maniobra» para avanzar hasta unos 15 s antes
+   de empezar el encendido. Vuelve con △. Comprueba el rumbo y enciende
+   con R cuando lo indique el panel. El juego reduce el empuje y corta
+   al terminar. Dos pulsaciones rápidas de R dan potencia máxima y dos
+   de L cortan los motores regulables.
+5. START abre la pausa. «Volver al centro espacial» guarda el vuelo
+   cuando es seguro dejarlo. Puedes retomarlo desde Seguimiento.
    En Talos, tras aterrizar, usa O y elige «Recuperar nave» para entregar datos.
 
 ## Compilar

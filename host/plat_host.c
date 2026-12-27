@@ -92,4 +92,6 @@ void *plat_leer(const char *nombre, int *n)
 }
 int plat_guardar(const char *nombre, const void *d, int n) { char r[256]; mkdir("build", 0777); snprintf(r, sizeof r, "build/%s", nombre); FILE *f = fopen(r, "wb"); if (!f) return 0; int k = fwrite(d, 1, n, f); fclose(f); return k == n; }
 int plat_cargar(const char *nombre, void *d, int n) { char r[256]; snprintf(r, sizeof r, "build/%s", nombre); FILE *f = fopen(r, "rb"); if (!f) return 0; int k = fread(d, 1, n, f); fclose(f); return k; }
-void host_limpia(void) { cu = 0; host_tris = 0; host_dib = 0; for (int i = 0; i < ANCHO * ALTO; i++) { fb[i] = 0xff000000; zb[i] = 1; } plat_estado(0, 0, 0); }
+u32 host_fondo = 0xff000000u; /* para detectar lo que nadie pinta */
+void host_limpia(void) { cu = 0; host_tris = 0; host_dib = 0; if (!host_sin_dibujo) for (int i = 0; i < ANCHO * ALTO; i++) { fb[i] = host_fondo; zb[i] = 1; } plat_estado(0, 0, 0); }
+const u32 *host_pixeles(void) { return fb; }

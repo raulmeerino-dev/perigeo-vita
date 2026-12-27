@@ -18,6 +18,8 @@ enum { P_GORRION, P_ALBATROS, P_GARZA, P_MIRLO, P_PARA, P_NARIZ, P_S1, P_S2, P_S
        P_ALETA, P_ALETAM, P_LPET, P_LTRU, P_LGEM, P_PATA, P_PARAL, P_SOLAR, P_BAT, P_ANT, P_TERMO, P_BARO, P_MAGNE, P_SISMO, NPIEZAS };
 extern const Pieza piezas[NPIEZAS];
 #define MAXP 24
+#define PARA_V 450.0  /* un paracaídas se rasga por encima de esta velocidad... */
+#define PARA_Q 6000.0 /* ...si además la presión dinámica (Pa) es mayor que esta */
 enum { E_ENC = 1, E_ABIERTO = 2, E_LENC = 4, E_LABIERTO = 8 };
 /* Cero interno conserva el ajuste de fábrica en planos inicializados a cero. */
 static inline u8 sep_ajuste(int pct) { return pct < 0 ? 1 : pct > 100 ? 101 : pct + 1; }
@@ -26,6 +28,8 @@ typedef struct { u8 p, lat[2], nlat[2], est, sep; float comb, lcomb, temp, abla;
 typedef struct { int n; Hueco h[MAXP]; } Nave;                                      /* de arriba abajo */
 typedef struct { char nombre[24]; int n; struct { u8 p, lat[2], nlat[2], sep; } h[MAXP]; } Plano;
 
+double sep_impulso(const Nave *v, int i);                          /* kN·s del desacoplador i con su ajuste */
+double sep_velocidad(const Nave *v, int i);                        /* m/s con los que se alejan las dos partes */
 void nave_de_plano(Nave *v, const Plano *p);
 int plano_precio(const Plano *p);
 float nave_masa(const Nave *v, float *com, float *it, float *ia); /* t; centro desde la base; inercias t·m² */
@@ -49,7 +53,7 @@ typedef struct {
     V3 r, vel, w; Q q; V3 rf; Q qf;                       /* rf, qf: posición y giro fijos al suelo si está posada */
     float gas, energia; int patas, solares, precio, tripu; u8 piloto[4]; int sas; Q qsas;
     u32 hitos;                                            /* bits: por cuerpo, ha pasado / orbitado / posado */
-    int nexp; struct { u8 exp, cuerpo, sit, zona; float valor; } dat[24];
+    int nexp; struct { u8 exp, cuerpo, sit, zona; float valor; } dat[24]; u32 enviados; /* bit i: dat[i] ya se transmitió y valor es lo que falta por cobrar al volver */
     int nodo; double nodo_t; V3 nodo_dv, nodo_resto; int nodo_inic; /* dv: progrado, normal, radial */
     /* telemetría */
     float g, qdin, mach, empuje, alerta; float semi;      /* semi: apertura del paracaídas 0..1 */

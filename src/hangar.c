@@ -127,8 +127,7 @@ float hangar_vel_separa(int i)
     if (i < 1) return 0;
     Nave v = cu.v; int b = fin_tramo(i); const Pieza *m = PZ(b);
     for (int k = i; k <= b; k++) { if (m->empuje > 0 && (m->marcas & F_SOLIDO ? k == b : !(PZ(k)->marcas & F_SOLIDO))) v.h[k].comb = 0; if (v.h[k].lat[0] && piezas[v.h[k].lat[0] - 1].empuje > 0) v.h[k].nlat[0] = 0; }
-    v.n = b + 1; float m0 = nave_masa(&v, NULL, NULL, NULL); v.n = i; float m1 = nave_masa(&v, NULL, NULL, NULL), im = (P->h[i].p == P_SEPM ? 3.6f : .9f) * sep_porcentaje(P->h[i].sep) / 100;
-    return im / m1 + im / (m0 - m1);
+    v.n = b + 1; return sep_velocidad(&v, i);
 }
 static float orbitar(void) { const Cuerpo *c = &cuerpos[BRISA]; return ceilf((sqrt(c->mu / (c->radio + 1.4 * c->atm)) + .023 * c->atm) / 100) * 100; } /* con pérdidas típicas de ascenso */
 static void calcula(void)
@@ -150,7 +149,7 @@ static void calcula(void)
         Etapa *e = &cu.e[i]; int b = fin_tramo(e->desde), con = !i || cu.e[i - 1].desde != e->desde; const Pieza *m = PZ(b); float f = 0, f0 = 0, comb = 0;
         for (int k = e->desde; k <= b; k++) { if (!(PZ(k)->marcas & F_SOLIDO)) comb += PZ(k)->comb; int l = P->h[k].lat[0]; if (con && l && piezas[l - 1].empuje > 0) { f += piezas[l - 1].empuje * P->h[k].nlat[0]; f0 += piezas[l - 1].empuje * P->h[k].nlat[0] * piezas[l - 1].isp0 / piezas[l - 1].isp; } }
         if (m->empuje > 0 && (m->marcas & F_SOLIDO || comb > 0)) { f += m->empuje; f0 += m->empuje * m->isp0 / m->isp; }
-        float r = f > 0 ? f0 / f : 1; cu.mar[i] = e->dv * r; cu.ep[i] = r > 0 ? e->twr / r * (1 + (r - 1) * pr) : e->twr; cu.dv += e->dv; cu.dvmar += cu.mar[i];
+        float r = f > 0 ? f0 / f : 1; cu.mar[i] = e->dv0; cu.ep[i] = r > 0 ? e->twr / r * (1 + (r - 1) * pr) : e->twr; cu.dv += e->dv; cu.dvmar += cu.mar[i];
         if (!i) tierra = ref == BRISA ? e->twr : e->twr * g * cuerpos[BRISA].radio * cuerpos[BRISA].radio / cuerpos[BRISA].mu;
     }
     if (!P->n) return;

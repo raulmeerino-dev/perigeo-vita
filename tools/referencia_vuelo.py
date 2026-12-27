@@ -75,7 +75,7 @@ def referencias():
     rp,ra = R+65_000,R+210_000
     a = (rp+ra)/2
     # Estado inicial para el caso de separación. Ambas partes se mueven
-    # a 1700 m/s, masas de 900 y 300 kg, velocidad de separación de 2 m/s.
+    # a 1700 m/s, masas de 900 y 300 kg. Al 50 % el desacoplador S da 1,2 kN·s a cada parte.
     return {
         "mu_brisa_m3_s2": MU,
         "circular_80km_velocidad_m_s": vc,
@@ -86,8 +86,8 @@ def referencias():
         "elipse_65_210km_medio_periodo_s": math.pi*math.sqrt(a**3/MU),
         "yunque_delta_v_m_s": 312*G0*math.log(3270/2270),
         "yunque_duracion_s": 1000*312*G0/215_000,
-        "separacion_900kg_m_s": 1700+2*300/1200,
-        "separacion_300kg_m_s": 1700-2*900/1200,
+        "separacion_900kg_m_s": 1700+1200/900,
+        "separacion_300kg_m_s": 1700-1200/300,
     }
 
 

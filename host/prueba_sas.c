@@ -50,20 +50,21 @@ int main(void)
     ir_a(PT_HANGAR); cuadros(18); pulsa(B_START); cuadros(18);
     assert(en_vuelo);
     const Cuerpo *c = &cuerpos[BRISA];
-    foto("rampa"); pulsa(B_CRUZ); pulsa(B_ARR); pulsa(B_ARR);
+    foto("rampa"); pulsa(B_CRUZ); pulsa(B_R); pulsa(B_R); pulsa(B_ARR); pulsa(B_ARR);
     int espacio = 0;
-    while (pa.t < 500 && act.estado == S_VUELO) {
+    double t0=pa.t;
+    while (pa.t-t0 < 500 && act.estado == S_VUELO) {
         double h = len(act.r) - c->radio;
         apunta(88 * M_PI / 180 * pow(clampd((h - 300) / 42000, 0, 1), .52));
         if (orbita(c->mu, act.r, act.vel).ap > c->radio + 72000) break;
         etapa(); cuadros(1);
     }
     printf("Corte a %.1f s, altura %.1f km\n", pa.t, (len(act.r)-c->radio)/1000);
-    assert(act.estado == S_VUELO && pa.t < 500);
+    assert(act.estado == S_VUELO && pa.t-t0 < 500);
     pulsa(B_L); pulsa(B_L);
     elige(-1,0,SAS_PRO);
     pulsa(B_ARR); pulsa(B_ARR);
-    while (pa.t < 2000 && act.estado == S_VUELO) {
+    while (pa.t-t0 < 2000 && act.estado == S_VUELO) {
         Orbita o = orbita(c->mu,act.r,act.vel);
         double t = o.tpe - o.per * .5;
         if (t < 0) t += o.per;
@@ -82,7 +83,9 @@ int main(void)
     Orbita o = orbita(c->mu,act.r,act.vel);
     printf("Órbita %.1f x %.1f km tras %.1f s\n",(o.pe-c->radio)/1000,(o.ap-c->radio)/1000,pa.t);
     assert(espacio && barco_en_railes(&act) && o.pe > c->radio + c->atm && o.ap < c->soi);
-    pulsa(B_CUAD); assert(act.sas == SAS_NO);
+    en.toque_nuevo=en.toque=1; en.tx=270; en.ty=410; cuadros(1); en.toque=0; cuadros(1);
+    en.toque_nuevo=en.toque=1; en.tx=480; en.ty=282; cuadros(1); en.toque=0; cuadros(1);
+    assert(act.sas == SAS_NO);
     pulsa(B_CUAD); assert(act.sas == SAS_FIJO);
     const int sas[] = {SAS_FIJO,SAS_NORMAL,SAS_RETRO,SAS_RADIALM,SAS_NO,SAS_ANTI,SAS_PRO,SAS_RADIAL};
     for (int j = 0; j < LEN(sas); j++) if (sas[j]) {
@@ -121,29 +124,29 @@ int main(void)
     double detenido = pa.t;
     cuadros(2); assert(pa.t == detenido);
     en.toque_nuevo = en.toque = 1;
-    en.tx = clampf(x,319,876) + 57; en.ty = clampf(y,145,425); cuadros(1);
+    en.tx = clampf(x,386,876) + 57; en.ty = clampf(y,150,425); cuadros(1);
     en.tx += 45; cuadros(1); en.toque = 0; foto("maniobra");
-    en.toque_nuevo = en.toque = 1; en.tx = 380; en.ty = 528; cuadros(1);
+    en.toque_nuevo = en.toque = 1; en.tx = 402; en.ty = 528; cuadros(1);
     en.toque = 0; cuadros(1);
     assert(act.nodo && fabs(act.nodo_t - t - 140) < 1 && act.nodo_dv.x > 80);
     pulsa(B_CUAD); pulsa(B_SELECT); pulsa(B_CRUZ);
     V3 v; int cuerpo;
     V3 dv = nodo_dv_mundo(&act,pa.t,&cuerpo,&r,&v);
     assert(orbita(c->mu,r,add(v,dv)).e < 1e-4);
-    pulsa(B_CUAD); pulsa(B_CUAD);
+    pulsa(B_CUAD); pulsa(B_ARR); pulsa(B_CRUZ);
     assert(!act.nodo);
-    pulsa(B_CUAD); pulsa(B_ABA); pulsa(B_DER | B_L); pulsa(B_CRUZ);
+    pulsa(B_CUAD); pulsa(B_DER | B_R); pulsa(B_CRUZ);
     assert(act.sas == SAS_NODO && act.nodo && act.nodo_dv.x == 10);
     pulsa(B_TRI); elige(0,1,SAS_NODO);
-    pulsa(B_START); pulsa(B_ABA); pulsa(B_ABA); pulsa(B_ABA); pulsa(B_CRUZ);
+    pulsa(B_START); pulsa(B_ABA); pulsa(B_CRUZ);
     assert(!en_vuelo && pa.flota[0].usada);
     cuadros(20); assert(partida_cargar(1)); pilotar_flota(0); cuadros(20);
     assert(en_vuelo && act.nodo && act.piloto[0] == 1 && !pa.flota[0].usada);
     /* Encendido real tras la reanudación. El nodo no altera por sí solo la órbita. */
     assert(act.referencia == REF_ORB);
-    pulsa(B_TRI); pulsa(B_CRUZ);
-    for (int i = 0; i < 500 && act.nodo_t - pa.t > 15.1; i++) cuadros(1);
-    assert(act.nodo_t - pa.t > 14 && act.nodo_t - pa.t <= 15.1);
+    pulsa(B_TRI); pulsa(B_CRUZ); pulsa(B_CRUZ);
+    for (int i = 0; i < 500 && act.nodo_t - pa.t > 15.5; i++) cuadros(1);
+    assert(act.nodo_t - pa.t > 14 && act.nodo_t - pa.t <= 15.5);
     pulsa(B_TRI);
     while (act.nodo_t - pa.t > .4) cuadros(1);
     double masa = nave_masa(&act.v, NULL, NULL, NULL);
@@ -152,7 +155,7 @@ int main(void)
     for (int j=0; j<20 && len(act.nodo_resto)>1.5; j++) cuadros(1);
     pulsa(B_L); pulsa(B_L);
     printf("Impulso pendiente tras el encendido %.2f m/s\n",len(act.nodo_resto));
-    assert(act.nodo_inic && len(act.nodo_resto)<2 && nave_masa(&act.v,NULL,NULL,NULL) < masa);
+    assert(len(act.nodo_resto)<2 && nave_masa(&act.v,NULL,NULL,NULL) < masa);
     printf("OK: trayectoria continua, SAS, maniobra y reanudación. Pico %lu bytes\n",host_cua_max);
     return 0;
 }

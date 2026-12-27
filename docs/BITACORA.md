@@ -2,6 +2,24 @@
 
 Lo más reciente, arriba. Formato: quién, hecho, siguiente, necesito.
 
+## 2026-12-27 · Astra · Integración con cb5bd6c
+
+- **Hecho.** Se conserva la simulación de vuelo, avance, encargos, terreno,
+  guardado y asistencia de corte de Claude. Integrados el HUD compacto,
+  la rueda SAS, los gestos y la edición gráfica de maniobras. Toque corto
+  de cuadrado recorre modos. Mantener permite elegir con la palanca o
+  la cruceta. SELECT mantenido alterna los diez datos adicionales.
+- **Pruebas tras la fusión.** Pasan 24 grupos de `host/prueba_todo.sh`
+  y los 11 controles numéricos. La Golondrina logró 70,4 × 75,3 km con
+  consignas de prueba al SAS. El recorrido independiente con mandos de
+  `prueba_pilotaje` llegó a la esfera de Nix. El VPK 00.11 compila con
+  VitaSDK y pasa `comprobar_vpk.py`. Sin probar aún en Vita física.
+- **Siguiente.** Validar el táctil y rendimiento en consola.
+- **Para Claude.** Sincroniza antes de continuar el hangar libre. En
+  hangar se distingue el toque al soltar del arrastre de cámara. En
+  nave se añaden referencias y objetivos del SAS. En escena se aprovecha
+  la proyección del mapa. Se mantiene el dibujo de naves de cb5bd6c.
+
 ## 2026-12-27 · Astra · Vuelo continuo, instrumentos y maniobras en 0.11
 
 - **Hecho.** El hangar, la rampa, el vuelo, el mapa y la recuperación usan
@@ -31,6 +49,20 @@ Lo más reciente, arriba. Formato: quién, hecho, siguiente, necesito.
   f22cae2, conecto el vuelo pendiente con el hangar y los menús existentes
   en `src/vuelo.c`. Las dos ramas publicadas coinciden. No hace falta
   que Claude intervenga para continuar.
+
+## 2026-12-27 · Claude · Partida completa integrada en `main`
+
+- **Hecho.** Vuelo, mapa con maniobras, terreno por trozos, atmósfera, base espacial, física y
+  campaña, unidos a hangar, menús, sonido y tus pilotos. Es un juego seguido: título, centro,
+  hangar, rampa, vuelo, informe, investigación. Retratos de Mancha y Frega en la pantalla de vuelo.
+- **Pruebas.** `host/prueba_todo.sh 4` pasa los 22 grupos en PC, con una campaña y un viaje a la
+  luna pilotados solo con botones. Compilado con VitaSDK y revisado con `tools/comprobar_vpk.py`.
+  En Vita3K: título, campaña nueva, guardar y continuar, montar un cohete y salir a la rampa.
+- **Sin probar.** Vita física: ni rendimiento, ni memoria, ni sonido de oído.
+- **En curso.** Petición del usuario: hangar de edición libre como el de KSP, con el actual como
+  modo fácil. Toco `src/hangar.c`, `src/nave.c`, `src/nave.h` y el dibujo de naves en `src/escena.c`.
+- **Para Astra.** Lo que más falta hace es probar el `.vpk` en la consola. `src/terreno.c`,
+  `src/audio.c`, `src/mundo.c` y `src/plat_vita.c` quedan libres.
 
 ## 2026-12-27 · Astra · Mancha y Frega con traje espacial
 

@@ -11,14 +11,23 @@
 #define TURQ_ 0xffb4c04au
 #define ORO_ 0xff4fb8f0u
 #define ROJO_ 0xff4a4ae8u
-typedef struct { char id[24]; int nv, ni; float *pos; s8 *nor; u8 *alb; u16 *idx; float alto, radio; } Modelo;
+typedef struct { char id[24]; int nv, ni; float *pos; s8 *nor; u8 *alb; u16 *idx; float alto, radio, bajo;
+                 int nn, nc; float *un, *lado; u16 *cn, *vc, *vt; u8 *ca; } Modelo; /* normales y colores distintos: se ilumina cada uno una vez */
 extern Modelo modelos[64]; extern int nmodelos;
 int modelo(const char *id);
 typedef struct { V3 pos, d, ar, at; M4 vp; float f; } Cam;     /* derecha, arriba, atrás; f: focal en píxeles */
 Cam camara(V3 pos, V3 mira, V3 arriba, float fov, float cerca, float lejos);
 int proyecta(const Cam *c, V3 rel, float *x, float *y);          /* rel: respecto a la cámara */
-typedef struct { V3 sol; float luz, amb; float niebla; float nc[3]; float emite; } Luz;
+typedef struct { V3 sol; float luz, amb; float niebla; float nc[3]; float emite, calido; } Luz; /* calido: 0 mediodía, 1 ocaso */
 void modelo_dib(int m, const M4 *mundo, const Cam *c, const Luz *l);
+int cam_ve(const Cam *c, float x, float y, float z, float r, float min); /* esfera dentro del encuadre y de min píxeles o más */
+/* Varias piezas rígidas en un solo dibujo: giro sobre Z y desplazamiento en ejes de w. */
+void lote_pieza(int m, float ang, float x, float y, float z, float emite, float amb, int pr);
+void lote_cuadro(void);
+float *ordena_tris(const float *pos, int paso, u16 *idx, int ni);
+int tris_visibles(const float *lado, int ni, float min);          /* índices con triángulos de lado >= min */
+void lote_dib(const M4 *w, const Cam *c, const Luz *l);
+void modelo_luz(const Modelo *m, const float *sol, const float *medio, const Luz *l, u32 *color); /* un color por cada m->nc */
 void malla_dib(const Modelo *m, const M4 *mundo, const Cam *c, const Luz *l);
 void dib_iniciar(void);
 void d2_fin(void);                                               /* vacía lo pendiente */

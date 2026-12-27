@@ -27,6 +27,8 @@ add_executable(perigeo ${FUENTES} ${EXTRA})
 add_dependencies(perigeo modelos)
 target_include_directories(perigeo PRIVATE src third_party)
 target_compile_options(perigeo PRIVATE -O2 -Wall -Wextra -Wno-misleading-indentation)
+# Hueco para los datos SCE al final del código; sin él, según el tamaño, vita-elf-create falla.
+target_link_options(perigeo PRIVATE -Wl,--defsym=__sce_headroom=0x10000)
 target_link_libraries(perigeo vita2d m
   SceGxm_stub SceDisplay_stub SceCtrl_stub SceSysmodule_stub SceAppMgr_stub
   SceCommonDialog_stub SceLibKernel_stub SceKernelModulemgr_stub

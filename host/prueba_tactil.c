@@ -39,7 +39,7 @@ int main(void)
     toca(904,135); foto("ajustes"); assert(pref.camara == 110);
     pref.camara = 30; ajustes_leer(); assert(pref.camara == 110);
     pulsa(B_TRI); assert(pref.camara == 100);
-    ir_a(PT_HANGAR); cuadros(18);
+    pa.actual = pa.planos[0]; ir_a(PT_HANGAR); cuadros(18);
     dedo(450,240); dedo(535,310); suelta(); assert(pa.actual.n == 3);
     toca(820,485); cuadros(18); assert(en_vuelo);
     foto("antes"); dedo(480,250); dedo(550,268); suelta(); foto("giro");
@@ -48,9 +48,9 @@ int main(void)
     toca(270,410); toca(480,110); assert(act.sas == SAS_FIJO);
     toca(260,509); assert(act.gas > .4 && act.gas < .6);
     toca(771,455); foto("mapaT"); pulsa(B_TRI);
-    toca(900,456); toca(380,165); toca(380,165); assert(act.nexp == 1);
+    toca(900,456); toca(670,236); assert(act.nexp == 1); toca(900,456);
     toca(920,32); double t = pa.t; cuadros(8); assert(pa.t == t);
-    toca(410,165);
+    toca(410,245);
     dedo(810,507); dedo(700,300); suelta(); assert(act.estado == S_POSADA);
     dedo(810,507); en.toque = 2; en.pellizco = 20; cuadros(1); suelta();
     assert(act.estado == S_POSADA);
