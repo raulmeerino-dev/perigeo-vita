@@ -101,10 +101,11 @@ void color_suelo(int c, V3 n, double h, float pend, float *o)
             float hielo[3] = {0.82f, 0.88f, 0.92f}; mzc(o, hielo, suave(0.90f, 0.93f, lat + v * 0.04f));
             return;
         }
-        float prado[3] = {0.34f, 0.47f, 0.19f}, bosque[3] = {0.15f, 0.30f, 0.15f}, seco[3] = {0.70f, 0.56f, 0.34f};
+        float prado[3] = {0.42f, 0.54f, 0.24f}, bosque[3] = {0.21f, 0.37f, 0.18f}, seco[3] = {0.70f, 0.56f, 0.34f};
         float roca[3] = {0.40f, 0.36f, 0.33f}, nieve[3] = {0.93f, 0.95f, 0.97f}, arena[3] = {0.80f, 0.71f, 0.50f};
         float hum = fbm(v3(n.x, n.y + 5, n.z), 3.1, 3, 0.5f);
         memcpy(o, prado, 12); mzc(o, bosque, suave(-0.05f, 0.30f, hum + v * 0.35f));
+        double db = len(sub(n, base_dir)) * cuerpos[BRISA].radio; if (db < 6000) mzc(o, prado, 0.75f * (1 - suave(900, 6000, (float)db)));
         mzc(o, seco, suave(0.02f, 0.32f, -hum + 0.22f - fabsf(lat - 0.28f) * 1.4f));
         mzc(o, arena, 1 - suave(12, 45, (float)h + v * 15));
         mzc(o, roca, suave(0.35f, 0.75f, pend + v * 0.2f)); mzc(o, roca, suave(1500, 2400, (float)h + v * 500));
@@ -113,7 +114,7 @@ void color_suelo(int c, V3 n, double h, float pend, float *o)
     }
     case GUIJA: { float a[3] = {0.52f, 0.49f, 0.46f}, b[3] = {0.30f, 0.28f, 0.29f}, d[3] = {0.70f, 0.66f, 0.60f}; memcpy(o, a, 12); mzc(o, b, suave(0.0f, 0.35f, fbm(n, 2.4, 3, 0.5f))); mzc(o, d, suave(0.3f, 0.8f, pend) * 0.6f); break; }
     case NACAR: { float a[3] = {0.80f, 0.77f, 0.80f}, b[3] = {0.62f, 0.72f, 0.74f}, d[3] = {0.90f, 0.78f, 0.74f}; memcpy(o, a, 12); mzc(o, b, suave(0, 0.4f, fbm(n, 3.4, 3, 0.5f))); mzc(o, d, suave(0.05f, 0.4f, fbm(n, 5.1, 3, 0.5f))); break; }
-    case CENIZA: { float a[3] = {0.27f, 0.22f, 0.21f}, b[3] = {0.13f, 0.11f, 0.12f}, d[3] = {0.62f, 0.30f, 0.16f}; memcpy(o, a, 12); mzc(o, b, suave(0, 0.4f, fbm(n, 4, 3, 0.5f))); mzc(o, d, 0.75f * suave(0.18f, 0.02f, fabsf(fbm(n, 5, 3, 0.55f)))); break; }
+    case CENIZA: { float a[3] = {0.40f, 0.34f, 0.32f}, b[3] = {0.24f, 0.21f, 0.22f}, d[3] = {0.70f, 0.38f, 0.22f}; memcpy(o, a, 12); mzc(o, b, suave(0, 0.4f, fbm(n, 4, 3, 0.5f))); mzc(o, d, 0.75f * suave(0.18f, 0.02f, fabsf(fbm(n, 5, 3, 0.55f)))); break; }
     case COBALTO: { float a[3] = {0.27f, 0.36f, 0.55f}, b[3] = {0.52f, 0.60f, 0.72f}, d[3] = {0.20f, 0.22f, 0.40f}, i[3] = {0.88f, 0.92f, 0.96f}; memcpy(o, a, 12); mzc(o, b, suave(0, 1800, (float)h + v * 700)); mzc(o, d, suave(-600, -1900, (float)h)); mzc(o, i, suave(0.78f, 0.86f, lat + v * 0.1f)); break; }
     case VENDAVAL: {
         float y = (float)n.z + 0.025f * fbm(n, 3, 4, 0.55f), k = 0.5f + 0.5f * sinf(y * 21 + 1.8f * sinf(y * 7)), q = 0.5f + 0.5f * sinf(y * 47 + 2);
