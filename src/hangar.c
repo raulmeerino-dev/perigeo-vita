@@ -193,9 +193,14 @@ static void haz_lista(void)
 }
 int elegida(void) { return nlista ? lista[hg.cursor[hg.cat]] : -1; }
 static int desde_fila(int c, int n, int v) { int d = c - v / 2; return d > n - v ? (n > v ? n - v : 0) : d < 0 ? 0 : d; }
+static double motor_superficie(const Pieza *p)
+{
+    double pr=densidad(hg.ref,0)/1.225;
+    return fmax(0,p->empuje*(p->isp+(p->isp0-p->isp)*pr)/p->isp);
+}
 static void resumen(int z, char *s, int n)
 {
-    const Pieza *p = &piezas[z]; if (!pieza_libre(z)) snprintf(s, n, "%s", tecs[p->tec].nombre); else if (p->empuje > 0) snprintf(s, n, "%.0f kN", p->empuje); else if (p->comb > 0) snprintf(s, n, "%.0f t de combustible", p->comb);
+    const Pieza *p = &piezas[z]; if (!pieza_libre(z)) snprintf(s, n, "%s", tecs[p->tec].nombre); else if (p->empuje > 0) snprintf(s,n,"%s %.0f  /  Vac. %.0f kN",cuerpos[hg.ref].nombre,motor_superficie(p),p->empuje); else if (p->comb > 0) snprintf(s, n, "%.0f t de combustible", p->comb);
     else if (p->tripu) snprintf(s, n, "%d piloto%s", p->tripu, p->tripu > 1 ? "s" : ""); else if (p->cat == C_MANDO) snprintf(s, n, "Sin piloto"); else snprintf(s, n, "%.0f kg", p->masa * 1000);
 }
 static void dato(float *y, const char *a, u32 c, const char *f, ...) __attribute__((format(printf, 4, 5)));
@@ -203,7 +208,8 @@ static void dato(float *y, const char *a, u32 c, const char *f, ...) { char s[96
 static void ficha(int z, float y)
 {
     const Pieza *p = &piezas[z]; y += parrafo(T_PEQ, IZQ_X + 12, y, IZQ_W - 24, CREMA_, p->desc) + 3;
-    if (p->empuje > 0) { dato(&y, "Empuje", CREMA_, "%.0f kN, mar %.0f", p->empuje, p->empuje * p->isp0 / p->isp); dato(&y, "Impulso esp.", CREMA_, "%.0f s, mar %.0f", p->isp, p->isp0); }
+    if (p->empuje > 0) { dato(&y, "En vacío", TURQ_, "%.1f kN   ·   %.0f s",p->empuje,p->isp);
+        dato(&y,cuerpos[hg.ref].nombre,ORO_,"%.1f kN   ·   %.0f s",motor_superficie(p),p->isp*motor_superficie(p)/p->empuje); }
     if (p->comb > 0) { if (p->empuje > 0) dato(&y, "Combustible", CREMA_, "%.1f t, %.0f s", p->comb, p->comb * p->isp * 9.80665f / p->empuje); else dato(&y, "Combustible", CREMA_, "%.0f t", p->comb); }
     if (p->tripu) dato(&y, "Tripulación", CREMA_, "%d", p->tripu);
     if (p->cat == C_MANDO || z == P_BAT) dato(&y, "Energía", CREMA_, "%.0f", p->extra);

@@ -12,11 +12,11 @@ static int cola[16]; static u32 ce, cl;     /* escribe el juego, lee el hilo de 
 void sonido(int id)
 {
     u32 e = __atomic_load_n(&ce, __ATOMIC_RELAXED);
-    if (id < 0 || id > SO_ALARMA || e - __atomic_load_n(&cl, __ATOMIC_ACQUIRE) >= LEN(cola)) return;
+    if (id < 0 || id > SO_DATO || e - __atomic_load_n(&cl, __ATOMIC_ACQUIRE) >= LEN(cola)) return;
     cola[e % LEN(cola)] = id; __atomic_store_n(&ce, e + 1, __ATOMIC_RELEASE);
 }
 void audio_vuelo(float m, float a, int s, float v) { o_mot = clampf(m, 0, 1); o_air = clampf(a, 0, 1); o_sol = s; o_vie = clampf(v, 0, 1); }
-void audio_musica(int c) { o_mus = c < 0 || c > 2 ? 0 : c; }
+void audio_musica(int c) { o_mus = c < 0 || c > 5 ? 0 : c; }
 
 /* --- piezas básicas --- */
 static float seno[1025], calida[1025], tono[128];
@@ -62,7 +62,9 @@ static const Efecto efe[] = {
     [SO_PARA]     = {1.2f, .07f, 1.1f, .22f, 1900, 420, .16f, .45f, .10f, 95, 48, .06f},
     [SO_EXPLOTA]  = {3.2f, .002f, 2.3f, .55f, 4200, 130, .22f, .85f, .50f, 88, 34, .22f},
     [SO_PIEZA]    = {.25f, .001f, .30f, .012f, 2600, 700, .02f, .26f, .045f, 210, 120, .02f},
-    [SO_ALARMA]   = {0},
+    [SO_TREN]     = {.65f,.015f,.48f,.12f,1650,340,.07f,.23f,.09f,240,74,.065f},
+    [SO_ONDA]     = {2.1f,.012f,1.3f,.6f,720,75,.22f,.45f,.34f,68,31,.18f},
+    [SO_DATO]     = {0},
 };
 typedef struct { float t, hz, vol, dura; } Paso;
 #define FIN {-1, 0, 0, 0}
@@ -77,6 +79,9 @@ static const Paso melo[][8] = {
     [SO_CONTRATO]  = {{0, 440, .09f, .16f}, {.14f, 587.3f, .09f, .16f}, {.28f, 740, .09f, .18f}, {.42f, 880, .10f, .55f}, {.42f, 587.3f, .06f, .55f}, FIN},
     [SO_INVESTIGA] = {{0, 493.9f, .07f, .18f}, {.09f, 587.3f, .07f, .18f}, {.18f, 740, .07f, .20f}, {.27f, 987.8f, .07f, .22f}, {.40f, 1174.7f, .075f, .60f}, {.40f, 740, .05f, .60f}, FIN},
     [SO_PIEZA]     = {{.0f, 523, .03f, .03f}, FIN},
+    [SO_TREN]      = {{.47f,116,.085f,.06f},{.51f,184,.05f,.03f},FIN},
+    [SO_ONDA]      = {FIN},
+    [SO_DATO]      = {{0,880,.058f,.07f},{.12f,1320,.04f,.16f},FIN},
     [SO_ALARMA]    = {{0, 740, .11f, .06f}, {.16f, 587.3f, .11f, .07f}, FIN},
 };
 typedef struct { int id, k; float t, a, r, b, l1, l2; u32 f; } Voz;
@@ -155,11 +160,41 @@ static void acorde(const Acorde *a, float nivel)
     bajo_m = nivel * 1.15f; bajo_d = paso(tono[a->bajo]) * 2;
 }
 static void musica_calla(void) { for (int i = 0; i < 8; i++) ten[i].a = ten[i].m = 0; bajo_a = bajo_m = 0; for (int i = 0; i < NNOTA; i++) if (notas[i].bus) notas[i].a = notas[i].b = 0; }
+/* Tres ambientes originales sobre el sintetizador de la consola.
+   El banco y el máximo de voces son compartidos con el resto del juego. */
+static const Acorde ambiente[3][4]={
+    {{{45,52,55,59},33},{{48,52,58,62},36},{{43,50,53,60},31},{{44,51,57,59},32}},
+    {{{50,53,57,64},38},{{46,53,55,62},34},{{43,50,57,58},31},{{45,52,55,61},33}},
+    {{{53,60,67,69},41},{{52,59,62,69},40},{{48,55,62,65},36},{{50,57,60,64},38}}
+};
 static void musica_guion(int cual, int n)
 {
     static int de; static float t; static int ac, vuelta, k, medio; static float sig;
-    if (cual != de) { de = cual; t = 0; ac = vuelta = k = 0; medio = 0; sig = 5; musica_calla(); if (cual) acorde(cual == 1 ? base_ac : esp_ac, cual == 1 ? .027f : .026f); }
+    if (cual != de) { de = cual; t = 0; ac = vuelta = k = 0; medio = 0; sig = 5; musica_calla(); if (cual) acorde(cual>=3?ambiente[cual-3]:cual == 1 ? base_ac : esp_ac, cual>=3?.021f:.026f); }
     if (!cual) return;
+    if (cual>=3) {
+        /* Pulsos cortos en el frente, compás ternario al entrar y
+           campanas espaciadas al pisar otro mundo. */
+        const int pasos=cual==4?12:16;
+        t+=n/FM*(cual==3?7.2f:cual==4?5.0f:2.f);
+        if (t>=pasos) {
+            t-=pasos; k=0;
+            if (++ac==4) { ac=0; vuelta=(vuelta+1)&3; }
+            acorde(&ambiente[cual-3][ac],.021f);
+        }
+        if (k>t) return;
+        const Acorde *a=&ambiente[cual-3][ac]; int j=k++;
+        if (cual==3) {
+            if (!(j%4) || j==7 || j==14) toca(tono[a->bajo],.064f,.12f,1,.85f,0,1);
+            if ((j&3)==2 || (vuelta && j==13)) toca(tono[a->n[(j/4+vuelta)&3]+12],.031f,.21f,2.01f,1.6f,j<8?-.4f:.4f,1);
+        } else if (cual==4) {
+            if (j==0 || j==2 || j==6) toca(tono[a->bajo+12],.046f,.16f,1.5f,.5f,0,1);
+            if (j==4 || j==9) toca(tono[a->n[(ac+vuelta+j)&3]+12],.026f,.62f,2,.6f,j==4?-.5f:.5f,1);
+        } else if (j==0 || j==5 || j==8 || (vuelta && j==14)) {
+            toca(tono[a->n[(j+ac+vuelta)&3]+(j==5?24:12)],.033f,1.13f,3.01f,.55f,j<8?-.48f:.48f,1);
+        }
+        return;
+    }
     if (cual == 1) {                                   /* 66 pulsos por minuto; cuatro vueltas distintas de 32 pulsos */
         t += n / FM * 1.1f; if (t >= 32) { t -= 32; k = ac = medio = 0; vuelta = (vuelta + 1) & 3; acorde(base_ac, .027f); }
         if ((int)(t / 4) != ac) { ac = (int)(t / 4) & 7; acorde(&base_ac[ac], .027f); }

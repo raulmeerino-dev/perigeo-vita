@@ -613,7 +613,7 @@ static void hace(const Accion *a)
     case A_RECUPERAR: menu = M_NO; recupera(); return;
     case A_PATAS:
         if (act.estado==S_POSADA) { no("Mueve las patas en vuelo"); return; }
-        act.patas ^= 1; sonido(SO_PIEZA); return;
+        act.patas ^= 1; sonido(SO_TREN); return;
     case A_SOLAR: if (!act.solares && act.qdin > 400) { no("El aire arrancaría los paneles"); return; } act.solares ^= 1; sonido(SO_PIEZA); return;
     case A_PARA: if (!a->ok) { sonido(SO_NO); return; } if (para_arriesga() && !confirma(2, "Muy rápido o muy alto: {X} otra vez")) return; abre_para(); return;
     case A_EXP: { int ok = experimentar(&act, pa.t, a->exp, m, sizeof m); char *d = strstr(m, "  "); if (d) { *d = 0; aviso(TURQ_, "%s", d + 2); } aviso(ok ? TURQ_ : ORO_, "%s", m); sonido(ok ? SO_CIENCIA : SO_NO); return; }
@@ -814,11 +814,18 @@ static void instrumentos(const Orbita *o, float dt)
     etapas_dib(); medidas_dib(dt); esfera_dib(); vidrio(736, 506, 105, 30); texto(T_PEQ, 788, 511, CREMA_, CEN, "{T} Mapa"); vidrio(847, 506, 105, 30); texto(T_PEQ, 899, 511, CREMA_, CEN, "{O} Acciones");
 }
 
+static int motor_regulable(void);
+static int mapa_motor(void)
+{
+    return mapa && !edita && !listado && !guia && !nexo_automatico() && !act.enlace &&
+           act.estado==S_VUELO && viva() && motor_regulable();
+}
 static void tactil(void)
 {
     if (en.toque!=1 || menu!=M_NO || edita || mapa || hud.sas_pulsado) hud.dedo=0;
     hud.dx=hud.dy=0;
     if (menu != M_NO || edita || listado || hud.sas_pulsado) return;
+    if (mapa_motor() && origen(8,390,232,114) && (gesto.tap || en.toque==1)) return;
     if (!mapa && en.toque_nuevo && en.toque==1 && origen(416,396,128,148)) hud.dedo=1;
     if (hud.dedo) {
         float x=en.tx-gesto.x,y=en.ty-gesto.y,r=hypotf(x,y);
@@ -1416,6 +1423,22 @@ static void controles_mapa(float dt)
         }
         nodo_edita(dt); return;
     }
+    if (mapa_motor()) {
+        int izquierda=en.pul&B_IZQ,derecha=en.pul&B_DER;
+        int dedo=en.toque==1 && origen(8,419,232,43);
+        int corta=(izquierda && derecha) || (en.toque==1 && origen(8,462,111,42));
+        int max=en.toque==1 && origen(129,462,111,42);
+        if (izquierda || derecha || dedo || corta || max) {
+            /* Un toque de cruceta ajusta un punto, mantener permite barrer.
+               Al pedir motor se abandona la propagación en raíles. */
+            nivel=0; meta=0;
+            float paso=(en.nue&(B_DER|B_IZQ))?.01f:dt*.47f;
+            act.gas=corta?0:max?1:dedo?clampf((en.tx-22)/204,0,1):
+                clampf(act.gas+(derecha?paso:-paso),0,1);
+            return;
+        }
+        if (toque_breve(8,390,232,114)) return;
+    }
     if (en.nue & B_L) mapa_enfoca(foco_sig(vmapa.foco, -1));
     if (en.nue & B_R) mapa_enfoca(foco_sig(vmapa.foco, 1));
     if (en.nue & B_ARR) mas_tiempo(1);
@@ -1482,6 +1505,19 @@ static void mapa_dib(const Orbita *o)
     float y = 8; if (act.estado == S_VUELO) { y = orbita_dib(o); if (o->pe >= cuerpos[act.cuerpo].radio) { vidrio(720, y, 232, 50); texto(T_PEQ, 730, y + 3, GRIS_, IZQ, "Inclinación"); texto(T_PEQ, 942, y + 3, CREMA_, DER, "%.1f°", o->incl * 180 / M_PI); duracion(s, sizeof s, o->per); texto(T_PEQ, 730, y + 24, GRIS_, IZQ, "Vuelta"); texto(T_PEQ, 942, y + 24, CREMA_, DER, "%s", isfinite(o->per) ? s : "no vuelve"); y += 56; } }
     y = ficha(720, y, 232, tr, nt, 0); if (nn) ficha(720, y, 232, tn, nn, 1);
     if (listado) { double t[5]; const char *q[5]; int n = destinos(t, q); panel(290, 170, 380, 50 + n * 35); texto(T_NOR, 306, 176, CREMA_, IZQ, "Avanzar hasta…"); for (int i = 0; i < n; i++) { duracion(s, sizeof s, t[i] - pa.t); fila(298, 210 + i * 35, 364, q[i], s, i == lsel, 1); } }
+    if (mapa_motor()) {
+        vidrio(8,390,232,114);
+        rect(8,390,3,68,act.gas>0?ORO_:TURQ_);
+        texto(T_PEQ,21,397,CREMA_,IZQ,"{<} MOTOR {>}");
+        texto(T_PEQ,229,397,act.gas>0?ORO_:TURQ_,DER,"%.0f kN   %.0f %%",act.empuje,act.gas*100);
+        rect(22,433,204,6,TINTA);
+        rect(22,433,204*act.gas,6,ORO_);
+        for (int j=0;j<=4;j++) rect(22+51*j,429,1,14,GRIS_);
+        disco(22+204*act.gas,436,6,CREMA_);
+        rect(12,462,107,38,PANEL2); rect(129,462,107,38,PANEL2);
+        texto(T_PEQ,65,470,CORAL_,CEN,"CORTAR");
+        texto(T_PEQ,182,470,TURQ_,CEN,"MÁXIMO");
+    }
     if (listado) pie("{X} Ir    {O} Cancelar"); else if (edita) pie("{X} Aceptar    {O} Deshacer    {<} {>} Ajustar    {L} Fino    {R} Grueso"); else pie(act.nodo ? "{C} Editar maniobra    {X} Avanzar hasta…    {L} {R} Centrar    {T} Nave" : "{C} Crear maniobra    {X} Avanzar hasta…    {L} {R} Centrar    {T} Nave");
 }
 

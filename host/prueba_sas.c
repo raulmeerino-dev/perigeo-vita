@@ -90,6 +90,20 @@ int main(int argc,char **argv)
     Orbita o = orbita(c->mu,act.r,act.vel);
     printf("Órbita %.1f x %.1f km tras %.1f s\n",(o.pe-c->radio)/1000,(o.ap-c->radio)/1000,pa.t);
     assert(espacio && barco_en_railes(&act) && o.pe > c->radio + c->atm && o.ap < c->soi);
+    if (argc>1 && !strcmp(argv[1],"motor")) {
+        double masa=nave_masa(&act.v,NULL,NULL,NULL),ap=o.ap;
+        pulsa(B_TRI); pulsa(B_DER);
+        assert(fabs(act.gas-.01)<.0001 && !act.nodo);
+        en.toque=en.toque_nuevo=1; en.tx=124; en.ty=438; cuadros(2);
+        en.toque=0; cuadros(8); foto("motor_mapa");
+        assert(fabs(act.gas-.5)<.001 && act.empuje>0 && !act.nodo);
+        assert(nave_masa(&act.v,NULL,NULL,NULL)<masa && orbita(c->mu,act.r,act.vel).ap>ap);
+        en.toque=en.toque_nuevo=1; en.tx=56; en.ty=480; cuadros(1);
+        en.toque=0; cuadros(2); assert(!act.gas && !act.empuje && !act.nodo);
+        pulsa(B_DER); pulsa(B_DER|B_IZQ); assert(!act.gas);
+        puts("OK control de empuje y consumo desde el mapa");
+        return 0;
+    }
     if (vuelta || (argc>1 && !strcmp(argv[1],"nix"))) {
         Etapa e[8]; int n=etapas(&act.v,9.81,e,8);
         for (int j=0;j<n;j++) printf("Etapa %d   %.2f m/s\n",j,e[j].dv);

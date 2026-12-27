@@ -45,7 +45,14 @@ void juego_cuadro(float dt)
     en.rx *= pref.camara * .01f;
     en.ry *= pref.camara * .01f * (pref.invertir ? -1 : 1);
     if (sigue >= 0) { fundido += dt * 5; en.nue = en.rep = 0; en.toque_nuevo = 0; if (fundido >= 1) { pantalla_antes = pantalla; pantalla = sigue; sigue = -1; fundido = 1; pantalla_nueva = 1; if (pantalla == PT_HANGAR) hangar_entrar(); } } else fundido = fmaxf(0, fundido - dt * 3.5f);
-    audio_musica(pantalla == PT_VUELO ? 2 : 1); if (pantalla != PT_VUELO) audio_vuelo(0, 1, 0, 0);
+    int tema=pantalla==PT_OPERACIONES?3:1;
+    if (pantalla==PT_VUELO) {
+        double h=len(act.r)-cuerpos[act.cuerpo].radio;
+        tema=op_en_curso() || op_remoto()?3:
+             act.cuerpo!=BRISA && h<12000?5:
+             act.estado==S_VUELO && h<cuerpos[act.cuerpo].atm && dot(act.r,act.vel)<0 && len(barco_vsup(&act))>600?4:2;
+    }
+    audio_musica(tema); if (pantalla != PT_VUELO) audio_vuelo(0, 1, 0, 0);
     switch (pantalla) {
     case PT_TITULO: titulo_cuadro(dt); break; case PT_BASE: base_cuadro(dt); break; case PT_HANGAR: hangar_cuadro(dt); break; case PT_INVESTIGA: investiga_cuadro(dt); break; case PT_CONTRATOS: contratos_cuadro(dt); break;
     case PT_FAROS: faros_cuadro(); break;
