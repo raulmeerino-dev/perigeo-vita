@@ -287,11 +287,11 @@ void escena_base(double t, float fase, int foco)
 void escena_hangar(const Nave *v, float giro, float alza, float dist, float altu, int resalta)
 {
     cuadro += 1; preparar(); d2_fin(); rectv(0, 0, ANCHO, ALTO, 0xff3c2c20u, 0xff20160fu); d2_fin();
-    V3 mira = v3(-cos(giro) * cos(alza), -sin(giro) * cos(alza), -sin(alza)); Cam c0 = camara(v3(0, 0, 0), mira, v3(0, 0, 1), .8f, .2f, 400); V3 pos = add(v3(0, 0, altu), mul(mira, -dist)); pos = mad(pos, c0.d, dist * .02); Cam c = c0; c.pos = pos;
+    V3 mira = v3(-cos(giro) * cos(alza), -sin(giro) * cos(alza), -sin(alza)); double sala = fmax(30, dist + 8); /* las naves altas necesitan una sala mayor que la cámara */ Cam c0 = camara(v3(0, 0, 0), mira, v3(0, 0, 1), .8f, .2f, fmaxf(400, dist * 4)); V3 pos = add(v3(0, 0, altu), mul(mira, -dist)); pos = mad(pos, c0.d, dist * .02); Cam c = c0; c.pos = pos;
     plat_estado(1, 1, 0); /* suelo con rejilla y muros */
     VC *q = plat_cuadro(1200 * sizeof(VC)); int n = 0; if (q) {
         #define VV(X, Y, Z, C) do { VC w = {(float)((X) - pos.x), (float)((Y) - pos.y), (float)((Z) - pos.z), C}; q[n++] = w; } while (0)
-        for (int i = 0; i < 24; i++) { double a = M_PI / 12 * i, b = M_PI / 12 * (i + 1), r = 30; u32 c1 = 0xff3a2d24u, c2 = 0xff2a1f17u, m1 = i % 6 == 0 ? 0xff5a463au : i & 1 ? 0xff352820u : 0xff392c23u, m2 = 0xff1c130du; VV(0, 0, 0, 0xff6e5a4cu); VV(r * cos(a), r * sin(a), 0, c1); VV(r * cos(b), r * sin(b), 0, c1); (void)c2; VV(r * cos(a), r * sin(a), 0, m1); VV(r * cos(b), r * sin(b), 0, m1); VV(r * cos(b), r * sin(b), 46, m2); VV(r * cos(a), r * sin(a), 0, m1); VV(r * cos(b), r * sin(b), 46, m2); VV(r * cos(a), r * sin(a), 46, m2); }
+        for (int i = 0; i < 24; i++) { double a = M_PI / 12 * i, b = M_PI / 12 * (i + 1), r = sala, al = sala * 1.55; u32 c1 = 0xff3a2d24u, c2 = 0xff2a1f17u, m1 = i % 6 == 0 ? 0xff5a463au : i & 1 ? 0xff352820u : 0xff392c23u, m2 = 0xff1c130du; VV(0, 0, 0, 0xff6e5a4cu); VV(r * cos(a), r * sin(a), 0, c1); VV(r * cos(b), r * sin(b), 0, c1); (void)c2; VV(r * cos(a), r * sin(a), 0, m1); VV(r * cos(b), r * sin(b), 0, m1); VV(r * cos(b), r * sin(b), al, m2); VV(r * cos(a), r * sin(a), 0, m1); VV(r * cos(b), r * sin(b), al, m2); VV(r * cos(a), r * sin(a), al, m2); }
         for (int k = 0; k < 2; k++) for (int i = 0; i < 48; i++) { double a = 2 * M_PI * i / 48, b = 2 * M_PI * (i + 1) / 48, r0 = k ? 8 : 3, r1 = r0 + (k ? .12 : .08); u32 cc = k ? 0xff4e6bf2u : 0xff8a7a6cu; VV(r0 * cos(a), r0 * sin(a), .02, cc); VV(r1 * cos(a), r1 * sin(a), .02, cc); VV(r1 * cos(b), r1 * sin(b), .02, cc); VV(r0 * cos(a), r0 * sin(a), .02, cc); VV(r1 * cos(b), r1 * sin(b), .02, cc); VV(r0 * cos(b), r0 * sin(b), .02, cc); }
         plat_color(&c.vp, q, NULL, n); }
     if (v->n) { Luz l; memset(&l, 0, sizeof l); l.sol = norm(add(add(mul(c.at, .55), mul(c.d, -.6)), v3(0, 0, .75))); l.luz = .82f; l.amb = .30f; float com; nave_masa(v, &com, NULL, NULL); Q id = {1, 0, 0, 0}; nave_dib(v, sub(v3(0, 0, com + .1), pos), id, &c, l, -1, 1, 0, 0, 1, resalta); }
@@ -306,13 +306,13 @@ static void mini(const Nave *v, int p, float x, float y, float w, float h, float
 {
     d2_fin(); preparar(); float al, an; int m = -1; if (v) { al = nave_alto(v); an = nave_ancho(v); } else { m = mod[p]; if (m < 0) return; const Modelo *q = &modelos[m]; float lo = 1e9f, hi = -1e9f; for (int i = 0; i < q->nv; i += 3) { lo = fminf(lo, q->pos[i * 3 + 2]); hi = fmaxf(hi, q->pos[i * 3 + 2]); } al = hi - lo; an = q->radio * 2; }
     float esc = fminf(h / (al + an * .3f), w / (an * 1.05f)), k = esc * 2 / ALTO, kx = esc * 2 / ANCHO, a = .32f, D = (al + an) * 2 + 2; /* proyección ortográfica pequeña */
-    M4 vp = {{0}}; V3 mi = v3(-cosf(a), 0, -sinf(a)), at = mul(mi, -1), d = v3(0, 1, 0), ar = cross(at, d); Cam c; memset(&c, 0, sizeof c); c.at = at; c.d = d; c.ar = ar; c.f = 600;
-    vp.m[0] = d.x * kx; vp.m[4] = d.y * kx; vp.m[8] = d.z * kx; vp.m[1] = ar.x * k; vp.m[5] = ar.y * k; vp.m[9] = ar.z * k; vp.m[2] = -at.x / (2 * D) * .2f; vp.m[6] = -at.y / (2 * D) * .2f; vp.m[10] = -at.z / (2 * D) * .2f; vp.m[12] = (x + w / 2) * 2 / ANCHO - 1; vp.m[13] = 1 - (y + h / 2) * 2 / ALTO; vp.m[14] = .3f; vp.m[15] = 1; c.vp = vp;
+    M4 vp = {{0}}; V3 mi = v3(-cosf(a), 0, -sinf(a)), at = mul(mi, -1), d = v3(0, 1, 0), ar = cross(at, d); Cam c; memset(&c, 0, sizeof c); c.at = at; c.d = d; c.ar = ar; c.f = 300; V3 lejos = mul(mi, D); /* la nave delante de la cámara, para que modelo_dib no la descarte */
+    vp.m[0] = d.x * kx; vp.m[4] = d.y * kx; vp.m[8] = d.z * kx; vp.m[1] = ar.x * k; vp.m[5] = ar.y * k; vp.m[9] = ar.z * k; vp.m[2] = -at.x / (2 * D) * .2f; vp.m[6] = -at.y / (2 * D) * .2f; vp.m[10] = -at.z / (2 * D) * .2f; vp.m[12] = (x + w / 2) * 2 / ANCHO - 1; vp.m[13] = 1 - (y + h / 2) * 2 / ALTO; vp.m[14] = .2f; vp.m[15] = 1; c.vp = vp;
     Luz l; memset(&l, 0, sizeof l); l.sol = norm(v3(.6, -.55, .6)); l.luz = .85f; l.amb = .32f; plat_estado(1, 1, 0); Q q = qaxis(v3(0, 0, 1), giro);
     /* limpia la profundidad del recuadro con un fondo lejano */
     VC f[6]; VC *z = plat_cuadro(sizeof f); if (z) { float X0 = x, X1 = x + w, Y0 = y, Y1 = y + h; VC g[6] = {{X0, Y0, .45f, 0}, {X1, Y0, .45f, 0}, {X1, Y1, .45f, 0}, {X0, Y0, .45f, 0}, {X1, Y1, .45f, 0}, {X0, Y1, .45f, 0}}; memcpy(z, g, sizeof g); plat_estado(0, 1, 0); plat_color(&M2D, z, NULL, 6); plat_estado(1, 1, 0); }
-    if (v) { float com; nave_masa(v, &com, NULL, NULL); nave_dib(v, v3(0, 0, com - al / 2), q, &c, l, -1, 0, 0, 0, 1, -1); }
-    else { float lo = 1e9f; const Modelo *o = &modelos[m]; for (int i = 0; i < o->nv; i++) lo = fminf(lo, o->pos[i * 3 + 2]); M4 mm = m4q(q, v3(0, 0, -lo - al / 2)); modelo_dib(m, &mm, &c, &l); }
+    if (v) { float com; nave_masa(v, &com, NULL, NULL); nave_dib(v, add(lejos, v3(0, 0, com - al / 2)), q, &c, l, -1, 0, 0, 0, 1, -1); }
+    else { float lo = 1e9f; const Modelo *o = &modelos[m]; for (int i = 0; i < o->nv; i++) lo = fminf(lo, o->pos[i * 3 + 2]); M4 mm = m4q(q, add(lejos, v3(0, 0, -lo - al / 2))); modelo_dib(m, &mm, &c, &l); }
     plat_estado(0, 0, 0);
 }
 void pieza_dib(int p, float x, float y, float t, float g) { mini(NULL, p, x, y, t, t, g); }
