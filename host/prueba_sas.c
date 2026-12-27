@@ -1,6 +1,7 @@
 /* Ascenso con consignas de prueba al SAS. No se asignan posiciones ni velocidades. Ejecutar en un directorio de pruebas sin partidas. */
 #include "../src/juego.h"
 #include "host.h"
+#include "../src/ruta.h"
 #include "plataforma.h"
 #include "../src/exterior.h"
 #include "../src/operaciones.h"
@@ -50,7 +51,9 @@ int main(int argc,char **argv)
     setbuf(stdout, NULL);
     mkdir("build", 0777); mkdir("build/shots", 0777);
     juego_iniciar(); host_sin_dibujo = 1; cuadros(16);
-    partida_nueva(1); pa.hangar = 1; int estacion=argc>1 && !strcmp(argv[1],"bastion"); pa.actual = estacion?plataforma_prueba():pa.planos[1];
+    partida_nueva(1); pa.hangar = 1; int estacion=argc>1 && !strcmp(argv[1],"bastion");
+    int vuelta=argc>1 && !strcmp(argv[1],"vuelta");
+    pa.actual = estacion?plataforma_prueba():pa.planos[vuelta?2:1];
     ir_a(PT_HANGAR); cuadros(18); pulsa(B_START); cuadros(18);
     assert(en_vuelo);
     const Cuerpo *c = &cuerpos[BRISA];
@@ -87,9 +90,23 @@ int main(int argc,char **argv)
     Orbita o = orbita(c->mu,act.r,act.vel);
     printf("Órbita %.1f x %.1f km tras %.1f s\n",(o.pe-c->radio)/1000,(o.ap-c->radio)/1000,pa.t);
     assert(espacio && barco_en_railes(&act) && o.pe > c->radio + c->atm && o.ap < c->soi);
-    if (argc>1 && !strcmp(argv[1],"nix")) {
+    if (vuelta || (argc>1 && !strcmp(argv[1],"nix"))) {
         Etapa e[8]; int n=etapas(&act.v,9.81,e,8);
         for (int j=0;j<n;j++) printf("Etapa %d   %.2f m/s\n",j,e[j].dv);
+        if (vuelta) {
+            cuadros(15);
+            while (n>1) {
+                assert(siguiente_accion(&act.v)==ACC_SEPARAR);
+                pulsa(B_CRUZ); pulsa(B_CRUZ); cuadros(12);
+                if (siguiente_accion(&act.v)==ACC_ENCENDER) pulsa(B_CRUZ);
+                cuadros(12);
+                int restantes=etapas(&act.v,9.81,e,8);
+                assert(restantes<n);
+                n=restantes;
+            }
+            printf("Cigüeña, etapa lunar %.2f m/s\n",e[0].dv);
+            assert(ruta_capsula(&act));
+        }
         double masa=nave_masa(&act.v,NULL,NULL,NULL);
         cuadros(15); pulsa(B_START); pulsa(B_TRI); pulsa(B_ARR); foto("salida_nix"); pulsa(B_CRUZ);
         assert(vuelo_ruta());
@@ -104,7 +121,26 @@ int main(int argc,char **argv)
         }
         foto("mision"); cuadros(120); foto("mision_fin");
         printf("Final %d, %s, altura %.2f, velocidad %.2f, consumo %.3f t\n",act.estado,cuerpos[act.cuerpo].nombre,barco_altura(&act,pa.t),len(barco_vsup(&act)),masa-nave_masa(&act.v,NULL,NULL,NULL));
-        assert(fase==9 && act.cuerpo==GUIJA && act.estado==S_POSADA && act.piloto[0]);
+        assert(fase==R_FINAL && act.cuerpo==GUIJA && act.estado==S_POSADA && act.piloto[0]);
+        if (vuelta) {
+            int piloto=act.piloto[0];
+            assert(etapas(&act.v,9.81,e,8)==1);
+            printf("Margen en Nix %.2f m/s\n",e[0].dv);
+            pulsa(B_START); pulsa(B_TRI); pulsa(B_ARR); foto("regreso"); pulsa(B_CRUZ);
+            assert(vuelo_ruta()==R_SUBIR);
+            int para=0;
+            for (int j=0;j<50000 && vuelo_ruta();j++) {
+                if (fase!=vuelo_ruta()) {
+                    fase=vuelo_ruta();
+                    printf("Regreso %d %s t %.2f h %.1f m\n",fase,cuerpos[act.cuerpo].nombre,pa.t,barco_altura(&act,pa.t));
+                }
+                if (!para && fase==R_PARA && barco_altura(&act,pa.t)<440) { foto("paracaidas"); para=1; }
+                cuadros(1);
+            }
+            foto("casa");
+            assert(para && !vuelo_ruta() && act.cuerpo==BRISA && act.estado==S_POSADA && act.piloto[0]==piloto);
+            puts("OK desde el hangar hasta Nix y de vuelta a Talos");
+        }
         return 0;
     }
     if (estacion) {

@@ -1,4 +1,5 @@
 #include "../src/nexo.h"
+#include "../src/ruta.h"
 /* Órdenes de vuelo en una partida desechable. */
 #include "../src/juego.h"
 #include "host.h"
@@ -67,7 +68,7 @@ int main(int argc,char **argv)
     double masa=nave_masa(&act.v,NULL,NULL,NULL);
     pulsa(B_START); pulsa(B_TRI); pulsa(B_ARR); foto("llevame"); pulsa(B_CRUZ);
     assert(vuelo_ruta());
-    int anterior=-1,captura=0;
+    int anterior=-1,captura=0,zona=0;
     for (int i=0;i<35000 && vuelo_ruta();i++) {
         if (anterior!=vuelo_ruta()) {
             anterior=vuelo_ruta();
@@ -76,14 +77,53 @@ int main(int argc,char **argv)
             printf("fase %d t %.1f %s h %.1f v %.2f gastado %.4f t dv %.2f Pe %.1f\n",anterior,pa.t,cuerpos[act.cuerpo].nombre,barco_altura(&act,pa.t),len(barco_vsup(&act)),masa-nave_masa(&act.v,NULL,NULL,NULL),len(act.nodo_dv),o.pe-cuerpos[act.cuerpo].radio);
             char f[20]; snprintf(f,sizeof f,"ruta%d",anterior); foto(f);
         }
+        if (!zona && vuelo_ruta()==R_FINAL && barco_altura(&act,pa.t)<550) {
+            foto("zona"); zona=1;
+        }
         if (tripulada) host_cuadro(1.f/30); else cuadros(1);
     }
     printf("Final %d estado %d %s t %.2f h %.2f v %.3f energia %.1f gastado %.3f\n",vuelo_ruta(),act.estado,cuerpos[act.cuerpo].nombre,pa.t,barco_altura(&act,pa.t),len(barco_vsup(&act)),act.energia,masa-nave_masa(&act.v,NULL,NULL,NULL));
     foto("contacto");
-    assert(captura && act.cuerpo==GUIJA && act.estado==S_POSADA && !vuelo_ruta() && !act.gas);
+    assert(zona && captura && act.cuerpo==GUIJA && act.estado==S_POSADA && !vuelo_ruta() && !act.gas);
     assert(masa-nave_masa(&act.v,NULL,NULL,NULL)>1);
     if (tripulada) assert(act.patas && act.piloto[0]==1);
     cuadros(115); foto("reposo");
+    if (tripulada) {
+        int mejor=0;
+        for (int k=0;k<12;k++) {
+            RutaNix terreno={0};
+            Barco muestra=act;
+            muestra.r=rotz(act.r,.3*k);
+            ruta_sitio(&terreno,&muestra,pa.t);
+            double distancia=len(sub(terreno.sitio,a_fijo(GUIJA,norm(muestra.r),pa.t)))*cuerpos[GUIJA].radio;
+            assert(distancia<45.01 && terreno.pendiente<=terreno.pendiente_inicial);
+            if (distancia>1) mejor++;
+        }
+        printf("Mejor zona en %d de 12 muestras\n",mejor);
+        assert(mejor>0 && ruta_capsula(&act));
+        Barco sin=act;
+        sin.v.h[0].est|=E_ROTO; assert(!ruta_capsula(&sin));
+        sin=act; sin.v.h[2].abla=0; assert(!ruta_capsula(&sin));
+        Etapa e[8]; int n=etapas(&act.v,9.81,e,8);
+        printf("Margen %.1f, %d etapas, cápsula %d, piloto %d, lat %.1f\n",e[0].dv,n,ruta_capsula(&act),act.piloto[0],asin(norm(act.r).z)*180/M_PI);
+        pulsa(B_START); pulsa(B_TRI); pulsa(B_ARR); foto("volver"); pulsa(B_CRUZ);
+        assert(vuelo_ruta()==R_SUBIR);
+        int pasada=0;
+        for (int j=0;j<60000 && vuelo_ruta();j++) {
+            if (pasada!=vuelo_ruta()) {
+                pasada=vuelo_ruta();
+                Orbita o=orbita(cuerpos[act.cuerpo].mu,act.r,act.vel);
+                printf("Retorno %d t %.1f %s h %.1f v %.2f dv %.2f Pe %.1f Ap %.1f\n",pasada,pa.t,cuerpos[act.cuerpo].nombre,barco_altura(&act,pa.t),len(barco_vsup(&act)),len(act.nodo_dv),o.pe-cuerpos[act.cuerpo].radio,o.ap-cuerpos[act.cuerpo].radio);
+                char f[24]; snprintf(f,sizeof f,"vuelta%d",pasada); foto(f);
+            }
+            host_cuadro(1.f/30);
+        }
+        printf("FINAL regreso %d estado %d %s h %.1f v %.2f t %.1f\n",vuelo_ruta(),act.estado,cuerpos[act.cuerpo].nombre,barco_altura(&act,pa.t),len(barco_vsup(&act)),pa.t);
+        foto("encasa");
+        assert(pasada==R_PARA && act.estado==S_POSADA && act.cuerpo==BRISA && act.piloto[0]==1);
+        pulsa(B_CIRC); pulsa(B_CRUZ); cuadros(22); foto("informe");
+        assert(!en_vuelo && pa.pil[0].estado==1 && pa.pil[0].vuelos==1);
+    }
     puts("OK viaje completo");
     return 0;
 }
