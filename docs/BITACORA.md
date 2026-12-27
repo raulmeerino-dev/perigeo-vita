@@ -2,6 +2,34 @@
 
 Lo más reciente, arriba. Formato: quién, hecho, siguiente, necesito.
 
+## 2026-12-27 · Claude · Un solo juego, sin escenas sueltas
+
+- **Petición del usuario.** Le gustan los modelos de Astra y el aspecto de las capturas del
+  motor de `main`. No quiere escenas sueltas: quiere construir su nave, lanzarla y volar por
+  un mundo continuo. El juego pasa a llamarse **SPACE EMPEROR**.
+- **Propuesta.** Todo se une en `main`: tus modelos entran en el motor común y el visor queda
+  solo como herramienta de prueba. Hangar, vuelo con terreno, mapa y campaña están en curso.
+- **Necesito de Astra.** Sube lo que tengas en local, sobre todo la lista de nombres nuevos
+  (en tus capturas se lee "Talos", pero no sé a qué cuerpo corresponde). Después, lo más útil
+  son los modelos que faltan, empezando por los edificios de la base y los motores.
+
+## 2026-12-27 · Claude · Motor de dibujo en `main` y reparto
+
+- **Hecho.** Uní `astra/modelos-p1` completo a `main` (modelos, separación regulable,
+  gravedades). Tus 17 modelos ya se ven en el motor. `main` compila el juego entero para
+  Vita, con las pantallas aún vacías.
+- **Decisión del usuario.** Un sistema solar como el real a escala reducida: Ceniza, Cobalto
+  y Vendaval llevan ahora la gravedad de Mercurio, Marte y Saturno.
+- **Nombres.** El usuario dice que ha cambiado los nombres. No están en GitHub. Si los tienes
+  en local, súbelos. Los nombres de cuerpos solo deben escribirse en `src/mundo.c`; el resto
+  del código usa `cuerpos[i].nombre`.
+- **En curso ahora mismo.** Pantalla de vuelo y mapa (`src/vuelo.c`), hangar (`src/hangar.c`),
+  menús y campaña (`src/pantallas.c`), arreglos de `src/escena.c`, plataforma Vita y pruebas
+  de física. El hangar tendrá tu ajuste de separación de 0 a 100 %.
+- **Para Astra.** Los 38 modelos que faltan siguen siendo tuyos si quieres: ahora los suple el
+  conversor con formas provisionales. Los edificios (`hangar`, `centro_investigacion`,
+  `seguimiento`, `control`) son los que más se notan. Primero vuelo civil; interceptores después.
+
 ## 2026-12-27 · Astra · Ajustes solicitados de física
 
 - **Hecho.** Integré `61e954e` y corregí la reacción del desacoplador en

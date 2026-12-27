@@ -1,0 +1,41 @@
+/* Arranque, cambio de pantallas y piezas comunes de la interfaz. */
+#include "juego.h"
+#include <stdarg.h>
+int juego_salir, pantalla_antes = PT_TITULO; double reloj;
+static int pantalla = PT_TITULO, sigue = -1; static float fundido = 1;
+static struct { char s[200]; u32 c; float t; } av[4];
+void ir_a(int p) { if (sigue < 0) sigue = p; }
+void aviso(u32 c, const char *f, ...) { char s[200]; va_list a; va_start(a, f); vsnprintf(s, sizeof s, f, a); va_end(a); for (int i = 0; i < 4; i++) if (av[i].t > 0 && !strcmp(av[i].s, s)) { av[i].t = 4.5f; return; } memmove(&av[1], &av[0], sizeof av[0] * 3); snprintf(av[0].s, sizeof av[0].s, "%s", s); av[0].c = c; av[0].t = 4.5f; }
+void avisos_dib(float y) { for (int i = 3; i >= 0; i--) if (av[i].t > 0) { float a = clampf(av[i].t * 2, 0, 1), w = fminf(ancho_texto(T_NOR, av[i].s) + 36, 900); rect(ANCHO / 2 - w / 2, y, w, 32, conalfa(PANEL, a)); rect(ANCHO / 2 - w / 2, y, 4, 32, conalfa(av[i].c, a)); texto(T_NOR, ANCHO / 2, y + 3, conalfa(CREMA_, a), CEN, "%s", av[i].s); y += 36; } }
+void dinero(char *s, int n, double v) { char b[32]; long x = (long)fabs(v); int k = snprintf(b, sizeof b, "%ld", x), j = 0; if (v < 0 && n > 1) s[j++] = '-'; for (int i = 0; i < k && j < n - 1; i++) { if (i && (k - i) % 3 == 0 && j < n - 2) s[j++] = ' '; s[j++] = b[i]; } s[j] = 0; }
+void fecha(char *s, int n, double t) { double d = cuerpos[BRISA].dia; long k = (long)(t / d); double r = t - k * d; snprintf(s, n, "Día %ld, %02d:%02d", k + 1, (int)(r / 3600), (int)fmod(r / 60, 60)); }
+void duracion(char *s, int n, double t)
+{
+    double d = cuerpos[BRISA].dia; if (!isfinite(t)) { snprintf(s, n, "-"); return; } t = fabs(t);
+    if (t < 60) snprintf(s, n, "%.0f s", t); else if (t < 3600) snprintf(s, n, "%d min %02d s", (int)(t / 60), (int)fmod(t, 60)); else if (t < d) snprintf(s, n, "%d h %02d min", (int)(t / 3600), (int)fmod(t / 60, 60)); else snprintf(s, n, "%d d %d h", (int)(t / d), (int)(fmod(t, d) / 3600));
+}
+void panel(float x, float y, float w, float h) { rect(x, y, w, h, PANEL); marco(x, y, w, h, 1, 0x50b5a698u); }
+void barra_agencia(const char *ti)
+{
+    char a[32], b[40]; rect(0, 0, ANCHO, 44, PANEL); rect(0, 43, ANCHO, 1, 0x50b5a698u); texto(T_TIT, 16, 5, CREMA_, IZQ, "%s", ti); fecha(b, sizeof b, pa.t); float x = ANCHO - 16; x -= texto(T_NOR, x, 9, GRIS_, DER, "%s", b) + 26;
+    if (pa.libre) { texto(T_NOR, x, 9, TURQ_, DER, "Modo libre"); return; }
+    x -= texto(T_NOR, x, 9, CREMA_, DER, "Fama %d", pa.fama) + 24; x -= texto(T_NOR, x, 9, TURQ_, DER, "Ciencia %.1f", pa.ciencia) + 24; dinero(a, sizeof a, pa.fondos); texto(T_NOR, x, 9, ORO_, DER, "Fondos %s", a);
+}
+void pie(const char *s) { rect(0, ALTO - 30, ANCHO, 30, PANEL); texto(T_PEQ, 16, ALTO - 26, GRIS_, IZQ, "%s", s); }
+void opcion(float x, float y, float w, const char *s, int sel, int ac) { rect(x, y, w, 36, sel ? CORAL_ : 0xb032211au); texto(T_NOR, x + 14, y + 5, sel ? 0xff1a1008u : ac ? CREMA_ : 0xff7a6c60u, IZQ, "%s", s); }
+int menu_mover(int s, int n) { if (n < 1) return 0; int a = s; if (en.rep & B_ABA) s = (s + 1) % n; if (en.rep & B_ARR) s = (s + n - 1) % n; if (s != a) sonido(SO_MOVER); return s; }
+int tocado(float x, float y, float w, float h) { return en.toque_nuevo && en.tx >= x && en.tx < x + w && en.ty >= y && en.ty < y + h; }
+
+void juego_iniciar(void) { mundo_iniciar(); dib_iniciar(); escena_iniciar(); partida_nueva(0); pa.vuelos = 0; }
+void juego_cuadro(float dt)
+{
+    reloj += dt; for (int i = 0; i < 4; i++) av[i].t -= dt;
+    if (sigue >= 0) { fundido += dt * 5; en.nue = en.rep = 0; en.toque_nuevo = 0; if (fundido >= 1) { pantalla_antes = pantalla; pantalla = sigue; sigue = -1; fundido = 1; if (pantalla == PT_HANGAR) hangar_entrar(); } } else fundido = fmaxf(0, fundido - dt * 3.5f);
+    audio_musica(pantalla == PT_VUELO ? 2 : 1); if (pantalla != PT_VUELO) audio_vuelo(0, 1, 0, 0);
+    switch (pantalla) {
+    case PT_TITULO: titulo_cuadro(dt); break; case PT_BASE: base_cuadro(dt); break; case PT_HANGAR: hangar_cuadro(dt); break; case PT_INVESTIGA: investiga_cuadro(dt); break; case PT_CONTRATOS: contratos_cuadro(dt); break;
+    case PT_SEGUIMIENTO: seguimiento_cuadro(dt); break; case PT_VUELO: vuelo_cuadro(dt); break; case PT_INFORME: informe_cuadro(dt); break; default: controles_cuadro(dt); }
+    if (pantalla != PT_VUELO) avisos_dib(52);
+    if (fundido > 0) rect(0, 0, ANCHO, ALTO, conalfa(0xff000000u, fundido));
+    d2_fin();
+}
