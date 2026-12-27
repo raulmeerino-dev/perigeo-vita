@@ -9,6 +9,7 @@
 enum { PT_TITULO, PT_BASE, PT_HANGAR, PT_INVESTIGA, PT_CONTRATOS, PT_SEGUIMIENTO, PT_VUELO, PT_INFORME, PT_CONTROLES };
 void ir_a(int pantalla);             /* cambia al acabar el cuadro, con fundido */
 extern int pantalla_antes;           /* de dónde venimos */
+extern int pantalla_nueva;           /* primer cuadro tras un cambio de pantalla */
 extern double reloj;                 /* segundos reales desde el arranque, para animar */
 void aviso(u32 color, const char *f, ...) __attribute__((format(printf, 2, 3))); /* mensaje de unos segundos, arriba */
 void avisos_dib(float y);

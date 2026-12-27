@@ -348,7 +348,7 @@ void barco_paso(Barco *b, double t, double h, V3 mando)
     b->empuje = F;
     if (b->estado == S_POSADA) {
         double peso = m * c->mu / dot(b->r, b->r);
-        if (F * dot(eje, up) <= peso * 1.01) return;
+        if (F * dot(eje, up) <= peso * 1.01) { barco_posado(b, t + h); return; }
         b->estado = S_VUELO; if (b->t0 < 0) b->t0 = t; b->qsas = b->q;
         b->r = mad(b->r, up, 0.05);
     }

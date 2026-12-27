@@ -4,4 +4,5 @@ set -e
 cd "$(dirname "$0")/.."; mkdir -p build/data
 [ -f build/data/modelos.pak ] || python3 tools/convertir_modelos.py build/data/modelos.pak
 F=$(ls src/*.c | grep -v plat_vita)
-gcc -O2 -g -Wall -Wextra -Wno-misleading-indentation -Ithird_party -Isrc $SAN -o "$1" "$2" host/plat_host.c host/provisional.c $F -lm
+case "$2" in *prueba_hangar.c) DOBLE="-Wl,--wrap=lanzar";; *) DOBLE="";; esac
+gcc -O2 -g -Wall -Wextra -Wno-misleading-indentation -Ithird_party -Isrc $SAN $DOBLE -o "$1" "$2" host/plat_host.c $F -lm

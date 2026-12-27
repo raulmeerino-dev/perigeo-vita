@@ -1,7 +1,6 @@
 /* Título, centro espacial, investigación, contratos, seguimiento, informe y ayuda. */
 #include "juego.h"
 #include <stdarg.h>
-extern int pantalla_nueva;
 #define OSCURO 0xff1a1008u
 #define APAGADO 0xff8a7a6cu
 #define BORDE 0x50b5a698u

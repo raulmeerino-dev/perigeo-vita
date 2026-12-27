@@ -3,7 +3,7 @@
 #include "host.h"
 #include <sys/stat.h>
 static int mal, lanzadas; static Plano lanzada; static long cuadros;
-int lanzar(const Plano *p) { lanzadas++; lanzada = *p; return 0; }
+int __wrap_lanzar(const Plano *p) { lanzadas++; lanzada = *p; return 0; }
 static void ver(int ok, const char *f, double x) { printf("%s %-58s %.6g\n", ok ? "OK " : "MAL", f, x); mal += !ok; }
 static void valido(void)
 {
