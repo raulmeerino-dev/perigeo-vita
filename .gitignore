@@ -1,0 +1,7 @@
+build/
+*.blend1
+*.vpk
+*.velf
+*.self
+__pycache__/
+.DS_Store
