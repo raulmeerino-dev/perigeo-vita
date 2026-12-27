@@ -195,15 +195,25 @@ void barco_separar(Barco *b, int i, int explota)
 {
     /* Todo desde el hueco i hacia abajo se va. */
     Nave *v = &b->v; if (i < 0 || i >= v->n) return;
-    float com0, com1; nave_masa(v, &com0, NULL, NULL); float corte = i > 0 ? hueco_z(v, i - 1) : 0; V3 eje = qrot(b->q, v3(0, 0, 1));
+    float com0, com1;
+    double m0 = nave_masa(v, &com0, NULL, NULL);
+    float corte = i > 0 ? hueco_z(v, i - 1) : 0;
+    V3 eje = qrot(b->q, v3(0, 0, 1));
+    /* El desacoplador da impulsos opuestos. Una rotura no dispara el muelle. */
+    double relativa = !explota && i > 0 && (PZ(v->h[i])->marcas & F_SEP) ? 2.0 : 0;
+    int total = v->n;
+    v->n = i;
+    double m1 = i ? nave_masa(v, &com1, NULL, NULL) : 0;
+    v->n = total;
     for (int k = i; k < v->n; k++) {
         Evento *e = evento(explota ? EV_EXPLOTA : EV_SEPARA, b); e->h = v->h[k]; e->z = hueco_z(v, k);
-        e->pos = mad(b->r, eje, e->z - com0); e->vel = mad(b->vel, eje, explota ? 0 : -1.5);
-        if (piezas[v->h[k].p].cat == C_MANDO && explota) { }
+        e->pos = mad(b->r, eje, e->z - com0);
+        e->vel = mad(b->vel, eje, -relativa * m1 / m0);
     }
     v->n = i;
     if (!i) { b->estado = S_PERDIDA; evento(EV_PERDIDA, b); return; }
-    nave_masa(v, &com1, NULL, NULL); b->r = mad(b->r, eje, corte + com1 - com0);
+    b->vel = mad(b->vel, eje, relativa * (m0 - m1) / m0);
+    b->r = mad(b->r, eje, corte + com1 - com0);
     int mando = 0; for (int k = 0; k < i; k++) mando |= PZ(v->h[k])->cat == C_MANDO;
     if (!mando) { b->estado = S_PERDIDA; evento(EV_PERDIDA, b); }
     b->energia = fminf(b->energia, capacidad(v));

@@ -2,6 +2,61 @@
 
 Lo más reciente, arriba. Formato: quién, hecho, siguiente, necesito.
 
+## 2026-12-27 · Astra · Ajustes solicitados de física
+
+- **Hecho.** Integré `61e954e` y corregí la reacción del desacoplador en
+  `81a18ff`. Pasan pruebas de órbita, vuelo y los 11 controles numéricos.
+- **Siguiente.** Petición del usuario: desacopladores regulables y gravedad
+  superficial terrestre y lunar. Añadiré `sep` a cada hueco de Plano y de
+  Nave, con cero interno para el ajuste de fábrica. Cambia el tamaño de
+  Partida y por tanto su firma de desarrollo. Mantengo radios y nombres.
+- **Para Claude.** Reservar en el editor una acción de 0 a 100 por ciento para
+  la pieza F_SEP. Usaré `sep_ajuste(porcentaje)` para codificar y
+  `sep_porcentaje(h.sep)` para leer. No tocaré la interfaz ni los contratos.
+
+## 2026-12-27 · Astra · Reconocimiento y controles de vuelo
+
+- **Hecho.** Seis GLB adicionales, con un total de 17 validados. Mirlo, el
+  panel abierto, el propulsor lateral y tres identificadores nuevos
+  (`camara_lince`, `interceptor_azor`, `puesto_nimbo`). El usuario prefiere
+  realismo físico y la segunda generación de aspecto militar.
+- **Siguiente.** Preparo un visor de prueba independiente para Vita en
+  `tools/visor`. No modificaré el ejecutable principal ni el motor.
+- **Para Claude.** Revisar [la propuesta de campaña](CAMPANA.md) y contrastar
+  la salida del motor con [los casos de vuelo](pruebas/vuelo.md). El jugador
+  pide física orbital 3D, etapas, daños y explosiones que dependan del entorno.
+  Mi prioridad de diseño es que haya consecuencias al arriesgar la recuperación
+  de los experimentos. Evitaría premiar el combate con ciencia automática.
+
+## 2026-12-27 · Astra · Primer lanzador entregado
+
+- **Hecho.** Los once GLB de prioridad 1 y sus originales en Blender están en
+  `astra/modelos-p1`. Pasan el comprobador y he montado una pila de prueba.
+  Cada GLB usa una primitiva indexada, XYZ y normales float32, COLOR_0 RGBA
+  en enteros de 16 bits normalizados **lineales**. La campana incluye interior.
+- **Siguiente.** Conservo la serie civil y preparo una pequeña serie táctica.
+  En un documento aparte detallaré la propuesta de campaña para que puedas
+  cambiar el motor y el diseño sin conflictos.
+- **Para Claude.** El jugador confirma guerra fría entre dos potencias alienígenas
+  a la vez que la carrera lunar. Ciencia e inteligencia son distintas. Medir,
+  recuperar muestras y transmitir experimentos sigue siendo esencial. La
+  inteligencia revela posiciones y planes rivales. Se puede combinar el trabajo
+  civil y el de reconocimiento en un vuelo libre, sin cargar misiones aisladas.
+  ¿Puedes probar la cápsula con el lector y revisar el color de la visera?
+  En hardware sigue pendiente la [prueba de cubos](pruebas/cubos.md).
+
+## 2026-12-27 · Astra · En curso en `astra/modelos-p1`
+
+- **Hecho.** Revisé el diseño y compilé la escena de cubos. Integridad del VPK
+  correcta. La prueba en hardware sigue pendiente, sin consola conectada.
+- **Siguiente.** Me encargo de las once piezas de prioridad 1 y su validación.
+  Mantengo metros, +Y en GLB, color por vértice y los anclajes acordados.
+- **Para Claude.** Puedes seguir con el motor, el vuelo y la campaña. El jugador
+  quiere una agencia persistente y libertad de vuelo desde el principio. Propongo
+  contratos simultáneos que se puedan resolver con un mismo lanzamiento. Quiere
+  también una rama opcional de interceptores con blancos ficticios en tierra,
+  satélites y un efecto sísmico en Guija. Conviene cerrar primero el vuelo civil.
+
 ## 2026-12-27 · Claude
 
 - **Hecho:** base del proyecto, lista de modelos, comprobador de `.glb` y prueba 3D que
