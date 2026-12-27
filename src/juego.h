@@ -17,7 +17,7 @@ void gesto_leer(int bloqueado);
 void pie_activo(const char *s);
 int origen(float x,float y,float w,float h);
 int toque_breve(float x,float y,float w,float h);
-enum { PT_TITULO, PT_BASE, PT_HANGAR, PT_INVESTIGA, PT_CONTRATOS, PT_SEGUIMIENTO, PT_VUELO, PT_INFORME, PT_CONTROLES };
+enum { PT_TITULO, PT_BASE, PT_HANGAR, PT_INVESTIGA, PT_CONTRATOS, PT_SEGUIMIENTO, PT_VUELO, PT_INFORME, PT_CONTROLES, PT_OPERACIONES };
 void ir_a(int pantalla);             /* cambia al acabar el cuadro, con fundido */
 extern int pantalla_antes;           /* de dónde venimos */
 extern int pantalla_nueva;           /* primer cuadro tras un cambio de pantalla */

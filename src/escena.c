@@ -1,3 +1,5 @@
+#include "juego.h"
+#include "operaciones.h"
 #include "escena.h"
 #include "terreno.h"
 static int tp[NCUERPOS], tnubes, tactitud; static VT *esf[2]; static u16 *esfi[2]; static int esfn[2], esfv[2]; static const int EU[2] = {28, 72}, EV[2] = {14, 36};
@@ -341,6 +343,7 @@ void escena_vuelo(const Barco *b, double t, Vista *vi, int precarga)
         V3 vs = barco_vsup(b); double ve = len(vs), rho = densidad(c, len(b->r) - k->radio); if (ve > 900 && rho > 1e-5) { float q = clampf(sqrt(rho) * pow(ve / 1000, 3) * .32, 0, 1); if (q > .03f) plasma(&cer, b, pos, mul(vs, 1 / ve), q); } }
     for (int i = 0; i < NFLOTA; i++) if (pa.flota[i].usada && pa.flota[i].cuerpo == c) { Barco *o = &pa.flota[i]; if (o->estado == S_POSADA) barco_posado(o, t); V3 d = sub(o->r, pos); if (len(d) < 12000) nave_dib(&o->v, d, o->q, &cer, l, -1, o->patas, o->solares, 0, 0, 0); }
     for (int i = 0; i < LEN(restos); i++) if (restos[i].usado) { Resto *r = &restos[i]; nave_dib(&r->n, sub(r->p, pos), r->q, &cer, l, -1, 0, 0, 0, 1, 0); }
+    if (en_vuelo && b==&act) op_escena(b,t,&cer,pos,l);
     particulas(&cer, pos, clampf(l.luz + l.amb, 0, 1)); plat_estado(0, 0, 0);
 }
 void escena_base(double t, float fase, int foco)
@@ -394,6 +397,12 @@ static void mini(const Nave *v, const Modelo *o, int piloto, float x, float y, f
         malla_dib(o, &mm, &c, &l);
     }
     plat_estado(0, 0, 0);
+}
+void puesto_mini(float x,float y,float tam,float giro)
+{
+    preparar();
+    int m=modelo("puesto_nimbo");
+    if (m>=0) mini(NULL,&modelos[m],0,x,y,tam,tam,giro);
 }
 void pieza_dib(int p, float x, float y, float t, float g) { preparar(); if (mod[p] >= 0) mini(NULL, &modelos[mod[p]], 0, x, y, t, t, g); }
 void nave_mini(const Nave *v, float x, float y, float w, float h, float g) { preparar(); mini(v, NULL, 0, x, y, w, h, g); }

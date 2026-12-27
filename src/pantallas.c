@@ -1,3 +1,4 @@
+#include "operaciones.h"
 /* Título, centro espacial, investigación, contratos, seguimiento, informe y ayuda. */
 #include "juego.h"
 #include <stdarg.h>
@@ -204,6 +205,12 @@ void base_cuadro(float dt)
     static const char *s[N] = {"Construir", "Lanzar", "Investigar", "Contratos", "Seguimiento", "Ajustes y controles", "Guardar", "Guardar y salir"}; static const u32 cd[N] = {GRIS_, CREMA_, TURQ_, ORO_, GRIS_, 0, 0, 0};
     const char *nom = pa.actual.nombre[0] ? pa.actual.nombre : "Sin nombre", *d[N] = {NULL, pa.actual.n ? corta(T_PEQ, nom, 170) : "Sin nave", nt ? fmt("%d a tu alcance", nt) : NULL, nc ? fmt("%d", nc) : NULL, nf ? fmt("%d nave%s", nf, nf == 1 ? "" : "s") : NULL};
     for (int i = 0; i < N; i++) if (fila(X, Y + i * (H + 2), W, H, s[i], d[i], cd[i], i == sel, i != RAMPA || pa.actual.n)) { sel = i; movido = x = 1; }
+
+    int frente=op_actual();
+    rect(16,380,292,44,PANEL); rect(16,380,4,44,CORAL_);
+    texto(T_NOR,32,388,CREMA_,IZQ,"{T} Operaciones");
+    texto(T_PEQ,292,392,TURQ_,DER,"%d / %d",frente,OP_TOTAL);
+    if ((en.nue&B_TRI) || tocado(16,380,292,44)) ir_a(PT_OPERACIONES);
 
     /* ficha del edificio */
     const float fx = 716, fw = 228, fy = 56; static const char *ti[N] = {"Hangar", "Plataforma", "Investigación", "Control de misión", "Seguimiento"};

@@ -1,3 +1,4 @@
+#include "operaciones.h"
 /* La pantalla de vuelo: pilotaje, tiempo, instrumentos, mapa y final de cada misión. */
 #include "juego.h"
 Barco act; int en_vuelo;
@@ -113,7 +114,7 @@ static struct {
 static Barco sin_editar;
 static void entra(void)
 {
-    memset(&hud,0,sizeof hud); hud.detalle=pref.detalle;
+    op_reinicia(); memset(&hud,0,sizeof hud); hud.detalle=pref.detalle;
     nivel = menu = msel = mapa = edita = listado = nodo_ej = pide = orbital = soltado = 0; meta = 0; sucio = primero = suelta_x = 1; causa[0] = 0; altmax = vmax = 0;
     t_etapa = t_pide = t_perdida = t_contrato = t_consejo = t_alarma = t_rep = 0; t_cad = 9; t_r = t_l = -9; t_modo = 9; consejo = -1;
     vista.giro = -2.2f; vista.alza = .12f; zoomf = 1; tamano = nave_alto(&act.v) + nave_ancho(&act.v) * .5f;
@@ -156,6 +157,7 @@ static const char *no_se_deja(void)
 {
     int hueco = 0; for (int i = 0; i < NFLOTA; i++) hueco |= !pa.flota[i].usada;
     if (act.estado == S_PERDIDA) return "La nave está perdida";
+    if (op_en_curso()) return "Operación en curso";
     if (act.t0 < 0) return "Aún no has despegado";
     if (!hueco) return "No caben más naves en la flota";
     if (act.estado == S_POSADA) return NULL;
@@ -475,13 +477,17 @@ static void controles_vuelo(float dt, V3 *e)
 }
 
 /* --- menú de acciones --- */
-enum { A_RECUPERAR, A_PATAS, A_SOLAR, A_PARA, A_EXP, A_ENVIAR };
+enum { A_RECUPERAR, A_PATAS, A_SOLAR, A_PARA, A_EXP, A_ENVIAR, A_OP };
 typedef struct { int que, exp, ok; char s[48], v[56]; } Accion;
 static int acciones(Accion *a)
 {
     int n = 0;
     #define ACC(q, x, o, t) do { a[n].que = q; a[n].exp = x; a[n].ok = o; snprintf(a[n].s, sizeof a[n].s, "%s", t); a[n].v[0] = 0; n++; } while (0)
     if (recuperable()) { ACC(A_RECUPERAR, 0, 1, "Recuperar la nave"); snprintf(a[n - 1].v, sizeof a[0].v, "Fin del vuelo"); }
+    for (int k=0;k<2;k++) {
+        const char *s=op_accion(&act,k);
+        if (s) ACC(A_OP,k,1,s);
+    }
     if (lleva(F_PATA)) ACC(A_PATAS, 0, 1, act.patas ? "Plegar las patas" : "Sacar las patas");
     if (lleva(F_SOLAR)) ACC(A_SOLAR, 0, 1, act.solares ? "Plegar los paneles" : "Abrir los paneles");
     for (int i = 0; i < NEXP; i++) if (exps[i].nombre[0] && barco_tiene_exp(&act, i)) {
@@ -497,6 +503,9 @@ static void hace(const Accion *a)
 {
     char m[240] = ""; if (!viva()) { no("Sin energía: la sonda no responde"); return; }
     switch (a->que) {
+    case A_OP:
+        if (op_empezar(&act,a->exp)) { sucio=1; menu=M_NO; nivel=0; meta=0; }
+        return;
     case A_RECUPERAR: menu = M_NO; recupera(); return;
     case A_PATAS: act.patas ^= 1; sonido(SO_PIEZA); return;
     case A_SOLAR: if (!act.solares && act.qdin > 400) { no("El aire arrancaría los paneles"); return; } act.solares ^= 1; sonido(SO_PIEZA); return;
@@ -513,7 +522,7 @@ static void fila(float x, float y, float w, const char *s, const char *v, int se
 }
 static void menu_acciones(int maneja)
 {
-    Accion a[16]; int n = acciones(a), vis = n < 5 ? n : 5; float w = 376, x = ANCHO - w - 8, y = 180, h = 48 + (vis ? vis : 1) * 35;
+    Accion a[NEXP+8]; int n = acciones(a), vis = n < 5 ? n : 5; float w = 376, x = ANCHO - w - 8, y = 180, h = 48 + (vis ? vis : 1) * 35;
     if (maneja && gesto.tap) {
         int base = msel > 4 ? msel - 4 : 0;
         if (!origen(x, y, w, h)) en.nue |= B_CIRC;
@@ -1029,7 +1038,9 @@ void vuelo_cuadro(float dt)
         if (mandos) { if (mapa) controles_mapa(dt); else if (menu == M_ACCIONES) { e = v3(-curva(en.ly), -curva(en.lx), 0); if (!viva()) e = v3(0, 0, 0); } else controles_vuelo(dt, &e); }
         if (sana()) { buena = act; t_buena = pa.t; }
         if (sucio && (!edita || t_tray > .08f || !nt || !en.toque)) recalcula();
+        if (op_en_curso()) { if (nivel>FISICOS) nivel=FISICOS; meta=0; }
         if (!edita) avanza(dt, e);
+        if (op_avanza(&act,pa.t)) guarda_vuelo();
         if (!sana()) { act = buena; act.w = v3(0, 0, 0); act.gas = act.empuje = 0; pa.t = t_buena; neventos = 0; sucio = 1; }   /* nunca se sigue con números rotos */
         t_tray += dt; int cambia = act.estado == S_VUELO && (act.empuje > 0 || act.qdin > .5 || (alt_mar() < techo(act.cuerpo) && !barco_en_railes(&act))); if (cambia && t_tray > (mapa || act.nodo ? .3f : 1)) sucio = 1;
         if (nt && act.estado == S_VUELO && tr[0].cuerpo == act.cuerpo) { tr[0].r = act.r; tr[0].v = act.vel; tr[0].t0 = pa.t; tr[0].o = orbita(cuerpos[act.cuerpo].mu, act.r, act.vel); if (tr[0].fin == FIN_NADA && !solapa) tr[0].t1 = pa.t + (isfinite(tr[0].o.per) ? tr[0].o.per : 1e9); else if (pa.t > tr[0].t1 + 5 && t_tray > .5f) sucio = 1; }
@@ -1041,7 +1052,14 @@ void vuelo_cuadro(float dt)
     } else { neventos = 0; audio_vuelo(0, 1, 0, 0); }
     if (!en_vuelo) { escena_vuelo(&act, pa.t, &vista, 0); d2_fin(); return; }
     Orbita o = orbita(cuerpos[act.cuerpo].mu, act.r, act.vel);
-    if (mapa) { mapa_dib(&o); avisos_dib(74); }
+    if (mapa) {
+        mapa_dib(&o);
+        if (!edita && !listado) {
+            op_mapa(&act,pa.t);
+            if (!act.nodo) op_hud(&act,1);
+        }
+        avisos_dib(74);
+    }
     else {
         float q = fmaxf(3, nave_alto(&act.v) + nave_ancho(&act.v) * .5f + (act.semi > .3f && act.estado == S_VUELO ? 9 : 0)); if (act.estado != S_PERDIDA) tamano += (q - tamano) * clampf(dt * 1.6f, 0, 1); vista.dist = clampf(tamano * 2.5f * zoomf, 5, 4000);
         /* Conserva el horizonte al subir sin cambiar el ángulo elegido a mano. */
@@ -1052,6 +1070,7 @@ void vuelo_cuadro(float dt)
         escena_vuelo(&act, pa.t, &cam, primero); d2_fin();
         if (act.estado != S_PERDIDA) {
             instrumentos(&o, dt);
+            if (!rueda_abierta() && !menu && !hud.detalle && !act.nodo) op_hud(&act,0);
             if (rueda_abierta()) dib_selector();
             else { alertas(dt); if (!hud.detalle && menu == M_NO) consejos(&o, dt); if (menu == M_ACCIONES) menu_acciones(1); }
             if (recuperable() && menu == M_NO) { rect(360, 300, 240, 36, CORAL_); texto(T_NOR, 480, 305, 0xff1a1008u, CEN, "{O} Recuperar la nave"); }

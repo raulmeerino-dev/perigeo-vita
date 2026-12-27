@@ -100,6 +100,7 @@ typedef struct { int tipo; Nave v; V3 pos, vel, w; Q q; } Evento;     /* v: el t
 extern Evento eventos[48]; extern int neventos;           /* se vacían cada cuadro */
 void barco_en_rampa(Barco *b, const Plano *p, double t);
 void barco_etapa(Barco *b, double t);
+void barco_soltar_azor(Barco *b, int i, V3 *pos, V3 *vel);
 void barco_separar(Barco *b, int i, int explota);
 /* Avanza h segundos. mando: cabeceo, guiñada, alabeo. */
 void barco_paso(Barco *b, double t, double h, V3 mando);

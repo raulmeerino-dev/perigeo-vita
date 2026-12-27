@@ -166,7 +166,7 @@ double nave_inercia(const Nave *v, V3 *com, double I[6])
 {
     const Geo *g = nave_geo(v); double m = 0, s[6] = {0}; V3 c = v3(0, 0, 0);
     for (int i = 0; i < g->ni; i++) {
-        const Hueco *h = &v->h[g->in[i].g]; const Pieza *p = PZ(*h); double q = p->masa + h->comb; V3 r = centro(&g->in[i], p); m += q; c = mad(c, r, q); if (!I) continue;
+        const Hueco *h = &v->h[g->in[i].g]; const Pieza *p = PZ(*h); double q = h->p==P_AZOR && (h->est&E_USADO) ? .012 : p->masa + h->comb; V3 r = centro(&g->in[i], p); m += q; c = mad(c, r, q); if (!I) continue;
         double d = (p->lado ? p->db : fmax(p->db, p->dt)) / 2, ax = q * d * d / 2, tr = ax / 2 + q * p->alto * p->alto / 12;
         s[0] += q * (r.y * r.y + r.z * r.z) + tr; s[1] += q * (r.x * r.x + r.z * r.z) + tr; s[2] += q * (r.x * r.x + r.y * r.y) + ax; s[3] -= q * r.x * r.y; s[4] -= q * r.x * r.z; s[5] -= q * r.y * r.z;
     }
@@ -354,6 +354,21 @@ static void mueve_com(Barco *b, V3 d)
 {
     V3 e = qrot(b->q, d); b->vel = add(b->vel, cross(qrot(b->q, b->w), e)); b->r = add(b->r, e);
     if (b->estado == S_POSADA) b->rf = add(b->rf, qrot(b->qf, d));
+}
+/* Quedan los soportes vacíos. Cada grupo simétrico sale como una salva
+   representada por su centro de masas. Conservamos el momento lineal. */
+void barco_soltar_azor(Barco *b,int i,V3 *pos,V3 *vel)
+{
+    V3 antes,despues;
+    double m0=nave_inercia(&b->v,&antes,NULL);
+    b->v.h[i].est|=E_USADO;
+    double m=nave_inercia(&b->v,&despues,NULL);
+    V3 impulso=qrot(b->q,v3(0,0,2.0));
+    V3 brazo=qrot(b->q,mul(sub(antes,despues),m/(m0-m)));
+    *pos=add(b->r,brazo);
+    *vel=add(add(b->vel,cross(qrot(b->q,b->w),brazo)),impulso);
+    mueve_com(b,sub(despues,antes));
+    b->vel=mad(b->vel,impulso,-(m0-m)/m);
 }
 V3 barco_vsup(const Barco *b) { double w = cuerpos[b->cuerpo].giro; return sub(b->vel, v3(-w * b->r.y, w * b->r.x, 0)); }
 /* Lo que puede tocar el suelo: los dos extremos de cada columna y los propulsores laterales. */

@@ -1,6 +1,8 @@
 /* Ascenso con consignas de prueba al SAS. No se asignan posiciones ni velocidades. Ejecutar en un directorio de pruebas sin partidas. */
 #include "../src/juego.h"
 #include "host.h"
+#include "plataforma.h"
+#include "../src/operaciones.h"
 #include <assert.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -38,15 +40,16 @@ static void elige(float x, float y, int s)
 }
 static void etapa(void)
 {
+    if (siguiente_accion(&act.v)==ACC_LATERALES && etapa_gastada(&act.v)) pulsa(B_CRUZ);
     if (act.estado == S_VUELO && act.empuje == 0 && siguiente_accion(&act.v) == ACC_SEPARAR) pulsa(B_CRUZ);
 }
-int main(void)
+int main(int argc,char **argv)
 {
     if (access("build/libre.sav", F_OK) == 0) return 2;
     setbuf(stdout, NULL);
     mkdir("build", 0777); mkdir("build/shots", 0777);
     juego_iniciar(); host_sin_dibujo = 1; cuadros(16);
-    partida_nueva(1); pa.hangar = 1; pa.actual = pa.planos[1];
+    partida_nueva(1); pa.hangar = 1; int estacion=argc>1 && !strcmp(argv[1],"bastion"); pa.actual = estacion?plataforma_prueba():pa.planos[1];
     ir_a(PT_HANGAR); cuadros(18); pulsa(B_START); cuadros(18);
     assert(en_vuelo);
     const Cuerpo *c = &cuerpos[BRISA];
@@ -83,6 +86,22 @@ int main(void)
     Orbita o = orbita(c->mu,act.r,act.vel);
     printf("Órbita %.1f x %.1f km tras %.1f s\n",(o.pe-c->radio)/1000,(o.ap-c->radio)/1000,pa.t);
     assert(espacio && barco_en_railes(&act) && o.pe > c->radio + c->atm && o.ap < c->soi);
+    if (estacion) {
+        assert(!nave_tripu(&act.v));
+        assert(op_plataforma(&act));
+        act.solares=1;
+        pulsa(B_START); pulsa(B_ABA); pulsa(B_CRUZ); cuadros(20);
+        assert(!en_vuelo && pa.flota[0].usada && partida_cargar(1));
+        V3 r0=pa.flota[0].r;
+        flota_avanza(pa.t,120); pa.t+=120;
+        assert(len(sub(r0,pa.flota[0].r))>150000);
+        pilotar_flota(0); cuadros(120); foto("orbita_bastion");
+        int grupos=0;
+        for (int i=0;i<act.v.n;i++) if (act.v.h[i].p==P_AZOR) grupos++;
+        assert(en_vuelo && grupos==2 && act.solares && act.energia>0);
+        puts("OK: Bastión desde el hangar, ascenso, órbita, guardado y reanudación");
+        return 0;
+    }
     en.toque_nuevo=en.toque=1; en.tx=480; en.ty=464; cuadros(1); en.toque=0; cuadros(1);
     en.toque_nuevo=en.toque=1; en.tx=480; en.ty=282; cuadros(1); en.toque=0; cuadros(1);
     assert(act.sas == SAS_NO);

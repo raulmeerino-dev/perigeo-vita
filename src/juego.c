@@ -1,3 +1,4 @@
+#include "operaciones.h"
 /* Arranque, cambio de pantallas y piezas comunes de la interfaz. */
 #include "juego.h"
 #include <stdarg.h>
@@ -46,7 +47,7 @@ void juego_cuadro(float dt)
     audio_musica(pantalla == PT_VUELO ? 2 : 1); if (pantalla != PT_VUELO) audio_vuelo(0, 1, 0, 0);
     switch (pantalla) {
     case PT_TITULO: titulo_cuadro(dt); break; case PT_BASE: base_cuadro(dt); break; case PT_HANGAR: hangar_cuadro(dt); break; case PT_INVESTIGA: investiga_cuadro(dt); break; case PT_CONTRATOS: contratos_cuadro(dt); break;
-    case PT_SEGUIMIENTO: seguimiento_cuadro(dt); break; case PT_VUELO: vuelo_cuadro(dt); break; case PT_INFORME: informe_cuadro(dt); break; default: controles_cuadro(dt); }
+    case PT_OPERACIONES: op_cuadro(dt); break; case PT_SEGUIMIENTO: seguimiento_cuadro(dt); break; case PT_VUELO: vuelo_cuadro(dt); break; case PT_INFORME: informe_cuadro(dt); break; default: controles_cuadro(dt); }
     pantalla_nueva = 0;
     en = original;
     if (pantalla != PT_VUELO) avisos_dib(52);
