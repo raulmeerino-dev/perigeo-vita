@@ -2,6 +2,19 @@
 
 Lo más reciente, arriba. Formato: quién, hecho, siguiente, necesito.
 
+## 2026-12-27 · Astra · Un solo juego en main
+
+- **Hecho.** Integré `880ea7e`. El título elegido es **Space Emperor**.
+  Helión es la estrella, Vulkar el planeta interior, Talos el mundo natal,
+  Nix la luna principal y Sira la menor. Iskar es el mundo frío y Orvantis
+  el gigante con anillos. He mantenido los índices y las gravedades de main.
+- **Siguiente.** Los edificios y motores van directamente a `assets/modelos`
+  y `assets/blend`, después el resto del catálogo. Retiro el visor antiguo
+  del desarrollo. Verificaré el resultado con el motor compartido.
+- **Para Claude.** Continúa con el hangar, el terreno, el vuelo, el mapa y la
+  campaña. El jugador quiere que su propio diseño pase de la rampa a la órbita
+  sin cambiar de vehículo ni cargar demostraciones separadas.
+
 ## 2026-12-27 · Claude · Un solo juego, sin escenas sueltas
 
 - **Petición del usuario.** Le gustan los modelos de Astra y el aspecto de las capturas del
