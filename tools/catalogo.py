@@ -142,6 +142,87 @@ def control():
     for i in [-1,1]:
         caja(i*1.52,-10.7,2,2.87,.29,3.99,CRISTAL)
 
+def campana(r,h,n=16,x=0,y=0,compacta=False):
+    """Perfil con garganta cerrada y labio interior visible desde la cola."""
+    if compacta:
+        lineas=[(.82,.22,NEG),(0,.88,META),(0,1,COBRE),(.12,1,GRAF),(.7,.47,META),(1,.31,OSC)]
+    else:
+        lineas=[(.88,.17,NEG),(.47,.52,NEG),(0,.91,META),(0,1,META),(.072,.99,GRAF),
+                (.22,.898,COBRE),(.25,.88,GRAF),(.64,.513,META),(.676,.496,GRAF),(.93,.265,COBRE),(1,.27,OSC)]
+    perfil(n,[(a*h,b*r,c) for a,b,c in lineas],x,y,tapas=False)
+    eje((x,y,.78*h),(x,y,.97*h),r*.28,NEG,n)
+
+
+def araña(r,z,h,c,n):
+    for i in range(n):
+        a=tau*(i+.5)/n
+        def punto(t,s):
+            return (t*r*cos(a),t*r*sin(a),z+s*h)
+        eje(punto(.38,.0),punto(.88,1),.065*r,META,6)
+        eje(punto(.585,.4),punto(.81,.86),.114*r,c,6)
+
+
+@modelo
+def motor_chispa():
+    campana(.546,.795,18)
+    perfil(16,[(.759,.151,COBRE),(.819,.202,GRAF),(.938,.282,OSC),
+               (1.01,.60,TUR),(1.064,.625,META),(1.10,.625,NEG)])
+    araña(.61,.577,.432,TUR,4)
+    for k in (-1,1):
+        eje((k*.326,0,.68),(k*.326,0,.983),.099,ORO,10)
+        eje((k*.223,0,.636),(k*.326,0,.711),.028,META,6)
+    radial(4,.554,1.002,.087,.19,.09,GRAF)
+
+
+@modelo
+def motor_colibri():
+    perfil(14,[(.212,.296,GRAF),(.256,.49,META),(.36,.521,OLIVA),(.435,.625,ARENA),(.5,.625,NEG)])
+    for i in range(3):
+        a=tau*i/3
+        campana(.195,.265,9,.273*cos(a),.273*sin(a),True)
+    radial(6,.526,.382,.11,.143,.144,OSC)
+    radial(3,.508,.309,.074,.069,.147,ORO,pi/3)
+
+
+@modelo
+def motor_atomo():
+    campana(.47,1.025,12)
+    perfil(16,[(.93,.164,COBRE),(1.09,.212,GRAF),(1.23,.375,META),(1.35,.41,OSC),
+               (2.426,.41,META),(2.52,.47,ORO),(2.66,.47,GRAF),(2.89,.625,GRIS),(3,.625,NEG)])
+    radial(12,.467,1.886,.145,.05,1.15,META)
+    radial(6,.422,2.597,.186,.095,.124,NEG)
+    for k in (-1,1):
+        eje((.592*k,0,1.14),(.592*k,0,2.71),.054,COBRE,8)
+        eje((.592*k,0,1.14),(.199*k,0,1.14),.054,COBRE,8)
+        eje((.592*k,0,2.71),(.34*k,0,2.71),.054,COBRE,8)
+    araña(.61,.82,.59,ROJO,4)
+
+
+@modelo
+def motor_titan():
+    perfil(16,[(1.36,.27,NEG),(1.63,.88,GRAF),(1.86,1.04,META),(2.22,1.04,OLIVA),
+               (2.57,1.25,ARENA),(2.704,1.25,OSC),(2.8,1.25,NEG)])
+    for k in range(4):
+        a=(k+.5)*pi/2
+        x,y=.781*cos(a),.781*sin(a)
+        campana(.526,1.38,10,x,y,True)
+        eje((x,y,1.27),(x,y,1.78),.234,COBRE,8)
+    radial(8,1.035,2.10,.252,.224,.71,GRAF)
+    radial(8,1.17,2.24,.088,.146,.139,ORO)
+    for k in (-1,1):
+        eje((0,k*.73,.964),(0,k*.962,1.956),.082,META)
+
+
+@modelo
+def motor_cometa():
+    campana(1.165,1.65,24)
+    perfil(20,[(1.539,.315,COBRE),(1.704,.332,OSC),(1.872,.561,META),
+               (2.042,1.212,GRAF),(2.087,1.25,TUR),(2.164,1.25,META),(2.2,1.25,NEG)])
+    araña(1.21,1.179,.91,OSC,6)
+    radial(6,.758,1.819,.234,.239,.37,ARENA)
+    radial(6,1.221,2.132,.103,.188,.128,NEG)
+
+
 if __name__=="__main__":
     pedidos=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else list(serie)
     with (p.ROOT/'assets/lista.csv').open(encoding='utf-8',newline='') as h:
