@@ -26,6 +26,8 @@ typedef struct { u8 p, lat[2], nlat[2], est, sep; float comb, lcomb, temp, abla;
 typedef struct { int n; Hueco h[MAXP]; } Nave;                                      /* de arriba abajo */
 typedef struct { char nombre[24]; int n; struct { u8 p, lat[2], nlat[2], sep; } h[MAXP]; } Plano;
 
+double sep_impulso(const Nave *v, int i);                          /* kN·s del desacoplador i con su ajuste */
+double sep_velocidad(const Nave *v, int i);                        /* m/s con los que se alejan las dos partes */
 void nave_de_plano(Nave *v, const Plano *p);
 int plano_precio(const Plano *p);
 float nave_masa(const Nave *v, float *com, float *it, float *ia); /* t; centro desde la base; inercias t·m² */
@@ -48,7 +50,7 @@ typedef struct {
     V3 r, vel, w; Q q; V3 rf; Q qf;                       /* rf, qf: posición y giro fijos al suelo si está posada */
     float gas, energia; int patas, solares, precio, tripu; u8 piloto[4]; int sas; Q qsas;
     u32 hitos;                                            /* bits: por cuerpo, ha pasado / orbitado / posado */
-    int nexp; struct { u8 exp, cuerpo, sit, zona; float valor; } dat[24];
+    int nexp; struct { u8 exp, cuerpo, sit, zona; float valor; } dat[24]; u32 enviados; /* bit i: dat[i] ya se transmitió y valor es lo que falta por cobrar al volver */
     int nodo; double nodo_t; V3 nodo_dv, nodo_resto; int nodo_inic; /* dv: progrado, normal, radial */
     /* telemetría */
     float g, qdin, mach, empuje, alerta; float semi;      /* semi: apertura del paracaídas 0..1 */

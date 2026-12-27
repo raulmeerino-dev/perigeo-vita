@@ -17,8 +17,9 @@ int main(void)
         Barco x={.estado=S_VUELO,.q={1,0,0,0}};
         nave_de_plano(&x.v,&prueba);
         neventos=0;
+        double rel=sep_velocidad(&x.v,1);
         barco_separar(&x,1,0);
-        if (neventos!=2 || fabs(x.vel.z-pct/100.)>1e-5 ||
+        if (neventos!=2 || fabs(x.vel.z-eventos[0].vel.z-rel)>1e-6 || fabs(x.vel.z-2.4/.9*pct/100.)>1e-5 ||
             fabs(.9*x.vel.z+1.17*eventos[0].vel.z)>1e-5) return 1;
     }
     double mu = cuerpos[BRISA].mu;

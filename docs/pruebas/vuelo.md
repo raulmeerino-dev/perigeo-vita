@@ -22,7 +22,7 @@ Yunque (3270 kg, 1000 kg de combustible, 215 kN y 312 s en vacío). El ejemplo
 de 30 kN de la tabla es un segundo control del integrador de referencia.
 
 El desacoplador de pila usa un impulso regulable de 0 a 100 %. El valor de
-fábrica es 50 %. El modelo S entrega como máximo 0,9 kN·s y el M, 3,6 kN·s.
+fábrica es 50 %. El modelo S entrega como máximo 2,4 kN·s y el M, 9,6 kN·s.
 Son parámetros de diseño. Se aplica el mismo impulso en sentidos opuestos y
 se divide por la masa de cada parte. Al 0 % se sueltan sin impulso. La prueba
 en C recorre 21 ajustes y verifica también una vuelta de cada cuerpo orbital.
@@ -33,7 +33,7 @@ en C recorre 21 ajustes y verifica también una vuelta de cada cuerpo orbital.
 | Elipse polar | Desde el periapsis a 65 km, velocidad perpendicular de 1956,904067 m/s en Z. Llegar a 210 km de altura al cabo de 988,319232 s. |
 | Aceleración del tiempo | Comparar el mismo instante en vuelo normal y acelerado. Detener o reducir la aceleración al entrar en la atmósfera o cambiar de esfera de influencia. |
 | Motor en vacío | 2400 kg al empezar, 1800 kg al terminar, 30 kN e impulso específico de 300 s. Esperar 846,359 m/s de delta v en 58,840 s. Agotar el depósito dentro del último paso sin volver negativa la masa. |
-| Desacoplamiento | En un eje, 900 y 300 kg a 1700 m/s, separación relativa de 2 m/s. Tras el impulso deben quedar a 1700,5 y 1698,5 m/s, conservando el momento total. |
+| Desacoplamiento | En un eje, 900 y 300 kg a 1700 m/s, impulso de 1,2 kN·s (modelo S al 50 %). Deben quedar a 1701,333 y 1696 m/s, conservando el momento total. |
 | Entrada y contacto | Sin atmósfera no debe haber arrastre ni frenado con paracaídas. En Talos comprobar calentamiento y carga dinámica según velocidad relativa al aire. Comparar una toma suave, una aleta rota y un choque destructivo. |
 | Explosión | Resolver daños por pieza y estado de los depósitos. La pérdida de un panel no debería detonar la nave entera. Conservar movimiento de fragmentos grandes. En aire, humo que se dispersa. En vacío, destello breve, expansión libre y telemetría de cabina, sin humo suspendido ni sonido exterior. |
 

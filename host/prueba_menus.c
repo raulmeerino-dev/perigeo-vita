@@ -32,7 +32,7 @@ static void titulo_otra_vez(void) { ir_a(PT_TITULO); cuadros(40); }
 static void flujo(void)
 {
     remove("build/campana.sav"); remove("build/libre.sav"); remove("build/ajustes.sav"); juego_iniciar(); cuadros(40);
-    ve(B_CRUZ); ok(existe("build/campana.sav"), "nueva campaña guarda al llegar al centro"); ok(!pa.libre && pa.fondos == 22000, "campaña nueva");
+    ve(B_CRUZ); ok(existe("build/campana.sav"), "nueva campaña guarda al llegar al centro"); ok(!pa.libre && pa.fondos == 22000, "campaña nueva"); ok(pa.actual.n == 0, "sin nave montada"); pa.actual = pa.planos[0];
     /* cada pantalla desde el centro y vuelta */
     pa.ciencia = 47.5f; pa.hechos[0] = pa.hechos[1] = 1; pa.vuelos = 3; pa.t = 100000; pa.pil[0].vuelos = 2;
     pa.flota[0] = nave(1, "Exploradora", BRISA, 9e4, .01, 0, 1); pa.flota[1] = nave(3, "Correo", GUIJA, 3e4, 0, 1, 0); int gorr = pa.flota[0].piloto[0]; ok(gorr > 0, "la nave lleva piloto");
