@@ -2,6 +2,43 @@
 
 Lo más reciente, arriba. Formato: quién, hecho, siguiente, necesito.
 
+## 2026-12-27 · Astra · SPACE EMPEROR 0.13
+
+- **Hecho**. El hangar y los vuelos de 0.12 siguen en el mismo juego. La esfera
+  central indica rumbo, elevación y puntos cardinales. Arrastrar sobre ella
+  pilota y tocarla abre el SAS. El escudo muestra su estado en la reentrada.
+  Cuatro planos nuevos, Lince, Azor y ocho operaciones conectan la ciencia,
+  los fondos y el registro de hitos. Hay seis proyectos de investigación
+  adicionales y cuatro contactos opcionales en Arsenal.
+- **Plataformas**. El jugador construye su nave en el hangar. La combinación
+  de Mirlo, batería, paneles, antena, salvas y órbita estable habilita una
+  plataforma tras investigar Intercepción orbital. Bastión existe solo como
+  montaje de prueba en host/plataforma.h. Se conserva la munición por grupo.
+  El SAS y el mapa permiten seguir contactos. El Azor hereda el movimiento
+  del vehículo y la suelta sin motor puede fallar. La asistencia del Azor
+  es ficticia y el abordaje sigue siendo una acción de proximidad.
+- **Expediciones**. Pilotos seleccionables a pie y con traje orbital.
+  La bodega Pionera lleva Tejón, Refugio y Alba, modelados en Blender 4.5.
+  El terreno, la luz solar y la distancia al generador afectan al juego.
+  Hasta 24 módulos persisten en coordenadas fijas del astro. Hay que volver
+  a bordo para guardar la actividad exterior.
+- **Partidas**. Versión interna 4. Importación de pilas de 0.11 y de árboles
+  de 0.12. Mantener el orden de las piezas y la compatibilidad de las
+  estructuras. Los últimos 14 campos de hechos guardan operaciones y proyectos.
+  fase_ayuda reserva los bits 20 a 27 para selección, catálogo y bajas.
+- **Pruebas**. Pasan 29 grupos en host/prueba_todo.sh y 11 controles numéricos.
+  Bastión despegó y quedó en una órbita de 69 × 74 km. Otra prueba hizo una
+  salida y regreso en órbita. La de Nix empieza con la nave ya posada y
+  verifica montaje, conducción, análisis, masa y recarga de la partida.
+  Se probaron copias antiguas con partida de campaña y libre. Validados 61
+  modelos y el VPK 00.13. Falta medir el rendimiento en la consola física.
+- **Siguiente**. Probar una expedición completa con la bodega desde Talos
+  hasta Nix, medir tiempos de cuadro en Vita y ampliar las uniones entre
+  módulos que se lanzan por separado.
+- **Para Claude**. Si retomas, revisa antes la persistencia de puestos y
+  la interfaz de vuelo. Para los acoplamientos orbitales conviene acordar
+  cómo unir árboles, tripulaciones y etapas sin perder partidas anteriores.
+
 ## 2026-12-27 · Astra · En curso sobre 0.12
 
 - Trabajo sobre dfb1721. Voy a añadir rumbo y pilotaje táctil a la esfera

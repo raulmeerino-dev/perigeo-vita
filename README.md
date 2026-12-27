@@ -8,11 +8,12 @@ piezas, los pilotos (gatos alienígenas con casco), los textos, la música y el 
 
 El repositorio y la carpeta de partidas conservan el nombre antiguo, `perigeo`.
 
-## Versión 0.11 en desarrollo
+## Versión 0.13 en desarrollo
 
-**Todavía no se ha probado en una PS Vita física.** Se ha visto funcionar en el PC, con un
-dibujador de pruebas, y en el emulador Vita3K. El emulador no dice nada fiable sobre la fluidez, el
-consumo ni la memoria real de la consola. Si lo pruebas en la tuya, cuéntanos qué pasa.
+**La 0.13 se ha probado con el ejecutable de PC y se ha empaquetado con VitaSDK.**
+Falta verificar los controles, el rendimiento y la memoria en una PS Vita física.
+La versión importa partidas de las dos versiones anteriores. Antes de actualizar,
+copia la carpeta de partidas completa. El nuevo formato guarda también instalaciones de superficie.
 
 ## Instalar en la consola
 
@@ -53,6 +54,9 @@ Arriba, en el centro, están la altura y la velocidad vertical. Cerca de tierra 
 mide desde el suelo. A la derecha, el punto más alto (Ap) y el más bajo (Pe) de la órbita. Abajo,
 las etapas con su combustible, la velocidad sobre la esfera de actitud y la barra de potencia.
 La fuerza, la presión, el calor y la energía solo aparecen cuando importan.
+La escala de rumbo marca cada 5° y muestra norte, este, sur y oeste. Arrastra
+sobre la esfera para pilotar. Un toque breve abre el SAS. La telemetría y los
+avisos de reentrada indican el estado del escudo térmico.
 
 - Toca la altura o mantén SELECT medio segundo para mostrar u ocultar masa,
   delta-v, empuje, fuerza en G, presión del aire, temperatura máxima de las piezas,
@@ -107,6 +111,51 @@ automática, de superficie y orbital. El SAS controla la orientación.
 5. START abre la pausa. «Volver al centro espacial» guarda el vuelo
    cuando es seguro dejarlo. Puedes retomarlo desde Seguimiento.
    En Talos, tras aterrizar, usa O y elige «Recuperar nave» para entregar datos.
+
+### Salir de la nave y explorar Nix
+
+1. En campaña investiga **Posarse lejos**. Monta la **Bodega Pionera** de Estructura en la
+   etapa que aterrizará, con cabina tripulada y patas. Cuenta con 0,87 t adicionales al
+   calcular el combustible. Si quieres ensayar en Talos puedes salir en tierra firme.
+2. En **○ Acciones** elige **Salir de la nave** y el piloto. Puedes hacerlo con la nave
+   posada o con motores apagados y una órbita segura. El stick izquierdo mueve al piloto.
+   El derecho o el dedo giran la cámara. Pellizca para cambiar el zoom.
+3. En órbita usa L y R para bajar y subir. El traje conserva el impulso. □ recoge el
+   cable y ○ permite entrar a menos de 2,4 m de la escotilla y con poca velocidad relativa.
+4. En tierra abre **△ Expedición**. Orienta la cámara para colocar un módulo a 3,3 m,
+   en terreno despejado y a menos de 35 m de la nave. Cada bodega aporta un rover
+   Tejón, un laboratorio Refugio y un generador Alba. Se admiten 24 módulos por partida.
+5. Pulsa ✕ junto al rover para subir. Conduce con el stick izquierdo, frena con □
+   y pulsa ✕ para bajar casi parado. Puedes cargar la batería a menos de 12 m del
+   generador cuando reciba luz solar.
+6. Recoge una muestra en **Expedición** tras aterrizar. Analízala junto al laboratorio
+   con un generador iluminado a menos de 16 m. El primer análisis de cada laboratorio
+   da 35 de ciencia en Nix o 10 en los demás mundos. El mapa señala los laboratorios.
+7. Regresa a pie a menos de 6 m de la nave y pulsa ○. Vuelve a bordo antes de guardar
+   o de cambiar de nave. Los módulos conservan su ubicación al recuperar el vuelo.
+
+### Operaciones y plataformas propias
+
+- Abre **△ Operaciones** desde el centro espacial. L y R cambian entre el Frente de Nimbo,
+  sus seis proyectos y el Arsenal. Las ocho operaciones comparten reloj, ciencia, flota
+  y fondos con los contratos civiles. En el hangar, △ y **Mis planos** dan acceso a
+  Vigía, Cernícalo, Gavilán y Argos si hay espacio en tu colección.
+- Para empezar, lanza Vigía y usa **○ Acciones → Reconocer con Lince** por encima
+  de 5 km y con visibilidad sobre Nimbo. Investiga Control Azor. En Arsenal, selecciona
+  el frente o un objetivo opcional. ✕ fija el contacto de vuelo. Para los dos puestos
+  cercanos de Talos, □ permite lanzar desde la base tras confirmar el coste.
+- Construye tu propia plataforma con Mirlo, batería, antena, paneles y al menos un
+  grupo Azor. Conserva estas piezas al separar el lanzador. Investiga Intercepción
+  orbital. Una vez en órbita estable, despliega los paneles y corta el motor.
+  Con START elige **Volver al centro espacial**. La flota sigue moviéndose.
+  Puedes retomar la plataforma desde Arsenal o elegir otra en Seguimiento.
+- En la rueda SAS, L cambia de referencia de objetivo y permite apuntar al contacto
+  activo. El mapa muestra su órbita en coral. **○ Acciones** ofrece las acciones de
+  la operación. Cada grupo Azor aporta una salva. Soltarla sin motor conserva la
+  velocidad de la nave y puede dejarla en órbita.
+- Para abordar, acércate con tripulación y antena, reduce la velocidad relativa a
+  30 m/s o menos y elige planos o carga. La lanzadera resuelve el encuentro de
+  forma simplificada. Los planos dan ciencia y la carga da fondos.
 
 ## Compilar
 
