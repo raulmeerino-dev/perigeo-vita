@@ -8,13 +8,14 @@ piezas, los pilotos (gatos alienígenas con casco), los textos, la música y el 
 
 El repositorio y la carpeta de partidas conservan el nombre antiguo, `perigeo`.
 
-## Versión 0.15 en desarrollo
+## Versión 0.16 en desarrollo
 
-La 0.15 añade el vuelo automático de Talos a Nix, la cámara del Azor,
-dos patrullas móviles y explosiones en el escenario 3D.
+La 0.16 incorpora el regreso automático de Nix a Talos, una búsqueda local
+de terreno para alunizar, la vista lateral del Azor y fragmentos 3D en los
+impactos. También corrige una fuga de memoria al descender lejos de la base.
 Se ha probado con el ejecutable de PC y empaquetado con VitaSDK.
 Falta comprobar reposo, batería, rendimiento y memoria en una PS Vita física.
-Se admiten partidas normales de 0.11 a 0.14. Antes de actualizar, copia
+Se admiten partidas normales de 0.11 a 0.15. Antes de actualizar, copia
 la carpeta completa de partidas `ux0:data/perigeo/`.
 
 ## Instalar en la consola
@@ -106,14 +107,40 @@ La orden está pensada para una sola etapa con suficiente combustible y empuje.
 La órbita inicial admite excentricidad hasta 0,22, Pe desde 50,5 km y Ap hasta
 1500 km. Monta paneles y batería en las sondas. El cálculo de consumo es una
 estimación. Un vehículo inestable o una pendiente pueden complicar el aterrizaje.
-El piloto no elige una zona llana ni prepara el regreso. Una carga rápida
-restaura la nave con el piloto automático desactivado. Guarda antes de salir.
+Por debajo de 1100 m, el piloto compara 37 puntos en un radio de 45 m.
+Mide el desnivel a 3 y 12 m y muestra la pendiente prevista. Puede quedar
+deriva o terreno irregular. Una carga rápida restaura la nave con el piloto
+automático desactivado. Guarda antes de salir.
+
+### Volver a Talos
+
+1. Si quieres hacer la ida y la vuelta, elige **Cigüeña** en el hangar del
+   modo libre. Despega y ponla en órbita baja de Talos. Separa las etapas
+   inferiores hasta quedarte con la etapa lunar, la de las patas y los paneles.
+   Activa su motor Chispa y corta la potencia. En la prueba desde la rampa
+   quedaban 3395 m/s al comenzar la ida y 1648 m/s al llegar a Nix.
+2. Usa **Llévame a Nix**. Tras el alunizaje puedes explorar antes de volver.
+   Sube a bordo, conserva el motor activo a potencia cero y guarda con
+   **START y □**. Mantén el escudo con material y un paracaídas cerrado
+   en la cápsula. La siguiente etapa debe soltar el módulo de servicio
+   con un desacoplador central justo bajo el escudo.
+3. Pulsa **START y △**, sube una fila y confirma **Volver a Talos** con X.
+   También puedes tocar la última fila. El menú pide al menos 1120 m/s
+   en superficie o 440 m/s desde una órbita de Nix con Pe sobre 6,2 km.
+   Son mínimos orientativos. El coste real depende de la órbita y la nave.
+4. Desde el suelo, el piloto despega y circulariza. Calcula la salida de Nix,
+   corrige la aproximación a Talos y apunta a un Pe de 25 km. A unos 300 km
+   de altura **separa el módulo de servicio** si la trayectoria es válida.
+   Orienta el escudo y activa el paracaídas cuando la velocidad y la altura
+   lo permiten. **O cancela** la orden. El lugar de llegada depende del vuelo.
+5. Tras tocar tierra o agua pulsa **O** y confirma **Recuperar la nave** con X
+   para recuperar a la tripulación y entregar los datos de los experimentos.
 
 ### Piloto automático
 
 Con un motor líquido ya activado y combustible, pulsa **START y △**.
 Elige con la cruceta y X o toca la orden. **O cancela y corta la potencia**.
-El piloto utiliza el SAS y los motores que llevas. Las etapas las separas tú.
+El piloto utiliza el SAS y los motores que llevas. Separa las etapas a mano salvo en la reentrada de «Volver a Talos».
 
 - **Ejecutar maniobra** orienta la nave, acerca el reloj al encendido y aplica el
   impulso del nodo que aceptaste en el mapa.
@@ -259,6 +286,8 @@ automática, de superficie y orbital. El SAS controla la orientación.
 - **Telecontrol**. Tras disparar un Azor desde una nave, pulsa SELECT o toca
   el panel del contacto para ver la cámara del misil. El stick izquierdo o el
   dedo en la zona central desvían el vuelo. Suelta para recuperar la asistencia.
+  Con el stick derecho gira la cámara a los lados y cambia la distancia
+  arriba y abajo. Suéltalo para volver a la vista trasera.
   O o SELECT devuelven el control a tu nave. La carga de caída libre carece de
   telecontrol. En el silo el enlace se abre tras los primeros diez segundos
   simulados. El guiado del Azor es una asistencia simplificada del juego.

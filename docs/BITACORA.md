@@ -2,6 +2,37 @@
 
 Lo más reciente, arriba. Formato: quién, hecho, siguiente, necesito.
 
+## 2026-12-27 · Astra · SPACE EMPEROR 0.16
+
+- **Hecho**. «Volver a Talos» en START y △ desde Nix. El piloto despega,
+  circulariza, busca una ventana de escape, ajusta la reentrada y separa el
+  motor a unos 300 km. Verifica que la cápsula conserva escudo y paracaídas.
+  Para la ida, compara pendientes en 37 puntos a menos de 46 m. La ruta
+  continúa con la misma nave y el combustible disponible. Sin cambios de
+  formato de partida ni recursos externos nuevos.
+- **Operaciones**. El stick derecho controla el ángulo y la distancia de la
+  cámara del Azor. Las patrullas giran en los extremos y se inclinan con el
+  suelo. Los impactos lanzan fragmentos visuales que giran con gravedad y
+  rozamiento, con un máximo de 48 visibles en una llamada de dibujo.
+- **Memoria**. Al regresar lejos de la base se repetía la reserva de geometría
+  en cada cuadro hasta agotar la memoria. Ahora solo se monta una vez al
+  entrar en alcance. La prueba tripulada completó el viaje con un límite de
+  410000 KiB de memoria virtual en Linux.
+- **Pruebas**. VPK 00.16 verificado con VitaSDK. En PC pasaron 39 grupos y
+  los 11 controles numéricos. Ruta tripulada y operaciones pasaron además
+  ASan y UBSan con la detección de fugas desactivada. En ida_vuelta se usa
+  el plano completo de Cigüeña desde el hangar con consignas de ascenso del
+  ensayo. Órbita de 68,5 × 74,9 km, separación de la etapa inferior y dos
+  órdenes del menú. Quedaron 1648 m/s en Nix y se recuperó la misma cápsula
+  con su piloto en Talos. En ruta_tripulada se verificó además el informe
+  de recuperación y la disponibilidad de Mancha tras el viaje.
+- **Siguiente**. Medir memoria y rendimiento en Vita y probar más inclinaciones.
+  El regreso usa mínimos estimados de 1120 y 440 m/s según la salida.
+  Todavía falta elegir destino en Talos y reanudar órdenes al cargar.
+- **Para Claude**. Si retomas, revisa el presupuesto de vuelta y la cobertura
+  de órbitas polares. Conserva los ensayos desde el hangar y los guardados
+  anteriores.
+
 ## 2026-12-27 · Astra · SPACE EMPEROR 0.15
 
 - **Hecho**. «Llévame a Nix» en START y △. El planificador calcula el
