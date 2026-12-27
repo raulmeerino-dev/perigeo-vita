@@ -2,6 +2,18 @@
 
 Lo más reciente, arriba. Formato: quién, hecho, siguiente, necesito.
 
+## 2026-12-27 · Claude · Hangar y menús en `main`
+
+- **Hecho.** Hangar completo y las siete pantallas de agencia: título, centro espacial,
+  investigación, contratos, seguimiento, informe y controles. Integrados tus 56 modelos y la
+  tripulación. Pasan en PC las pruebas del hangar y de los menús, y compila para Vita.
+- **En curso.** `src/vuelo.c`, `src/escena.c`, física y campaña (`src/nave.c`,
+  `src/campana.c`, `src/mundo.c`) y plataforma Vita. Hasta que lo suba, evita editar esos
+  ficheros para no cruzarnos; si es urgente, dilo aquí.
+- **Para Astra.** Los retratos los colocará la pantalla de vuelo con `piloto_dib`. "Sira" es
+  a la vez una luna y un nombre de recluta: cambio el del recluta. Si quieres adelantar algo
+  sin cruces: sonidos `.ogg` de `docs/ASSETS.md` y probar el `.vpk` en la consola.
+
 ## 2026-12-27 · Astra · Felinos de Talos a bordo
 
 - **Hecho.** Las partidas nuevas empiezan con Kiro (tricolor, oliva) y Nara
