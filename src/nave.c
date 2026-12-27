@@ -386,16 +386,72 @@ void barco_soltar_azor(Barco *b,int i,V3 *pos,V3 *vel)
 V3 barco_vsup(const Barco *b) { double w = cuerpos[b->cuerpo].giro; return sub(b->vel, v3(-w * b->r.y, w * b->r.x, 0)); }
 /* Lo que puede tocar el suelo: los dos extremos de cada columna y los propulsores laterales. */
 static int extremo(const Nave *v, const Geo *g, int i) { const Pieza *p = PZ(v->h[i]); return (g->aba[i] < 0) | (g->arr[i] < 0) << 1 | (p->lado && !(p->empuje > 0) && v->n > 1 ? -4 : 0); }
+/* Solo se desplaza el extremo inferior del amortiguador. Tanto la malla
+   como las colisiones utilizan esta carrera, con un tope mecánico. */
+V3 pata_recorrido(const Inst *o, double base)
+{
+    double baja=clampd(o->z+PIE_Z-base+.50,0,2.50);
+    return v3(.48*baja,0,-baja);
+}
+V3 pata_pie(const Inst *o, double base)
+{
+    V3 d=pata_recorrido(o,base);
+    return v3(o->x+(PIE_X+d.x)*cos(o->a),o->y+(PIE_X+d.x)*sin(o->a),o->z+PIE_Z+d.z);
+}
+int patas_cortas(const Nave *v)
+{
+    const Geo *g=nave_geo(v);
+    /* En el hangar aún están debajo los lanzadores que se separarán. */
+    for (int i=0;i<g->ni;i++) {
+        const Inst *o=&g->in[i];
+        if (!(PZ(v->h[o->g])->marcas&F_PATA)) continue;
+        double base=INFINITY;
+        for (int j=0;j<g->ni;j++) {
+            const Inst *a=&g->in[j]; const Pieza *p=PZ(v->h[a->g]);
+            if (g->reg[o->g]==g->reg[a->g] && (!p->lado || p->empuje>0))
+                base=fmin(base,a->z-(p->lado?p->alto*.5:0));
+        }
+        if (pata_pie(o,base).z>base-.12) return 1;
+    }
+    return 0;
+}
+int barco_apoyos(const Barco *b, double t)
+{
+    if (!b->patas || b->estado!=S_POSADA || es_agua(b->cuerpo,a_fijo(b->cuerpo,norm(b->r),t))) return 0;
+    const Geo *g=nave_geo(&b->v);
+    V3 com; nave_inercia(&b->v,&com,NULL);
+    int n=0;
+    for (int i=0;i<g->ni;i++) {
+        const Inst *o=&g->in[i];
+        if (!(PZ(b->v.h[o->g])->marcas&F_PATA)) continue;
+        V3 r=add(b->r,qrot(b->q,sub(pata_pie(o,g->lo),com)));
+        double h=len(r)-cuerpos[b->cuerpo].radio-suelo(b->cuerpo,a_fijo(b->cuerpo,norm(r),t));
+        if (h>-.18 && h<.08) n++;
+    }
+    return n;
+}
 double barco_altura(const Barco *b, double t)
 {
     const Nave *v = &b->v; const Geo *g = nave_geo(v); V3 com, n = arriba(b), u = qrot(qconj(b->q), n); nave_inercia(v, &com, NULL); double s = sqrt(fmax(0, 1 - u.z * u.z)), baja = 0;
+    double hs=suelo(b->cuerpo,a_fijo(b->cuerpo,n,t));
+    double altura=len(b->r)-cuerpos[b->cuerpo].radio-hs;
     for (int i = 0; i < g->ni; i++) { /* extremo más bajo */
-        const Inst *o = &g->in[i]; int e = extremo(v, g, o->g); if (e <= 0) continue;
+        const Inst *o = &g->in[i]; int e = extremo(v, g, o->g);
+        if (b->patas && (PZ(v->h[o->g])->marcas&F_PATA)) {
+            V3 pie=sub(pata_pie(o,g->lo),com);
+            double fondo=-dot(pie,u);
+            if (altura<30) {
+                V3 r=add(b->r,qrot(b->q,pie));
+                fondo+=clampd((30-altura)/20,0,1)*(suelo(b->cuerpo,a_fijo(b->cuerpo,norm(r),t))-hs);
+            }
+            baja=fmax(baja,fondo);
+        }
+        if (e <= 0) continue;
         const Pieza *p = PZ(v->h[o->g]); double z = o->z - (p->lado ? p->alto / 2 : 0) - com.z, x = -(o->x - com.x) * u.x - (o->y - com.y) * u.y; if (p->lado) x -= (cosf(o->a) * u.x + sinf(o->a) * u.y) * p->db / 2;
         if (e & 1) baja = fmax(baja, x - z * u.z + s * p->db / 2);
         if (e & 2) baja = fmax(baja, x - (z + p->alto) * u.z + s * (p->lado ? p->db : p->dt) / 2);
     }
-    return len(b->r) - cuerpos[b->cuerpo].radio - suelo(b->cuerpo, a_fijo(b->cuerpo, n, t)) - baja;
+    return altura-baja;
 }
 void barco_posado(Barco *b, double t)
 {
@@ -719,14 +775,14 @@ static void paso(Barco *b, double t, double h, V3 mando)
             V3 e1 = norm(cross(v3(0.13, 0.2, 1), up)), e2 = cross(up, e1); double d = 2 / c->radio;
             double h1 = suelo(b->cuerpo, a_fijo(b->cuerpo, norm(mad(up, e1, d)), t)), h2 = suelo(b->cuerpo, a_fijo(b->cuerpo, norm(mad(up, e2, d)), t));
             V3 no = norm(sub(sub(up, mul(e1, (h1 - hs) / 2)), mul(e2, (h2 - hs) / 2))); int enbase = b->cuerpo == BRISA && len(sub(a_fijo(b->cuerpo, up, t), base_dir)) * c->radio < 20; if (enbase) hs += 1.2;
-            static struct { V3 p; int i, pata; double tol; } pt[8 * MAXI]; int np = 0, apoyos = b->patas && nave_marca(v, F_PATA);
+            static struct { V3 p; int i, pata; double tol; } pt[8 * MAXI]; int np = 0;
             #define ANILLO(ra, zz) for (int k = 0; k < 4; k++) { double an = o->a + M_PI / 2 * k; pt[np].p = v3(ox + (ra) * cos(an), oy + (ra) * sin(an), zz); pt[np].i = o->g; pt[np].pata = 0; pt[np++].tol = tol; }
             for (int i = 0; i < g->ni; i++) {
                 const Inst *o = &g->in[i]; const Pieza *p = PZ(v->h[o->g]); int e = extremo(v, g, o->g);
                 /* las patas son telescópicas: bajan hasta pasar la tobera */
-                if (p->marcas & F_PATA && b->patas) { double pie = o->z - 1.15; if (pie > g->lo - .1 && pie < g->lo + 2.4) pie = g->lo - 0.1; pt[np].p = v3(o->x + .95 * cos(o->a), o->y + .95 * sin(o->a), pie); pt[np].i = o->g; pt[np].pata = 1; pt[np++].tol = 13; }
+                if (p->marcas & F_PATA && b->patas) { pt[np].p = pata_pie(o,g->lo); pt[np].i = o->g; pt[np].pata = 1; pt[np++].tol = 13; }
                 if (e <= 0) continue;
-                double tol = apoyos ? 13 : agua ? 14 : p->cat == C_MANDO ? 9 : p->marcas & F_ESCUDO ? 11 : 7.5, ox = o->x + (p->lado ? cos(o->a) * p->db / 2 : 0), oy = o->y + (p->lado ? sin(o->a) * p->db / 2 : 0), z = o->z - (p->lado ? p->alto / 2 : 0);
+                double tol = agua ? 14 : p->cat == C_MANDO ? 9 : p->marcas & F_ESCUDO ? 11 : 7.5, ox = o->x + (p->lado ? cos(o->a) * p->db / 2 : 0), oy = o->y + (p->lado ? sin(o->a) * p->db / 2 : 0), z = o->z - (p->lado ? p->alto / 2 : 0);
                 if (e & 1) ANILLO(p->db / 2, z)
                 if (e & 2) ANILLO((p->lado ? p->db : p->dt) / 2, z + p->alto)
             }

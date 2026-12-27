@@ -48,6 +48,12 @@ typedef struct { uint64_t k[MAXP]; int n, ni, nreg, sobra; u32 uso; Inst in[MAXI
 /* arr, aba: grupo pegado encima y debajo, o -1. cab, bas: extremos de su columna. reg: zona de combustible, entre desacopladores.
    lo, hi, r: extremos en z y radio. Se guarda en caché: el puntero vale hasta unas cuantas llamadas después. */
 const Geo *nave_geo(const Nave *v);
+/* Centro de la suela de pata_abierta.glb en ejes locales, en metros. */
+#define PIE_X .939f
+#define PIE_Z (-1.135f)
+V3 pata_recorrido(const Inst *o, double base);
+V3 pata_pie(const Inst *o, double base);
+int patas_cortas(const Nave *v);
 int plano_sano(Plano *p);                                          /* 0 si está dañado: índices, uniones o demasiadas piezas */
 int nave_sana(Nave *v);
 int plano_piezas(const Plano *p);
@@ -108,6 +114,7 @@ void barco_paso(Barco *b, double t, double h, V3 mando);
 int barco_en_railes(const Barco *b);                      /* sin aire ni empuje: puede ir con Kepler */
 double barco_railes(Barco *b, double t, double dt);       /* devuelve lo avanzado */
 void barco_posado(Barco *b, double t);                    /* coloca una nave posada según el giro del cuerpo */
+int barco_apoyos(const Barco *b, double t);
 double barco_altura(const Barco *b, double t);            /* sobre el terreno, desde la base */
 V3 barco_vsup(const Barco *b);                            /* velocidad respecto al suelo */
 int referencia_orbital(const Barco *b);

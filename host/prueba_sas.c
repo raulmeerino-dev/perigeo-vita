@@ -124,15 +124,24 @@ int main(int argc,char **argv)
         assert(fase==R_FINAL && act.cuerpo==GUIJA && act.estado==S_POSADA && act.piloto[0]);
         if (vuelta) {
             int piloto=act.piloto[0];
+            Barco casco=act; casco.patas=0;
+            printf("Apoyos %d, altura del casco %.3f, radar %.3f\n",
+                   barco_apoyos(&act,pa.t),barco_altura(&casco,pa.t),barco_altura(&act,pa.t));
+            assert(!patas_cortas(&act.v) && barco_apoyos(&act,pa.t)>=3 && barco_altura(&casco,pa.t)>.25);
+            en.rx=.62f; en.ry=.17f; cuadros(7); en.rx=en.ry=0;
+            foto("tren");
             assert(etapas(&act.v,9.81,e,8)==1);
             printf("Margen en Nix %.2f m/s\n",e[0].dv);
             pulsa(B_START); pulsa(B_TRI); pulsa(B_ARR); foto("regreso"); pulsa(B_CRUZ);
             assert(vuelo_ruta()==R_SUBIR);
-            int para=0;
+            int para=0,plasma=0;
             for (int j=0;j<50000 && vuelo_ruta();j++) {
                 if (fase!=vuelo_ruta()) {
                     fase=vuelo_ruta();
                     printf("Regreso %d %s t %.2f h %.1f m\n",fase,cuerpos[act.cuerpo].nombre,pa.t,barco_altura(&act,pa.t));
+                }
+                if (!plasma && fase==R_REENTRA && barco_altura(&act,pa.t)<31500) {
+                    foto("plasma"); plasma=1;
                 }
                 if (!para && fase==R_PARA && barco_altura(&act,pa.t)<440) { foto("paracaidas"); para=1; }
                 cuadros(1);

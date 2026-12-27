@@ -151,7 +151,18 @@ static void entra(void)
     t_etapa = t_pide = t_perdida = t_contrato = t_consejo = t_alarma = t_rep = 0; t_cad = 9; t_r = t_l = -9; t_modo = 9; consejo = -1;
     vista.giro = -2.2f; vista.alza = .12f; zoomf = 1; tamano = nave_alto(&act.v) + nave_ancho(&act.v) * .5f;
     vmapa.foco = act.cuerpo; vmapa.giro = atan2(act.r.y,act.r.x); vmapa.alza = 1.04f; vmapa.dist = len(act.r) * 4.4;
-    if (act.estado == S_POSADA) barco_posado(&act, pa.t);
+    if (act.estado == S_POSADA) {
+        barco_posado(&act, pa.t);
+        /* Solo las partidas anteriores con las zapatas ya bajo el suelo. */
+        if (act.patas && act.t0>=0 && dot(qrot(act.q,v3(0,0,1)),norm(act.r))>.90 &&
+            !es_agua(act.cuerpo,norm(act.rf))) {
+            double h=barco_altura(&act,pa.t);
+            if (h<-.22 && h>-.75) {
+                act.rf=mad(act.rf,norm(act.rf),-h-.01);
+                barco_posado(&act,pa.t);
+            }
+        }
+    }
     act.w = v3(0, 0, 0); act.qsas = act.q; act.gas = act.empuje = 0; act.nodo_inic = 0; neventos = 0; en_vuelo = 1; escena_reiniciar(); net = etapas(&act.v, 9.80665, et, LEN(et)); if (pantalla!=PT_VUELO) ir_a(PT_VUELO);
 }
 static void inicio_historia(void)
@@ -566,7 +577,10 @@ static int acciones(Accion *a)
             snprintf(a[n-1].v,sizeof a[0].v,"%s",pa.pil[act.piloto[i]-1].nombre);
         }
     }
-    if (lleva(F_PATA)) ACC(A_PATAS, 0, 1, act.patas ? "Plegar las patas" : "Sacar las patas");
+    if (lleva(F_PATA)) {
+        ACC(A_PATAS,0,act.estado==S_VUELO,act.patas?"Plegar las patas":"Sacar las patas");
+        if (act.estado==S_POSADA) snprintf(a[n-1].v,sizeof a[0].v,"Solo en vuelo");
+    }
     if (lleva(F_SOLAR)) ACC(A_SOLAR, 0, 1, act.solares ? "Plegar los paneles" : "Abrir los paneles");
     for (int i = 0; i < NEXP; i++) if (exps[i].nombre[0] && barco_tiene_exp(&act, i)) {
         const char *q; float v = ciencia_valor(&act, pa.t, i, &q); ACC(A_EXP, i, v >= 0, exps[i].nombre);
@@ -597,7 +611,9 @@ static void hace(const Accion *a)
         if (op_empezar(&act,a->exp)) { sucio=1; menu=M_NO; nivel=0; meta=0; }
         return;
     case A_RECUPERAR: menu = M_NO; recupera(); return;
-    case A_PATAS: act.patas ^= 1; sonido(SO_PIEZA); return;
+    case A_PATAS:
+        if (act.estado==S_POSADA) { no("Mueve las patas en vuelo"); return; }
+        act.patas ^= 1; sonido(SO_PIEZA); return;
     case A_SOLAR: if (!act.solares && act.qdin > 400) { no("El aire arrancaría los paneles"); return; } act.solares ^= 1; sonido(SO_PIEZA); return;
     case A_PARA: if (!a->ok) { sonido(SO_NO); return; } if (para_arriesga() && !confirma(2, "Muy rápido o muy alto: {X} otra vez")) return; abre_para(); return;
     case A_EXP: { int ok = experimentar(&act, pa.t, a->exp, m, sizeof m); char *d = strstr(m, "  "); if (d) { *d = 0; aviso(TURQ_, "%s", d + 2); } aviso(ok ? TURQ_ : ORO_, "%s", m); sonido(ok ? SO_CIENCIA : SO_NO); return; }

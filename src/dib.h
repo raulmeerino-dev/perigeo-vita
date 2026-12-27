@@ -22,6 +22,7 @@ typedef struct { V3 sol; float luz, amb; float niebla; float nc[3]; float emite,
 void modelo_dib(int m, const M4 *mundo, const Cam *c, const Luz *l);
 int cam_ve(const Cam *c, float x, float y, float z, float r, float min); /* esfera dentro del encuadre y de min píxeles o más */
 /* Varias piezas rígidas en un solo dibujo: giro sobre Z y desplazamiento en ejes de w. */
+void lote_pata(int m, float ang, float x, float y, float z, float e, float amb, V3 carrera);
 void lote_pieza(int m, float ang, float x, float y, float z, float emite, float amb, int pr);
 void lote_cuadro(void);
 float *ordena_tris(const float *pos, int paso, u16 *idx, int ni);

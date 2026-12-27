@@ -116,19 +116,25 @@ int cam_ve(const Cam *c, float cx, float cy, float cz, float r, float min)
     float x = cx * c->d.x + cy * c->d.y + cz * c->d.z, y = cx * c->ar.x + cy * c->ar.y + cz * c->ar.z;
     return (fabsf(x) - r * 1.4f) * c->f <= z * (ANCHO / 2) && (fabsf(y) - r * 1.2f) * c->f <= z * (ALTO / 2) && r * c->f >= min * z;
 }
-typedef struct { short m; u8 pr; int ni, nv; float c, s, x, y, z, e, a, v; } PL;
+typedef struct { short m; u8 pr; int ni, nv; float c, s, x, y, z, e, a, v, dx, dz; } PL;
 static PL pl[640]; static int npl; static long gasto; /* bytes de naves en este cuadro */
 #define TOPE_NAVES 1200000L
 #define TOPE_MINI 2000000L
 void lote_cuadro(void) { gasto = 0; }
 /* pr 0: imprescindible; 1 y 2: laterales, que se sacrifican si no caben. */
-void lote_pieza(int m, float an, float x, float y, float z, float e, float a, int pr) { if (m < 0 || m >= nmodelos || npl == LEN(pl)) return; PL q = {m, pr, 0, 0, an ? cosf(an) : 1, an ? sinf(an) : 0, x, y, z, e, a, 0}; pl[npl++] = q; }
+void lote_pieza(int m, float an, float x, float y, float z, float e, float a, int pr) { if (m < 0 || m >= nmodelos || npl == LEN(pl)) return; PL q = {m, pr, 0, 0, an ? cosf(an) : 1, an ? sinf(an) : 0, x, y, z, e, a, 0, 0, 0}; pl[npl++] = q; }
+void lote_pata(int m,float an,float x,float y,float z,float e,float amb,V3 d)
+{
+    int i=npl;
+    lote_pieza(m,an,x,y,z,e,amb,0);
+    if (i<npl) { pl[i].dx=d.x; pl[i].dz=d.z; }
+}
 static int por_valor(const void *a, const void *b) { float x = ((const PL *)a)->v, y = ((const PL *)b)->v; return x < y ? 1 : x > y ? -1 : 0; }
 void lote_dib(const M4 *w, const Cam *c, const Luz *l)
 {
     const float *W = w->m; float L[3], H[3], esc = sqrtf(W[0] * W[0] + W[1] * W[1] + W[2] * W[2]); ejes_luz(W, c, l, L, H); M4 t = m4mul(*w, c->vp); int n = 0; long pide = 0, tope = c->f > 0 ? TOPE_NAVES : TOPE_MINI;
     for (int i = 0; i < npl; i++) {
-        PL *p = &pl[i]; const Modelo *m = &modelos[p->m]; float z = p->z + (m->alto + m->bajo) / 2, r = (m->radio + (m->alto - m->bajo) / 2) * esc, X = p->x * W[0] + p->y * W[4] + z * W[8] + W[12], Y = p->x * W[1] + p->y * W[5] + z * W[9] + W[13], Z = p->x * W[2] + p->y * W[6] + z * W[10] + W[14]; if (!cam_ve(c, X, Y, Z, r, 1.3f)) continue;
+        PL *p = &pl[i]; const Modelo *m = &modelos[p->m]; float z = p->z + (m->alto + m->bajo + p->dz) / 2, r = (m->radio + p->dx + (m->alto - m->bajo - p->dz) / 2) * esc, X = p->x * W[0] + p->y * W[4] + z * W[8] + W[12], Y = p->x * W[1] + p->y * W[5] + z * W[9] + W[13], Z = p->x * W[2] + p->y * W[6] + z * W[10] + W[14]; if (!cam_ve(c, X, Y, Z, r, 1.3f)) continue;
         float d = -(X * c->at.x + Y * c->at.y + Z * c->at.z) - r, px = c->f > 0 && d > 1 ? c->f * esc / d : 1e6f; p->ni = tris_visibles(m->lado, m->ni, 1.4f / px); if (!p->ni) continue; p->nv = m->vt[(p->ni + 47) / 48];
         /* de los laterales valen más los grandes y los que miran a la cámara */
         float cara = p->c * (W[0] * X + W[1] * Y + W[2] * Z) + p->s * (W[4] * X + W[5] * Y + W[6] * Z); p->v = p->pr ? (3 - p->pr) * fminf(px, 1e4f) * r * (cara <= 0 ? 1 : .3f) : 1e30f; pide += p->nv * 16 + p->ni * 2; pl[n++] = *p; }
@@ -140,6 +146,11 @@ void lote_dib(const M4 *w, const Cam *c, const Luz *l)
         for (int b = 0, q = 0; i < j; i++) {
             const PL *p = &pl[i]; const Modelo *m = &modelos[p->m]; Luz k = *l; k.emite = p->e; k.amb += p->a; float C = p->c, S = p->s, l1[3] = {L[0] * C + L[1] * S, L[1] * C - L[0] * S, L[2]}, h1[3] = {H[0] * C + H[1] * S, H[1] * C - H[0] * S, H[2]}; modelo_luz(m, l1, h1, &k, tono_v);
             const float *o = m->pos; const u16 *vc = m->vc; VC *d = v + b; for (int a = 0; a < p->nv; a++, o += 3) { VC z = {o[0] * C - o[1] * S + p->x, o[0] * S + o[1] * C + p->y, o[2] + p->z, tono_v[vc[a]]}; d[a] = z; }
+            /* En la malla del tren la rodilla está a -0,489 y el pie
+               a -1,075 m. Trasladar la zapata rígida y la punta del vástago. */
+            if (p->dz<0) for (int a=0;a<p->nv;a++) if (m->pos[a*3+2]<-.80f) {
+                d[a].x+=C*p->dx; d[a].y+=S*p->dx; d[a].z+=p->dz;
+            }
             for (int a = 0; a < p->ni; a++) x[q + a] = m->idx[a] + b;
             q += p->ni; b += p->nv;
         }

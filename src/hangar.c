@@ -164,6 +164,7 @@ void calcula(const Plano *p)
     else if (!cu.ne && motor) nota(1, "El motor no tiene combustible: pon un tanque encima");
     if (!pa.libre && cu.precio > pa.fondos) { char f[24]; dinero(f, sizeof f, ceil(cu.precio - pa.fondos)); nota(1, "Te faltan %s fondos", f); }
     if (cu.ne && seco >= 0) nota(0, "%s no tiene de dónde sacar combustible", piezas[v->h[seco].p].nombre);
+    if (patas_cortas(v)) nota(0, "Patas demasiado altas. Bájalas para librar la tobera");
     if (cu.tripu && !nave_marca(v, F_PARA)) nota(0, "Sin paracaídas no hay vuelta");
     if (ancha) { const Hueco *h = &v->h[ancha], *o = &v->h[h->padre]; nota(0, "%s y %s no tienen el mismo ancho", piezas[h->como == J_ENCIMA ? h->p : o->p].nombre, piezas[h->como == J_ENCIMA ? o->p : h->p].nombre); }
     if (cu.ne) { int q = motor_perdido(v); if (q >= 0) nota(0, "%s se suelta sin haberse encendido", piezas[q].nombre); }
