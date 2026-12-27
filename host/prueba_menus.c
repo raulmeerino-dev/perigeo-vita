@@ -69,7 +69,7 @@ static void flujo(void)
     }
     plat_guardar("campana.sav", bien, sizeof bien); titulo_otra_vez(); pa.fondos = 1; ve(B_CRUZ); ok(pa.fondos == 777, "la buena vuelve a cargar");
     /* tarjeta llena o protegida */
-    remove("build/campana.sav"); mkdir("build/campana.sav", 0777); baja(6); pulsa(B_CRUZ); cuadros(12); ve(B_CIRC); ok(pa.fondos == 777, "si no guarda, no sale sin preguntar"); ve(B_CRUZ); rmdir("build/campana.sav"); baja(1); ve(B_CRUZ);
+    remove("build/campana.sav"); mkdir("build/campana.sav", 0777); pulsa(B_CIRC); cuadros(40); ok(pantalla_antes == PT_TITULO, "si no puede guardar, no sale sin preguntar"); ve(B_CRUZ); ok(pantalla_antes == PT_TITULO, "por defecto se sigue jugando"); pulsa(B_CIRC); cuadros(12); pulsa(B_ARR); ve(B_CRUZ); ok(pantalla_antes == PT_BASE, "salir sin guardar, si se confirma"); rmdir("build/campana.sav"); plat_guardar("campana.sav", bien, sizeof bien);
     /* tocando */
     titulo_otra_vez(); toca(200, 238 + 3 * 42 + 10); cuadros(40); toca(300, 70); ve(B_CIRC); pa.fondos = 1; toca(200, 250); cuadros(60); ok(pa.fondos == 777, "se puede entrar tocando"); toca(100, 56 + 2 * 39 + 5); cuadros(40); toca(60, 160); toca(200, 62); toca(300, 200); ve(B_CIRC);
     /* volumen */

@@ -66,7 +66,8 @@ static int dialogo(float dt)           /* id * 4 + opción al elegir; -1 si no *
     float ht = lineas(T_NOR, dlg.tx, w - 56) * 27, h = 68 + ht + 16 + dlg.n * 42 + 14, y = floorf((ALTO - h) / 2);
     rect(0, 0, ANCHO, ALTO, 0xa0100804u); rect(x, y, w, h, 0xff2e1f16u); marco(x, y, w, h, 1, 0x90b5a698u); rect(x, y, w, 4, dlg.color);
     texto(T_TIT, x + 28, y + 20, CREMA_, IZQ, "%s", corta(T_TIT, dlg.ti, w - 56)); parrafo(T_NOR, x + 28, y + 62, w - 56, 0xffd0c4b8u, dlg.tx);
-    dlg.sel = menu_mover(dlg.sel, dlg.n); float yo = y + 68 + ht + 16; int x_ = dlg.t > .12f && en.nue & B_CRUZ;
+    dlg.sel = menu_mover(dlg.sel, dlg.n); float yo = y + 68 + ht + 16; if (dlg.t < .12f) en.nue = en.toque_nuevo = 0; /* el botón que lo abre no contesta */
+    int x_ = en.nue & B_CRUZ;
     for (int i = 0; i < dlg.n; i++) if (fila(x + 28, yo + i * 42, w - 56, 38, dlg.op[i], NULL, 0, i == dlg.sel, 1)) { dlg.sel = i; x_ = 1; }
     if (en.nue & B_CIRC) { sonido(SO_VOLVER); r = dlg.id * 4 + dlg.n - 1; dlg.id = 0; }
     else if (x_) { sonido(dlg.sel == dlg.n - 1 ? SO_VOLVER : SO_ACEPTAR); r = dlg.id * 4 + dlg.sel; dlg.id = 0; }
