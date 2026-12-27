@@ -4,12 +4,14 @@
 #include <sys/stat.h>
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "stb_image_write.h"
-#ifndef HOST_ESCALA
-#define HOST_ESCALA 1   /* capturas a varias veces el tamaño de la consola, para reducirlas después */
+#ifdef HOST_ESCALA      /* capturas a varias veces el tamaño de la consola, para reducirlas después */
+#undef ANCHO
+#undef ALTO
+#define ANCHO (960 * HOST_ESCALA)
+#define ALTO (544 * HOST_ESCALA)
 #endif
-enum { FW = ANCHO * HOST_ESCALA, FH = ALTO * HOST_ESCALA };
 Entrada en;
-static u32 fb[FW * FH]; static float zb[FW * FH];
+static u32 fb[ANCHO * ALTO]; static float zb[ANCHO * ALTO];
 static struct { int w, h, rep; u32 *px; } T[64]; static int nt = 1;
 static int zt, zw, suma; long host_tris; int host_dib;
 static u8 *cua; static size_t cu; size_t host_cua_max;
@@ -33,15 +35,15 @@ static void muestra(int t, float u, float v, float *o)
 static void tri(P *p, int t, const float *tinte)
 {
     float x[3], y[3], z[3], iw[3];
-    for (int i = 0; i < 3; i++) { iw[i] = 1 / p[i].w; x[i] = (p[i].x * iw[i] + 1) * FW / 2; y[i] = (1 - p[i].y * iw[i]) * FH / 2; z[i] = p[i].z * iw[i]; }
+    for (int i = 0; i < 3; i++) { iw[i] = 1 / p[i].w; x[i] = (p[i].x * iw[i] + 1) * ANCHO / 2; y[i] = (1 - p[i].y * iw[i]) * ALTO / 2; z[i] = p[i].z * iw[i]; }
     float A = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0]); if (fabsf(A) < 1e-6f) return;
-    int x0 = fmaxf(0, floorf(fminf(x[0], fminf(x[1], x[2])))), x1 = fminf(FW - 1, ceilf(fmaxf(x[0], fmaxf(x[1], x[2]))));
-    int y0 = fmaxf(0, floorf(fminf(y[0], fminf(y[1], y[2])))), y1 = fminf(FH - 1, ceilf(fmaxf(y[0], fmaxf(y[1], y[2]))));
+    int x0 = fmaxf(0, floorf(fminf(x[0], fminf(x[1], x[2])))), x1 = fminf(ANCHO - 1, ceilf(fmaxf(x[0], fmaxf(x[1], x[2]))));
+    int y0 = fmaxf(0, floorf(fminf(y[0], fminf(y[1], y[2])))), y1 = fminf(ALTO - 1, ceilf(fmaxf(y[0], fmaxf(y[1], y[2]))));
     for (int j = y0; j <= y1; j++) for (int i = x0; i <= x1; i++) {
         float px = i + .5f, py = j + .5f, b[3];
         b[0] = ((x[1] - px) * (y[2] - py) - (x[2] - px) * (y[1] - py)) / A; b[1] = ((x[2] - px) * (y[0] - py) - (x[0] - px) * (y[2] - py)) / A; b[2] = 1 - b[0] - b[1];
         if (b[0] < 0 || b[1] < 0 || b[2] < 0) continue;
-        float Z = b[0] * z[0] + b[1] * z[1] + b[2] * z[2]; int k = j * FW + i;
+        float Z = b[0] * z[0] + b[1] * z[1] + b[2] * z[2]; int k = j * ANCHO + i;
         if (zt && Z > zb[k]) continue;
         if (zw) zb[k] = Z;
         float W = b[0] * iw[0] + b[1] * iw[1] + b[2] * iw[2], c[4];
@@ -79,15 +81,15 @@ void plat_tex(const M4 *m, const VT *v, const u16 *idx, int n, int t, u32 c)
 void host_cuadro(float dt)
 {
     cu = 0; host_tris = 0; host_dib = 0;
-    if (!host_sin_dibujo) for (int i = 0; i < FW * FH; i++) { fb[i] = 0xff000000; zb[i] = 1; }
+    if (!host_sin_dibujo) for (int i = 0; i < ANCHO * ALTO; i++) { fb[i] = 0xff000000; zb[i] = 1; }
     plat_estado(0, 0, 0); juego_cuadro(dt); en.nue = en.rep = 0; en.toque_nuevo = 0;
 }
-void host_captura(const char *r) { stbi_write_png(r, FW, FH, 4, fb, FW * 4); }
+void host_captura(const char *r) { stbi_write_png(r, ANCHO, ALTO, 4, fb, ANCHO * 4); }
 void *plat_leer(const char *nombre, int *n)
 {
     char r[256]; snprintf(r, sizeof r, "data/%s", nombre); FILE *f = fopen(r, "rb"); if (!f) { snprintf(r, sizeof r, "build/data/%s", nombre); f = fopen(r, "rb"); } if (!f) return NULL;
     fseek(f, 0, SEEK_END); int t = ftell(f); rewind(f); u8 *d = malloc(t + 1); if (fread(d, 1, t, f) != (size_t)t) abort(); d[t] = 0; fclose(f); if (n) *n = t; return d;
 }
-int plat_guardar(const char *nombre, const void *d, int n) { char r[256]; mkdir("build", 0777); snprintf(r, sizeof r, "build/%s", nombre); FILE *f = fopen(r, "wb"); if (!f) return 0; int k = fwrite(d, 1, n, f); return fclose(f) == 0 && k == n; }
+int plat_guardar(const char *nombre, const void *d, int n) { char r[256]; mkdir("build", 0777); snprintf(r, sizeof r, "build/%s", nombre); FILE *f = fopen(r, "wb"); if (!f) return 0; int k = fwrite(d, 1, n, f); fclose(f); return k == n; }
 int plat_cargar(const char *nombre, void *d, int n) { char r[256]; snprintf(r, sizeof r, "build/%s", nombre); FILE *f = fopen(r, "rb"); if (!f) return 0; int k = fread(d, 1, n, f); fclose(f); return k; }
-void host_limpia(void) { cu = 0; host_tris = 0; host_dib = 0; for (int i = 0; i < FW * FH; i++) { fb[i] = 0xff000000; zb[i] = 1; } plat_estado(0, 0, 0); }
+void host_limpia(void) { cu = 0; host_tris = 0; host_dib = 0; for (int i = 0; i < ANCHO * ALTO; i++) { fb[i] = 0xff000000; zb[i] = 1; } plat_estado(0, 0, 0); }
