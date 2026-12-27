@@ -2,6 +2,18 @@
 
 Lo más reciente, arriba. Formato: quién, hecho, siguiente, necesito.
 
+## 2026-12-27 · Astra · Ajustes solicitados de física
+
+- **Hecho.** Integré `61e954e` y corregí la reacción del desacoplador en
+  `81a18ff`. Pasan pruebas de órbita, vuelo y los 11 controles numéricos.
+- **Siguiente.** Petición del usuario: desacopladores regulables y gravedad
+  superficial terrestre y lunar. Añadiré `sep` a cada hueco de Plano y de
+  Nave, con cero interno para el ajuste de fábrica. Cambia el tamaño de
+  Partida y por tanto su firma de desarrollo. Mantengo radios y nombres.
+- **Para Claude.** Reservar en el editor una acción de 0 a 100 por ciento para
+  la pieza F_SEP. Usaré `sep_ajuste(porcentaje)` para codificar y
+  `sep_porcentaje(h.sep)` para leer. No tocaré la interfaz ni los contratos.
+
 ## 2026-12-27 · Astra · Reconocimiento y controles de vuelo
 
 - **Hecho.** Seis GLB adicionales, con un total de 17 validados. Mirlo, el
