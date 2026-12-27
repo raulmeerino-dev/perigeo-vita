@@ -223,6 +223,144 @@ def motor_cometa():
     radial(6,1.221,2.132,.103,.188,.128,NEG)
 
 
+def deposito(r,h,nivel):
+    s=r/.625
+    tono=[TUR,OLIVA,ARENA,ROJO][nivel]
+    perfil(20,[(0,r,GRAF),(.046*s,r,META),(.09*s,.96*r,SOMBRA),(.141*s,.97*r,CREMA),
+               (h-.401*s,.97*r,tono),(h-.195*s,.97*r,CREMA),(h-.104*s,.97*r,META),
+               (h-.052*s,r,GRAF),(h,r,NEG)])
+    radial(8,.97*r,h-.3*s,.017*s,.081*s,.21*s,GRAF,.393)
+    radial(4,.98*r,h/2,.081*s,.084*s,h-.23*s,SOMBRA,pi/4)
+    radial(4,1.05*r,h*.51,.014*s,.023*s,h-.49*s,OSC,pi/4)
+    pluma(.45*h,.607*s,.206*s)
+    for i in range(1+(nivel+2)%3):
+        caja(.13*s*(i-1),.607*s,h*.472,.058*s,.014*s,.174*s,tono)
+    if h>2*s and nivel!=0:
+        radial(4,.97*r,.385*s,.047*s,.193*s,.149*s,GRAF)
+        radial(4,1.01*r,.385*s,.023*s,.104*s,.037*s,ORO)
+
+
+@modelo
+def tanque_s3():
+    deposito(.625,3.6,0)
+
+
+@modelo
+def tanque_m1():
+    deposito(1.25,1.9,1)
+
+
+@modelo
+def tanque_m2():
+    deposito(1.25,3.8,2)
+
+
+@modelo
+def tanque_m3():
+    deposito(1.25,7.5,3)
+    radial(4,1.231,3.93,.071,.194,1.14,OLIVA,pi/4)
+    radial(4,1.274,3.93,.052,.079,1,ARENA,pi/4)
+
+
+@modelo
+def cap_albatros():
+    perfil(24,[(0,1.25,NEG),(.107,1.25,META),(.22,1.197,OLIVA),(.39,1.169,CREMA),
+               (1.378,.757,SOMBRA),(1.54,.675,ROJO),(1.656,.625,GRAF),(1.75,.625,NEG)])
+    for a in [-1.22,-.61,0,.61,1.22]:
+        for w,r,c in [(1,1.298,GRAF),(.81,1.342,CRISTAL)]:
+            placa([(x*w,1.015+z*w) for x,z in [(-.253,-.171),(.253,-.171),(.171,.158),
+                   (.124,.199),(-.124,.199),(-.171,.158)]],r,c,a,.058,.416)
+        placa([(-.128,1.11),(.128,1.11),(.117,1.142),(-.117,1.142)],1.391,REF,a,.014,.416)
+    for s in [-1,1]:
+        pluma(.862,1.339,.453,s*1.93,.416)
+    for z,r,c in [(.864,.316,OSC),(.912,.277,META),(.968,.175,CRISTAL)]:
+        eje((0,z,.912),(0,z+.093,.95),r,c,12)
+    radial(8,1.105,.52,.082,.226,.13,GRIS,pi/8)
+    radial(4,.623,1.69,.035,.15,.076,ORO)
+
+
+@modelo
+def cab_garza():
+    perfil(8,[(0,.625,GRAF),(.125,.625,COBRE),(.257,.797,ORO),(.419,.832,OLIVA),
+              (.569,.83,GRAF),(.956,.827,CREMA),(1.154,.65,TUR),(1.23,.624,META),(1.3,.625,NEG)],fase=pi/8)
+    radial(8,.772,.776,.06,.494,.317,META)
+    radial(8,.814,.776,.047,.423,.271,CRISTAL)
+    radial(8,.842,.846,.012,.346,.039,REF)
+    radial(4,.681,.345,.219,.324,.204,OSC,pi/4)
+    for k in (-1,1):
+        eje((k*.66,0,.27),(k*.66,0,.982),.192,SOMBRA,8)
+        eje((k*.66,0,.475),(k*.66,0,.604),.197,ROJO,8)
+    caja(0,.847,.697,.414,.049,.714,GRAF)
+    caja(0,.876,.697,.354,.034,.633,CREMA)
+    caja(0,.908,.818,.301,.053,.204,CRISTAL)
+
+
+@modelo
+def nariz_s():
+    perfil(16,[(0,.625,NEG),(.063,.625,OLIVA),(.19,.62,ARENA),(.262,.61,CREMA),
+               (.605,.544,CREMA),(.898,.419,GRIS),(1.205,.164,GRAF),(1.3,.05,NEG)])
+    radial(4,.619,.13,.024,.193,.054,GRAF)
+
+
+@modelo
+def adaptador():
+    perfil(20,[(0,1.25,GRAF),(.104,1.25,META),(.19,1.207,OLIVA),(.369,1.15,CREMA),
+               (1.321,.697,ARENA),(1.432,.646,GRIS),(1.525,.625,GRAF),(1.6,.625,NEG)])
+    for j in range(8):
+        a=tau*(j+.5)/8
+        eje((1.21*cos(a),1.21*sin(a),.196),(.648*cos(a),.648*sin(a),1.494),.047,META,5)
+    radial(8,1.168,.252,.078,.164,.094,ORO,pi/8)
+    pluma(.87,1.331,.373,0,.478)
+
+
+@modelo
+def sep_m():
+    perfil(20,[(0,1.25,GRAF),(.065,1.25,GRIS),(.107,1.185,NEG),
+               (.243,1.185,GRIS),(.285,1.25,GRAF),(.35,1.25,OSC)])
+    radial(10,1.222,.175,.101,.26,.23,ORO)
+    radial(5,1.276,.175,.067,.117,.127,NEG)
+
+
+def escudo(r,h,n):
+    perfil(n,[(0,r*.42,NEG),(.289*h,r*.791,OSC),(.591*h,r*.983,GRAF),
+              (.763*h,r*1.028,COBRE),(.9*h,r*1.018,META),(h,r,GRIS)])
+    radial(8,r*1.026,h*.821,.019*r,.13*r,.112*h,NEG)
+    eje((0,0,.02*h),(0,0,h*.031),r*.301,NEG,8)
+
+
+@modelo
+def escudo_s():
+    escudo(.625,.2,16)
+
+
+@modelo
+def escudo_m():
+    escudo(1.25,.3,20)
+
+
+@modelo
+def lab_semillas():
+    perfil(16,[(0,.625,GRAF),(.07,.625,TUR),(.143,.591,CREMA),(.658,.591,OLIVA),(.729,.625,META),(.8,.625,NEG)])
+    radial(8,.576,.397,.082,.304,.449,OSC)
+    radial(8,.621,.397,.024,.23,.369,CRISTAL)
+    radial(8,.637,.294,.014,.159,.124,LUZ)
+    radial(8,.595,.39,.073,.085,.538,GRIS,pi/8)
+    for a in (0,pi):
+        placa([(-.122,.204),(.122,.204),(.122,.612),(-.122,.612)],.643,CREMA,a)
+        pluma(.41,.656,.237,a)
+
+
+@modelo
+def solido_trueno():
+    campana(.488,.50,12)
+    perfil(16,[(.465,.387,OSC),(.585,.516,META),(.735,.625,OLIVA),(.92,.625,GRAF),
+               (1.032,.604,CREMA),(4.721,.604,OLIVA),(4.978,.604,ARENA),
+               (5.114,.604,CREMA),(5.414,.625,OSC),(5.5,.625,NEG)])
+    radial(4,.607,2.918,.069,.112,4.104,META,pi/4)
+    radial(4,.605,4.836,.052,.199,.233,NEG)
+    pluma(3.13,.606,.399)
+
+
 if __name__=="__main__":
     pedidos=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else list(serie)
     with (p.ROOT/'assets/lista.csv').open(encoding='utf-8',newline='') as h:
