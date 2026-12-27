@@ -43,7 +43,7 @@ static void guardado(void)
         u32 c = suma_(fich.b, sizeof(Partida)); memcpy(fich.b + sizeof(Partida), &c, 4); c = ~c; memcpy(fich.b + sizeof(Partida) + 4, &c, 4); escribe(n); if (!partida_cargar(0)) continue; cargadas++;
         fuera += !isfinite(pa.fondos) || !isfinite(pa.ciencia) || pa.nplanos < 0 || pa.nplanos > NPLANOS; for (int i = 0; i < pa.nplanos; i++) { Nave v; Etapa e[8]; nave_de_plano(&v, &pa.planos[i]); etapas(&v, 9.8, e, 8); plano_aviso(&pa.planos[i]); }
         for (int i = 0; i < NFLOTA; i++) if (pa.flota[i].usada) { Barco x = pa.flota[i]; if (x.v.n < 1 || x.v.n > MAXP || x.cuerpo < 0 || x.cuerpo >= NCUERPOS || !isfinite(len(x.r))) { fuera++; continue; } if (x.estado == S_VUELO && len(x.vel) < 1e6) { neventos = 0; barco_railes(&x, pa.t, 100); } for (int j = 0; j < NEXP; j++) ciencia_valor(&x, pa.t, j, NULL); revisa(&x); if (k & 1) recuperar(&x, pa.t); else perder(&x); }
-        for (int i = 0; i < NCON; i++) contrato_texto(&pa.con[i], M, sizeof M);
+        for (int i = 0; i < NCON; i++) if (pa.con[i].activo) contrato_texto(&pa.con[i], M, sizeof M);
     } ver(!fuera && cargadas > 300, "3000 ficheros con basura bien firmada: sin índices fuera (cargan)", cargadas);
     /* Un fallo en vuelo no puede dejar la campaña sin poder abrirse. */
     fich = orig; escribe(n); partida_cargar(0); pa.flota[1].r.x = NAN; pa.ciencia = -0.0005f; ver(partida_guardar() && partida_cargar(0) && !pa.flota[1].usada && pa.flota[0].usada && pa.flota[2].usada && pa.ciencia == 0, "una nave con NaN se retira y el resto se conserva", 1); ver(pilotos_libres() >= 1, "   y su piloto queda libre", pilotos_libres());

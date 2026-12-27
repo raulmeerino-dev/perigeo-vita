@@ -18,6 +18,8 @@ enum { P_GORRION, P_ALBATROS, P_GARZA, P_MIRLO, P_PARA, P_NARIZ, P_S1, P_S2, P_S
        P_ALETA, P_ALETAM, P_LPET, P_LTRU, P_LGEM, P_PATA, P_PARAL, P_SOLAR, P_BAT, P_ANT, P_TERMO, P_BARO, P_MAGNE, P_SISMO, NPIEZAS };
 extern const Pieza piezas[NPIEZAS];
 #define MAXP 24
+#define PARA_V 450.0  /* un paracaídas se rasga por encima de esta velocidad... */
+#define PARA_Q 6000.0 /* ...si además la presión dinámica (Pa) es mayor que esta */
 enum { E_ENC = 1, E_ABIERTO = 2, E_LENC = 4, E_LABIERTO = 8 };
 /* Cero interno conserva el ajuste de fábrica en planos inicializados a cero. */
 static inline u8 sep_ajuste(int pct) { return pct < 0 ? 1 : pct > 100 ? 101 : pct + 1; }

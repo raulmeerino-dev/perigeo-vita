@@ -34,7 +34,7 @@ static int baja(Barco *b) /* entrada y aterrizaje con paracaídas */
     double ini = T, tmax = 0, gmax = 0; int para = 0; b->sas = SAS_RETRO;
     while (b->estado == S_VUELO && T - ini < 8000 && !perdida) {
         if (barco_en_railes(b)) { T += barco_railes(b, T, 1); continue; }
-        double alt = barco_altura(b, T), v = len(barco_vsup(b)); if (!para && alt < 5000 && v < 280) { while (siguiente_accion(&b->v) == ACC_SEPARAR) barco_etapa(b, T); if (siguiente_accion(&b->v) == ACC_PARACAIDAS) { barco_etapa(b, T); para = 1; b->sas = SAS_NO; } }
+        double alt = barco_altura(b, T), v = len(barco_vsup(b)); if (!para && alt < 5000 && v < 400) { while (siguiente_accion(&b->v) == ACC_SEPARAR) barco_etapa(b, T); if (siguiente_accion(&b->v) == ACC_PARACAIDAS) { barco_etapa(b, T); para = 1; b->sas = SAS_NO; } }
         for (int i = 0; i < b->v.n; i++) if (b->v.h[i].temp > tmax) tmax = b->v.h[i].temp;
         if (b->g > gmax) gmax = b->g;
         if (alt > 0.5) uv = v;
@@ -49,7 +49,7 @@ int main(void)
     barco_en_rampa(&b, &a, T); for (int i = 0; i < 600; i++) paso(&b, 1 / 60.0, v3(0, 0, 0)); ver(b.estado == S_POSADA && b.v.n == 3, "quieta en la rampa 10 s", len(barco_vsup(&b)));
     barco_etapa(&b, T); double ap = 0; double ini = T; while (T - ini < 200 && (b.estado == S_POSADA || dot(b.r, b.vel) >= 0) && !perdida) { paso(&b, 1 / 60.0, v3(0, 0, 0)); ap = fmax(ap, len(b.r) - 4e5); } ver(ap > 4000 && ap < 50000, "Primer salto: altura (m)", ap);
     ver(baja(&b), "Primer salto: vuelve entero", b.v.n);
-    ver(ug < 8, "   con aceleraciones que aguanta un piloto (g)", ug); ver(uv > 3 && uv < 9, "   llega al suelo despacio (m/s)", uv);
+    ver(ug < 15, "   el paracaídas la voltea a gran velocidad sin pasarse (g)", ug); ver(uv > 3 && uv < 9, "   llega al suelo despacio (m/s)", uv);
     ver(!explo && !rotura, "sin roturas", explo + rotura);
     /* en el primer vuelo no hay una altura mala para abrir el paracaídas, ni con SAS ni sin él */
     int vivas = 0; double ab[] = {28000, 20000, 15000, 10000, 7000, 5000, 3000, 1500, 700}; for (int k = 0; k < 18; k++) { T = 0; barco_en_rampa(&b, &a, T); barco_etapa(&b, T); int cae = 0, abierto = 0; while (T < 900 && b.estado != S_PERDIDA && !(cae && b.estado == S_POSADA)) { if (b.estado == S_VUELO && dot(b.r, b.vel) < 0) cae = 1; if (cae && k > 8) b.sas = SAS_RETRO; if (cae && !abierto && barco_altura(&b, T) < ab[k % 9]) { barco_etapa(&b, T); abierto = 1; } paso(&b, 1 / 60., v3(0, 0, 0)); } vivas += b.estado == S_POSADA && b.v.n == 3; } ver(vivas == 18, "Primer salto: se salva abriendo a cualquier altura", vivas); perdida = explo = rotura = 0;

@@ -139,8 +139,8 @@ static void paracaidas(void)
 {
     Plano p = PILA(P_PARA, P_GORRION, P_ESCS), q = PILA(P_GORRION, P_ESCS); q.h[0].lat[1] = P_PARAL + 1; q.h[0].nlat[1] = 2;
     for (int k = 0; k < 2; k++) {
-        suelta(&b, k ? &q : &p, BRISA, llano(), 6000, 450, 0); float com0 = b.v.n; barco_etapa(&b, T); neventos = 0; paso(&b, 1 / 60.); int roto = cuenta(EV_ROTURA); double g = b.g; (void)com0;
-        ver(roto == 1 && siguiente_accion(&b.v) == ACC_NADA && isfinite(g), k ? "laterales a 450 m/s: se rasgan y no se reabren" : "paracaídas a 450 m/s: se rasga y se pierde", roto);
+        suelta(&b, k ? &q : &p, BRISA, llano(), 6000, 520, 0); float com0 = b.v.n; barco_etapa(&b, T); neventos = 0; paso(&b, 1 / 60.); int roto = cuenta(EV_ROTURA); double g = b.g; (void)com0;
+        ver(roto == 1 && siguiente_accion(&b.v) == ACC_NADA && isfinite(g), k ? "laterales a 520 m/s: se rasgan y no se reabren" : "paracaídas a 520 m/s: se rasga y se pierde", roto);
         suelta(&b, k ? &q : &p, BRISA, llano(), 3000, 280, 0); barco_etapa(&b, T); double gm = 0, v = 0; neventos = 0; while (b.estado == S_VUELO && neventos < 30) { v = len(barco_vsup(&b)); paso(&b, 1 / 60.); gm = fmax(gm, b.g); }
         ver(b.estado == S_POSADA && !cuenta(EV_ROTURA) && gm < 9, "   abierto a 280 m/s: aguanta, pico g", gm); (void)v;
     }

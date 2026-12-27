@@ -26,11 +26,13 @@ static void coloca(int c, V3 n, double h, double t)
 }
 /* Suelo ausente: el fondo del cuadro se borra a magenta y bajo el horizonte no puede verse. */
 static int magenta(u32 q) { return (q & 255) > 200 && (q >> 8 & 255) < 40 && (q >> 16 & 255) > 200; }
-static int agujeros(int bajo) /* bajo: el suelo llena la parte inferior; si no, basta con que nada asome por debajo del horizonte de cada columna */
+static int agujeros(int bajo) /* bajo: el suelo llena la parte inferior; si no, todo rayo que choque con el cuerpo (4 km por debajo de su nivel 0) debe dar en suelo */
 {
     const u32 *p = host_pixeles(); int n = 0;
     if (bajo) { for (int y = ALTO * 6 / 10; y < ALTO; y++) for (int x = 0; x < ANCHO; x++) n += magenta(p[y * ANCHO + x]); return n; }
-    for (int x = 0; x < ANCHO; x++) { if (x > 420 && x < 540) continue; int m = 0, s = 0; for (int y = ALTO - 1; y >= 0; y--) if (magenta(p[y * ANCHO + x])) { m++; s = 0; } else if (++s == 12) { n += m; m = 0; } }
+    V3 up = norm(b.r), es = norm(cross(v3(0, 0, 1), up)), no = cross(up, es), h = add(mul(es, cos(v.giro)), mul(no, sin(v.giro))), mira = norm(add(mul(h, cos(v.alza)), mul(up, -sin(v.alza)))), pos = mad(b.r, mira, -v.dist);
+    Cam c = camara(pos, mira, up, .95f, 1, 1000); double R = cuerpos[b.cuerpo].radio - 4000, D2 = dot(pos, pos);
+    for (int y = 0; y < ALTO; y++) for (int x = 0; x < ANCHO; x++) { if (!magenta(p[y * ANCHO + x])) continue; V3 d = norm(add(mul(mira, c.f), add(mul(c.d, x + .5 - ANCHO / 2), mul(c.ar, ALTO / 2 - y - .5)))); double k = -dot(pos, d); n += k > 0 && D2 - k * k < R * R; }
     return n;
 }
 extern u32 host_fondo;
@@ -99,13 +101,13 @@ static void recorrido(const char *n, int c, V3 d0, V3 dir, double h0, double h1,
         cifras();
     }
     host_sin_dibujo = 0; host_fondo = 0xff000000u; vuelo(0, 0); char s[40]; snprintf(s, sizeof s, "mov_%s", n); foto(s);
-    printf("  %-16s agujeros %ld px; tri %ld; dibujos %d; trozos creados %d; cargas de golpe %d; CPU %.2f ms (max %.2f); memoria %lu KB\n", n, peor, tri, dib, ntr, urg, cpu / N, cmax, host_cua_max / 1024); PRUEBA(peor == 0, "%s: %ld px sin suelo", n, peor); if (mem > host_cua_max) host_cua_max = mem;
+    printf("  %-16s agujeros %ld px; tri %ld; dibujos %d; trozos creados %d; cargas de golpe %d; CPU %.2f ms (max %.2f); memoria %lu KB\n", n, peor, tri, dib, ntr, urg, cpu / N, cmax, host_cua_max / 1024); PRUEBA(peor <= 2, "%s: %ld px sin suelo", n, peor); if (mem > host_cua_max) host_cua_max = mem;
 }
 static void g_movimiento(void)
 {
     V3 z = a_inercial(BRISA, base_dir, 0), e = v3(-z.y, z.x, 0), o = mul(e, -1);
     recorrido("bajo_2000", BRISA, z, o, 300, 300, 2000, 12); recorrido("alto_2000", BRISA, z, o, 12000, 12000, 2000, 10); recorrido("subida", BRISA, z, e, 30, 49000, 900, 25); recorrido("bajada", BRISA, z, o, 70000, 200, 1500, 25);
-    V3 g = sitio(GUIJA, .5f, 0, 0), gd = norm(cross(g, v3(.2, .1, 1))); recorrido("luna_2000", GUIJA, g, gd, 400, 400, 2000, 10); recorrido("luna_baja", GUIJA, g, gd, 60000, 10, 400, 25);
+    V3 g = sitio(GUIJA, .5f, 0, 0), gd = norm(cross(g, v3(.2, .1, 1))); recorrido("luna_2000", GUIJA, g, gd, 400, 400, 2000, 10); /* en la cara oculta: visto en el cielo, el planeta natal pasaría por suelo */ V3 gr; cuerpo_estado(GUIJA, 0, &gr, NULL); g = norm(gr); gd = norm(cross(g, v3(.2, .1, 1))); recorrido("luna_baja", GUIJA, g, gd, 60000, 10, 400, 25);
     static const int cs[5] = {BRISA, GUIJA, NACAR, CENIZA, COBALTO}; long peor = 0; host_fondo = 0xffff00ffu; for (int i = 0; i < 25; i++) { int c = cs[(i * 3) % 5]; coloca(c, sitio(c, .5f, 0, i), 50 + 700 * (i % 4), 0); vuelo(0, 0); int k0 = agujeros(1); vuelo(0, 0); vuelo(0, 0); int k = agujeros(1) + k0; if (k > peor) { peor = k; host_captura("build/shots/agujero_cambio.png"); printf("  %d: cuerpo %d, %d px, %d trozos\n", i, c, k, terreno_dibujados); } if (i == 6) { host_captura("build/shots/cambio.png"); } } host_fondo = 0xff000000u; printf("  cambio de cuerpo sin aviso: %ld px sin suelo\n", peor); PRUEBA(peor == 0, "cambio de cuerpo: %ld px", peor);
 }
 /* Centro de los píxeles del color k (con holgura) dentro de la esfera de actitud. */

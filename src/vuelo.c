@@ -34,7 +34,7 @@ static int para_cerrado(void)
 }
 static float capacidad(void) { float s = 0; for (int i = 0; i < act.v.n; i++) { const Hueco *h = &act.v.h[i]; if (piezas[h->p].cat == C_MANDO) s += piezas[h->p].extra; if (h->lat[1] == P_BAT + 1) s += piezas[P_BAT].extra * h->nlat[1]; } return s; }
 /* Con mucha presión y velocidad el aire rasga el paracaídas; se avisa con margen. */
-static int para_arriesga(void) { double v = len(barco_vsup(&act)); return cuerpos[act.cuerpo].atm > 0 && ((v > 300 && act.qdin > 5000) || v > 700 || alt_mar() > cuerpos[act.cuerpo].atm); }
+static int para_arriesga(void) { double v = len(barco_vsup(&act)); return cuerpos[act.cuerpo].atm > 0 && ((v > PARA_V * .9 && act.qdin > PARA_Q * .8) || v > 700 || alt_mar() > cuerpos[act.cuerpo].atm); }
 static int viva(void) { return act.energia > 0.01f || tripulada(&act); }
 static void crono(char *s, int n, double t)
 {
@@ -394,7 +394,7 @@ static void tripulacion_dib(float x, float y)
 {
     int n = ocupantes(), k = 0; const char *e; float giro = nivel > FISICOS ? 0 : len(act.w), w = n > 1 ? 200 : 96, a = w / (n ? n : 1), t = fminf(a - 4, 58);
     int mal = calor > .7f || act.alerta > .75f; u32 c = !n ? viva() ? TURQ_ : ROJO_ : mal ? ROJO_ : act.g > 5 || giro > 1.5f ? ORO_ : TURQ_;
-    if (!n) e = viva() ? "En línea" : "Sin señal"; else e = mal ? "¡Miau!" : giro > 1.5f ? "Mareo" : act.g > 5 ? "Aguanta" : act.t0 < 0 ? "Preparado" : act.estado == S_POSADA ? "Contento" : act.qdin < 1 && act.empuje <= 0 ? "Flota" : "En forma";
+    if (!n) e = viva() ? "En línea" : "Sin señal"; else e = mal ? "¡Miau!" : giro > 1.5f ? "Mareo" : act.g > 5 ? "Aguanta" : act.t0 < 0 ? "A punto" : act.estado == S_POSADA ? "Feliz" : act.qdin < 1 && act.empuje <= 0 ? "Flota" : "En forma";
     panel(x, y, w, 96); float cx = x + 48, cy = y + 30, tiembla = act.empuje > 0 && !menu ? sinf(reloj * 47) * fminf(act.g * .25f, 1) : 0;
     for (int i = 0; i < 4; i++) if (act.piloto[i] && act.piloto[i] <= NPILOTOS) { float px = x + a * (k++ + .5f); piloto_dib(act.piloto[i], px - t / 2, y + 27 - t / 2 + tiembla, t, -.14f); texto(T_PEQ, px, y + 54, CREMA_, CEN, "%s", pa.pil[act.piloto[i] - 1].nombre); }
     if (!n) { rect(cx - 9, cy - 9, 18, 18, 0xffd8d0c8u); rect(cx - 27, cy - 6, 15, 12, 0xffa07838u); rect(cx + 12, cy - 6, 15, 12, 0xffa07838u); linea(cx, cy - 9, cx, cy - 19, 2, GRIS_); disco(cx, cy - 20, 3, fmod(reloj, 1.2) < .6 ? c : GRIS_); texto(T_PEQ, cx, y + 54, CREMA_, CEN, "Sonda"); }
@@ -508,7 +508,7 @@ static void consejos(const Orbita *o, float dt)
     else if (recuperable()) { if (pa.vuelos < 6) { c = AY_RECUPERA; snprintf(s, sizeof s, "¡De vuelta y de una pieza! Abre {O} y elige Recuperar la nave para cobrar."); } }
     else if (casa && act.estado == S_VUELO) {
         if (act.semi > .02f) { if (!SABE(AY_BAJA)) { c = AY_BAJA; snprintf(s, sizeof s, "El paracaídas se abre del todo a 1200 m del suelo. Con {^} pasa más deprisa el tiempo."); if (nivel) APRENDE(AY_BAJA); } }
-        else if (vv < -5 && alt < atm * .9 && a == ACC_PARACAIDAS && act.empuje <= 0 && !SABE(AY_PARA)) { c = AY_PARA; if (para_arriesga()) snprintf(s, sizeof s, "Cae demasiado deprisa. Espera a bajar de 300 m/s para abrir el paracaídas o el aire lo rasgará."); else snprintf(s, sizeof s, "¡Ahora! Pulsa {X} para abrir el paracaídas."); }
+        else if (vv < -5 && alt < atm * .9 && a == ACC_PARACAIDAS && act.empuje <= 0 && !SABE(AY_PARA)) { c = AY_PARA; if (para_arriesga()) snprintf(s, sizeof s, "Cae demasiado deprisa. Espera a bajar de 400 m/s para abrir el paracaídas o el aire lo rasgará."); else snprintf(s, sizeof s, "¡Ahora! Pulsa {X} para abrir el paracaídas."); }
         else if (act.empuje <= 0 && comb_f < .005f && (a == ACC_ENCENDER || a == ACC_SEPARAR) && vv > 0) { if (pa.vuelos < 8) { c = AY_ETAPA; snprintf(s, sizeof s, "Etapa vacía. Pulsa {X} para soltarla y encender la siguiente."); } }
         else if (liq && llega && act.empuje > 0 && o->ap - R > atm * 1.4 && o->pe < R && !SABE(AY_AP)) { c = AY_AP; snprintf(s, sizeof s, "Ap ya está fuera del aire. Corta el gas: toca {L} dos veces."); }
         else if (liq && llega && act.empuje > 0 && alt > 1500 && alt < 40000 && !SABE(AY_INCLINA)) { c = AY_INCLINA; snprintf(s, sizeof s, "Empuja {A} hacia arriba para inclinarte al este poco a poco: unos 45° a 12 km de altura."); }

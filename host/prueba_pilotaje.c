@@ -34,7 +34,7 @@ static void salto(void)
 {
     puts("\n(a) Primer salto"); nueva(); double f0 = pa.fondos; int pr = plano_precio(&pa.planos[0]); ver(despega(0), "lanza", pa.fondos); ver(fabs(f0 - pa.fondos - pr) < .5, "cobra una vez", f0 - pa.fondos); ver(en_vuelo && act.estado == S_POSADA && act.t0 < 0, "en la rampa", alt()); foto("a1_rampa"); espera(3); ver(act.t0 < 0, "no despega solo", 0);
     boton(B_CIRC); espera(.3); foto("a2_acciones"); boton(B_CRUZ); ver(act.nexp == 1, "experimento en la rampa", act.nexp); boton(B_CIRC);
-    boton(B_CRUZ); espera(8); ver(act.t0 >= 0 && act.estado == S_VUELO, "despega con X", alt()); foto("a3_subida"); double ap = 0; int para = 0; for (int i = 0; i < 60 * 400 && act.estado == S_VUELO; i++) { ap = fmax(ap, alt()); if (getenv("TRAZA") && i % 300 == 0) printf("  %.0f m  %.0f m/s q %.0f G %.1f\n", alt(), len(barco_vsup(&act)), act.qdin, act.g); double vs = dot(barco_vsup(&act), norm(act.r)), v = len(barco_vsup(&act)); if (!para && vs < -20 && !(v > 290 && act.qdin > 4500)) { foto("a4_antes_para"); boton(B_CRUZ); para = 1; espera(2); foto("a5_para"); boton(B_ARR); boton(B_ARR); } cua(); }
+    boton(B_CRUZ); espera(8); ver(act.t0 >= 0 && act.estado == S_VUELO, "despega con X", alt()); foto("a3_subida"); double ap = 0; int para = 0; for (int i = 0; i < 60 * 400 && act.estado == S_VUELO; i++) { ap = fmax(ap, alt()); if (getenv("TRAZA") && i % 300 == 0) printf("  %.0f m  %.0f m/s q %.0f G %.1f\n", alt(), len(barco_vsup(&act)), act.qdin, act.g); double vs = dot(barco_vsup(&act), norm(act.r)), v = len(barco_vsup(&act)); if (!para && vs < -20 && !(v > PARA_V * .9 && act.qdin > 4500)) { foto("a4_antes_para"); boton(B_CRUZ); para = 1; espera(2); foto("a5_para"); boton(B_ARR); boton(B_ARR); } cua(); }
     ver(ap > 4000, "altura máxima (m)", ap); ver(act.estado == S_POSADA && act.v.n == 3, "se posa entera", act.v.n); espera(1); foto("a6_posada"); double f1 = pa.fondos; float c1 = pa.ciencia; boton(B_CIRC); espera(.2); foto("a7_menu"); boton(B_CRUZ); espera(1); ver(!en_vuelo && informe.n > 0, "recuperada", informe.fondos); ver(pa.fondos > f1 && pa.ciencia > c1, "cobra piezas y ciencia", pa.ciencia); ver(pa.vuelos == 1 && pilotos_libres() == casa0, "vuelo contado y piloto en casa", pa.vuelos); for (int i = 0; i < informe.n; i++) printf("      %s\n", informe.linea[i]);
     static Partida q; q = pa; ver(partida_cargar(0) && fabs(pa.fondos - q.fondos) < 1e-6 && pa.ciencia == q.ciencia, "guardada", pa.fondos);
 }
@@ -108,7 +108,7 @@ static void nodos(void) /* el resto de la maniobra siempre al día */
 }
 static void desde_hangar(void)
 {
-    puts("\n(h) Del hangar al vuelo"); nueva(); ir_a(PT_HANGAR); espera(2); foto("h1_hangar"); double f0 = pa.fondos; boton(B_START); espera(1.5); if (!en_vuelo) { foto("h2_dialogo"); boton(B_CRUZ); espera(1.5); } ver(en_vuelo && act.estado == S_POSADA && act.t0 < 0, "START en el hangar lanza", act.v.n); ver(fabs(f0 - pa.fondos - plano_precio(&pa.actual)) < .5, "cobra el plano actual", f0 - pa.fondos); foto("h3_vuelo"); espera(1); ver(act.t0 < 0, "ni el botón de lanzar enciende el motor", 0); boton(B_START); boton(B_ABA); boton(B_CRUZ); boton(B_CRUZ); espera(1.5); foto("h4_vuelta"); ver(!en_vuelo && pa.fondos == f0, "y la pausa devuelve al hangar", pa.fondos);
+    puts("\n(h) Del hangar al vuelo"); nueva(); pa.actual = pa.planos[0]; ir_a(PT_HANGAR); espera(2); foto("h1_hangar"); double f0 = pa.fondos; boton(B_START); espera(1.5); if (!en_vuelo) { foto("h2_dialogo"); boton(B_CRUZ); espera(1.5); } ver(en_vuelo && act.estado == S_POSADA && act.t0 < 0, "START en el hangar lanza", act.v.n); ver(fabs(f0 - pa.fondos - plano_precio(&pa.actual)) < .5, "cobra el plano actual", f0 - pa.fondos); foto("h3_vuelo"); espera(1); ver(act.t0 < 0, "ni el botón de lanzar enciende el motor", 0); boton(B_START); boton(B_ABA); boton(B_CRUZ); boton(B_CRUZ); espera(1.5); foto("h4_vuelta"); ver(!en_vuelo && pa.fondos == f0, "y la pausa devuelve al hangar", pa.fondos);
 }
 static void vistas(void) /* más capturas: menús llenos, laterales, sonda, SAS */
 {
@@ -145,7 +145,7 @@ static int cae(void) /* hasta el suelo con el paracaídas */
     int para = 0, dato = 0; double ap = 0; for (int i = 0; i < 60 * 1500 && act.estado == S_VUELO && en_vuelo; i++) {
         cua(); ap = fmax(ap, alt()); if (alt() > cuerpos[BRISA].atm + 500 && i % 200 == 0) boton(B_ARR); double vs = dot(barco_vsup(&act), norm(act.r)), v = len(barco_vsup(&act));
         if (!dato && ap > 5000 && vs < 0) { anota(); dato = 1; }
-        if (!para && vs < -20 && alt() < 9000 && !(v > 290 && act.qdin > 4500)) { boton(B_CRUZ); para = 1; espera(2); } if (para && i % 200 == 0) boton(B_ARR);
+        if (!para && vs < -20 && alt() < 9000 && !(v > PARA_V * .9 && act.qdin > 4500)) { boton(B_CRUZ); para = 1; espera(2); } if (para && i % 200 == 0) boton(B_ARR);
     }
     espera(1); return act.estado == S_POSADA;
 }

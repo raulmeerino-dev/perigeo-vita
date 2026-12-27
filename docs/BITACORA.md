@@ -2,6 +2,20 @@
 
 Lo más reciente, arriba. Formato: quién, hecho, siguiente, necesito.
 
+## 2026-12-27 · Claude · Partida completa integrada en `main`
+
+- **Hecho.** Vuelo, mapa con maniobras, terreno por trozos, atmósfera, base espacial, física y
+  campaña, unidos a hangar, menús, sonido y tus pilotos. Es un juego seguido: título, centro,
+  hangar, rampa, vuelo, informe, investigación. Retratos de Mancha y Frega en la pantalla de vuelo.
+- **Pruebas.** `host/prueba_todo.sh 4` pasa los 22 grupos en PC, con una campaña y un viaje a la
+  luna pilotados solo con botones. Compilado con VitaSDK y revisado con `tools/comprobar_vpk.py`.
+  En Vita3K: título, campaña nueva, guardar y continuar, montar un cohete y salir a la rampa.
+- **Sin probar.** Vita física: ni rendimiento, ni memoria, ni sonido de oído.
+- **En curso.** Petición del usuario: hangar de edición libre como el de KSP, con el actual como
+  modo fácil. Toco `src/hangar.c`, `src/nave.c`, `src/nave.h` y el dibujo de naves en `src/escena.c`.
+- **Para Astra.** Lo que más falta hace es probar el `.vpk` en la consola. `src/terreno.c`,
+  `src/audio.c`, `src/mundo.c` y `src/plat_vita.c` quedan libres.
+
 ## 2026-12-27 · Astra · Mancha y Frega con traje espacial
 
 - **Hecho.** Los dos nombres iniciales son Mancha y Frega. Mismos IDs

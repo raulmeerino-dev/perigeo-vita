@@ -8,7 +8,7 @@ const Pieza piezas[NPIEZAS] = {
  {"cap_albatros","Cápsula Albatros","Tres pilotos y sitio para estirar las patas.",C_MANDO,0,2.5f,1.25f,1.75f,2.7f,0,0,0,0,3800,11,0,200,3,0},
  {"cab_garza","Cabina Garza","Cabina ligera para posarse donde no hay aire.",C_MANDO,0,1.25f,1.25f,1.3f,0.9f,0,0,0,0,2600,8,0,90,2,0},
  {"sonda_mirlo","Sonda Mirlo","Vuela sola mientras tenga energía.",C_MANDO,0,1.25f,1.25f,0.35f,0.12f,0,0,0,0,650,7,0,40,0,0},
- {"para_punta","Paracaídas","Va en la punta. Ábrelo por debajo de 300 m/s.",C_ESTRUC,0,0.625f,0.3f,0.45f,0.1f,0,0,0,0,420,0,F_PARA|F_PUNTA,560,0,0},
+ {"para_punta","Paracaídas","Va en la punta. Ábrelo por debajo de 400 m/s.",C_ESTRUC,0,0.625f,0.3f,0.45f,0.1f,0,0,0,0,420,0,F_PARA|F_PUNTA,560,0,0},
  {"nariz_s","Cono de nariz","Corta el aire y ahorra combustible.",C_ESTRUC,0,1.25f,0.1f,1.3f,0.06f,0,0,0,0,240,6,F_PUNTA,0,0,0},
  {"tanque_s1","Tanque S1","Una tonelada de combustible.",C_TANQUE,0,1.25f,1.25f,0.9f,0.12f,1,0,0,0,280,1,0,0,0,0},
  {"tanque_s2","Tanque S2","Dos toneladas de combustible.",C_TANQUE,0,1.25f,1.25f,1.8f,0.24f,2,0,0,0,480,3,0,0,0,0},
@@ -435,7 +435,7 @@ static void paso(Barco *b, double t, double h, V3 mando)
         int ab_ = 0; double cda = 0, zp = 0;
         z = 0; for (int i = u; i >= 0; i--) { const Pieza *p = PZ(v->h[i]), *l = lat(&v->h[i], 1); if (v->h[i].est & E_ABIERTO) { cda += p->extra; zp = z + p->alto; ab_ = 1; } if (v->h[i].est & E_LABIERTO && l) { cda += l->extra * v->h[i].nlat[1]; zp = fmax(zp, z + p->alto); ab_ = 1; } z += p->alto; }
         if (ab_) {
-            if (vm > 450 && qd > 6000) { /* rasgados */
+            if (vm > PARA_V && qd > PARA_Q) { /* rasgados */
                 for (int i = 0; i < v->n; i++) { const Pieza *l = lat(&v->h[i], 1); if (v->h[i].est & E_ABIERTO) v->h[i].est |= E_ROTO; if (v->h[i].est & E_LABIERTO && l && l->marcas & F_PARA) v->h[i].lat[1] = v->h[i].nlat[1] = 0; v->h[i].est &= ~(E_ABIERTO | E_LABIERTO); }
                 b->semi = 0; if (v->h[0].est & E_ROTO && v->n > 1) quitar_punta(b, EV_ROTURA); else evento(EV_ROTURA, b)->z = 1;
                 return;
