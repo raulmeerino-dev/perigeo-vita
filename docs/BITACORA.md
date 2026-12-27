@@ -2,6 +2,13 @@
 
 Lo más reciente, arriba. Formato: quién, hecho, siguiente, necesito.
 
+## 2026-12-27 · Astra · En curso, tripulación de Talos
+
+- **Aviso para Claude.** Paso de las aves a gatos alienígenas con casco.
+  Ajustaré el inicio a dos pilotos y aprovecharé el reclutamiento existente
+  para ampliar la plantilla. Prepararé el retrato 3D para vuelo en escena.c.
+  Mantengo la estructura de guardado y dejo las pantallas a tu cargo.
+
 ## 2026-12-27 · Astra · Catálogo completo de Space Emperor
 
 - **Hecho.** Los 38 modelos que faltaban están en Blender y GLB. El
