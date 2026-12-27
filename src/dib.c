@@ -25,6 +25,25 @@ static int uc(const char **s)
     *s = (const char *)p; return c;
 }
 static int hueco(int c) { return c < 256 ? c : c == 0x2013 ? 128 : c == 0x2026 ? 129 : c == 0x2192 ? 130 : c == 0x2190 ? 131 : 0; }
+static u32 *tono_v; static float (*tono_n)[2];
+static u32 mezcla32(u32 h, u32 a) { h = (h ^ a) * 0x9E3779B1u; return h ^ h >> 15; }
+static void compacta(Modelo *m)
+{
+    enum { NH = 8192 }; static u16 tn[NH], tc[NH]; memset(tn, 0, sizeof tn); memset(tc, 0, sizeof tc); static int may;
+    u32 *kn = malloc(m->nv * 4), *kc = malloc(m->nv * 8); m->vc = malloc(m->nv * 2); m->bajo = 1e9f;
+    for (int v = 0; v < m->nv; v++) {
+        u32 n, c; memcpy(&n, m->nor + v * 4, 4); memcpy(&c, m->alb + v * 4, 4); c &= 0xffffff; m->bajo = fminf(m->bajo, m->pos[v * 3 + 2]);
+        u32 h = mezcla32(7, n) % NH; while (tn[h] && kn[tn[h] - 1] != n) h = (h + 1) % NH;
+        if (!tn[h]) { kn[m->nn++] = n; tn[h] = m->nn; }
+        u32 a = tn[h] - 1; h = mezcla32(mezcla32(7, a), c) % NH; while (tc[h] && (kc[tc[h] * 2 - 2] != a || kc[tc[h] * 2 - 1] != c)) h = (h + 1) % NH;
+        if (!tc[h]) { kc[m->nc * 2] = a; kc[m->nc * 2 + 1] = c; tc[h] = ++m->nc; }
+        m->vc[v] = tc[h] - 1;
+    }
+    m->un = malloc(m->nn * 16); m->cn = malloc(m->nc * 2); m->ca = malloc(m->nc * 3);
+    for (int i = 0; i < m->nn; i++) { s8 q[4]; memcpy(q, kn + i, 4); for (int j = 0; j < 3; j++) m->un[i * 4 + j] = q[j] / 127.f; m->un[i * 4 + 3] = (u8)q[3]; }
+    for (int i = 0; i < m->nc; i++) { m->cn[i] = kc[i * 2]; memcpy(m->ca + i * 3, kc + i * 2 + 1, 3); }
+    free(kn); free(kc); if (m->nv > may) { may = m->nv; tono_v = realloc(tono_v, may * 4); tono_n = realloc(tono_n, may * 8); }
+}
 void dib_iniciar(void)
 {
     int n; u8 *d = plat_leer("fuente.bin", &n), *p = d;
@@ -37,7 +56,7 @@ void dib_iniciar(void)
         Modelo *m = &modelos[nmodelos++]; memcpy(m->id, p, 24); m->id[23] = 0; memcpy(&m->nv, p + 24, 4); memcpy(&m->ni, p + 28, 4); p += 32;
         m->pos = malloc(m->nv * 12); m->nor = malloc(m->nv * 4); m->alb = malloc(m->nv * 4); m->idx = plat_gpu(m->ni * 2);
         for (int v = 0; v < m->nv; v++, p += 20) { memcpy(m->pos + v * 3, p, 12); memcpy(m->nor + v * 4, p + 12, 4); memcpy(m->alb + v * 4, p + 16, 4); float *q = m->pos + v * 3; m->alto = fmaxf(m->alto, q[2]); m->radio = fmaxf(m->radio, hypotf(q[0], q[1])); }
-        memcpy(m->idx, p, m->ni * 2); p += (m->ni * 2 + 3) & ~3;
+        memcpy(m->idx, p, m->ni * 2); p += (m->ni * 2 + 3) & ~3; compacta(m);
     }
     free(d);
 }
@@ -52,27 +71,54 @@ Cam camara(V3 pos, V3 mira, V3 arriba, float fov, float ce, float le)
 }
 int proyecta(const Cam *c, V3 r, float *x, float *y) { double z = -dot(r, c->at); if (z < 1e-9 * (1 + len(r))) return 0; *x = ANCHO / 2 + dot(r, c->d) / z * c->f; *y = ALTO / 2 - dot(r, c->ar) / z * c->f; return 1; }
 
-void modelo_dib(int i, const M4 *w, const Cam *c, const Luz *l)
+void modelo_luz(const Modelo *m, const float *L, const float *H, const Luz *l, u32 *o)
 {
-    if (i < 0) return;
-    const Modelo *m = &modelos[i]; const float *W = w->m;
-    float cx = W[12], cy = W[13], cz = W[14], r = m->radio + m->alto + 1, z = -(cx * c->at.x + cy * c->at.y + cz * c->at.z), esc = sqrtf(W[0] * W[0] + W[1] * W[1] + W[2] * W[2]); r *= esc;
-    if (z < -r) return;
-    if (z > r) { float x = cx * c->d.x + cy * c->d.y + cz * c->d.z, y = cx * c->ar.x + cy * c->ar.y + cz * c->ar.z; if (fabsf(x) - r * 1.3f > z * ANCHO / 2 / c->f || fabsf(y) - r * 1.2f > z * ALTO / 2 / c->f || r * c->f / z < 1.0f) return; }
-    VC *v = plat_cuadro(m->nv * sizeof(VC)); if (!v) return;
-    float sx = l->sol.x, sy = l->sol.y, sz = l->sol.z, L[3] = {(sx * W[0] + sy * W[1] + sz * W[2]) / esc, (sx * W[4] + sy * W[5] + sz * W[6]) / esc, (sx * W[8] + sy * W[9] + sz * W[10]) / esc};
-    /* brillo: medio vector con la vista, constante para toda la pieza */
-    float H[3] = {sx + c->at.x, sy + c->at.y, sz + c->at.z}, hl = 1 / sqrtf(H[0] * H[0] + H[1] * H[1] + H[2] * H[2] + 1e-6f), Hm[3] = {(H[0] * W[0] + H[1] * W[1] + H[2] * W[2]) * hl / esc, (H[0] * W[4] + H[1] * W[5] + H[2] * W[6]) * hl / esc, (H[0] * W[8] + H[1] * W[9] + H[2] * W[10]) * hl / esc};
-    float am = l->amb, lu = l->luz, k = 1 - l->niebla, n0 = l->nc[0] * l->niebla * 255, n1 = l->nc[1] * l->niebla * 255, n2 = l->nc[2] * l->niebla * 255, em = l->emite * 255; const float g = 1 / 127.f;
-    for (int j = 0; j < m->nv; j++) {
-        const float *p = m->pos + j * 3; const s8 *n = m->nor + j * 4; const u8 *a = m->alb + j * 4; float d = (n[0] * L[0] + n[1] * L[1] + n[2] * L[2]) * g, e = 0;
-        float s = (n[0] * Hm[0] + n[1] * Hm[1] + n[2] * Hm[2]) * g; if (d > 0 && s > 0.75f) { s = (s - 0.75f) * 4; s *= s; e = s * s * (u8)n[3] * lu * 0.8f; }
-        float q = am * (0.82f + 0.18f * n[2] * g) + (d > 0 ? d * lu : 0); q *= k;
-        float R = a[0] * q + e + n0 + em, G = a[1] * q + e + n1 + em * 0.3f, B = a[2] * q + e + n2 + em * 0.08f;
-        v[j].x = p[0]; v[j].y = p[1]; v[j].z = p[2]; v[j].c = (u32)(R > 255 ? 255 : R) | (u32)(G > 255 ? 255 : G) << 8 | (u32)(B > 255 ? 255 : B) << 16 | 0xff000000u;
+    float am = l->amb, w = l->calido, k = 1 - l->niebla, lu = l->luz * k, l1 = lu * (1 - .36f * w), l2 = lu * (1 - .62f * w), em = l->emite * 255, n0 = l->nc[0] * l->niebla * 255 + em, n1 = l->nc[1] * l->niebla * 255 + em * .3f, n2 = l->nc[2] * l->niebla * 255 + em * .08f; am *= k;
+    for (int i = 0; i < m->nn; i++) { /* luz y brillo de cada normal */
+        const float *n = m->un + i * 4; float d = n[0] * L[0] + n[1] * L[1] + n[2] * L[2], s = n[0] * H[0] + n[1] * H[1] + n[2] * H[2], e = 0;
+        if (d < 0) d = 0; else if (s > .75f) { s = (s - .75f) * 4; s *= s; e = s * s * n[3] * lu * .8f; }
+        tono_n[i][0] = d; tono_n[i][1] = e;
     }
-    M4 t = m4mul(*w, c->vp); plat_color(&t, v, m->idx, m->ni);
+    for (int i = 0; i < m->nc; i++) {
+        const float *t = tono_n[m->cn[i]]; const u8 *a = m->ca + i * 3; float q = am * (.82f + .18f * m->un[m->cn[i] * 4 + 2]), d = t[0], e = t[1];
+        float R = a[0] * (q + d * lu) + e + n0, G = a[1] * (q + d * l1) + e + n1, B = a[2] * (q + d * l2) + e + n2;
+        o[i] = (u32)(R > 255 ? 255 : R) | (u32)(G > 255 ? 255 : G) << 8 | (u32)(B > 255 ? 255 : B) << 16 | 0xff000000u;
+    }
 }
+/* Dirección del sol y vector medio en ejes de la matriz (con escala uniforme). */
+static void ejes_luz(const float *W, const Cam *c, const Luz *l, float *L, float *H)
+{
+    float e = 1 / (W[0] * W[0] + W[1] * W[1] + W[2] * W[2]); e = sqrtf(e); float s[3] = {l->sol.x, l->sol.y, l->sol.z}, h[3] = {s[0] + c->at.x, s[1] + c->at.y, s[2] + c->at.z}, k = e / sqrtf(h[0] * h[0] + h[1] * h[1] + h[2] * h[2] + 1e-6f);
+    for (int i = 0; i < 3; i++) { L[i] = (s[0] * W[i * 4] + s[1] * W[i * 4 + 1] + s[2] * W[i * 4 + 2]) * e; H[i] = (h[0] * W[i * 4] + h[1] * W[i * 4 + 1] + h[2] * W[i * 4 + 2]) * k; }
+}
+int cam_ve(const Cam *c, float cx, float cy, float cz, float r, float min)
+{
+    if (c->f <= 0) return 1; /* miniaturas */
+    float z = -(cx * c->at.x + cy * c->at.y + cz * c->at.z); if (z < -r) return 0; if (z <= r) return 1;
+    float x = cx * c->d.x + cy * c->d.y + cz * c->d.z, y = cx * c->ar.x + cy * c->ar.y + cz * c->ar.z;
+    return (fabsf(x) - r * 1.4f) * c->f <= z * (ANCHO / 2) && (fabsf(y) - r * 1.2f) * c->f <= z * (ALTO / 2) && r * c->f >= min * z;
+}
+typedef struct { short m; float c, s, x, y, z, e, a; } PL;
+static PL pl[512]; static int npl;
+void lote_pieza(int m, float an, float x, float y, float z, float e, float a) { if (m < 0 || m >= nmodelos || npl == LEN(pl)) return; PL q = {m, an ? cosf(an) : 1, an ? sinf(an) : 0, x, y, z, e, a}; pl[npl++] = q; }
+void lote_dib(const M4 *w, const Cam *c, const Luz *l)
+{
+    const float *W = w->m; float L[3], H[3], esc = sqrtf(W[0] * W[0] + W[1] * W[1] + W[2] * W[2]); ejes_luz(W, c, l, L, H); M4 t = m4mul(*w, c->vp); int n = 0;
+    for (int i = 0; i < npl; i++) { const PL *p = &pl[i]; const Modelo *m = &modelos[p->m]; float z = p->z + (m->alto + m->bajo) / 2, r = m->radio + (m->alto - m->bajo) / 2; if (cam_ve(c, p->x * W[0] + p->y * W[4] + z * W[8] + W[12], p->x * W[1] + p->y * W[5] + z * W[9] + W[13], p->x * W[2] + p->y * W[6] + z * W[10] + W[14], r * esc, 1.3f)) pl[n++] = *p; }
+    for (int i = 0; i < n;) {
+        int nv = 0, ni = 0, j = i; for (; j < n && nv + modelos[pl[j].m].nv < 65536; j++) { nv += modelos[pl[j].m].nv; ni += modelos[pl[j].m].ni; }
+        VC *v = plat_cuadro(nv * sizeof(VC)); u16 *x = plat_cuadro(ni * 2); if (!v || !x) break;
+        for (int b = 0, q = 0; i < j; i++) {
+            const PL *p = &pl[i]; const Modelo *m = &modelos[p->m]; Luz k = *l; k.emite = p->e; k.amb += p->a; float C = p->c, S = p->s, l1[3] = {L[0] * C + L[1] * S, L[1] * C - L[0] * S, L[2]}, h1[3] = {H[0] * C + H[1] * S, H[1] * C - H[0] * S, H[2]}; modelo_luz(m, l1, h1, &k, tono_v);
+            const float *o = m->pos; const u16 *vc = m->vc; VC *d = v + b; for (int a = 0; a < m->nv; a++, o += 3) { VC z = {o[0] * C - o[1] * S + p->x, o[0] * S + o[1] * C + p->y, o[2] + p->z, tono_v[vc[a]]}; d[a] = z; }
+            for (int a = 0; a < m->ni; a++) x[q + a] = m->idx[a] + b;
+            q += m->ni; b += m->nv;
+        }
+        plat_color(&t, v, x, ni);
+    }
+    npl = 0;
+}
+void modelo_dib(int i, const M4 *w, const Cam *c, const Luz *l) { if (i < 0) return; lote_pieza(i, 0, 0, 0, 0, l->emite, 0); lote_dib(w, c, l); }
 
 /* --- 2D --- */
 #define LOTE 1536
