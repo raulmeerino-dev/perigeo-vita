@@ -76,7 +76,7 @@ static void esfera(const Cam *cam, int c, V3 P, double t, int m, int tex, double
         memcpy(ix + n, esfi[m] + i, 12); n += 6; }
     plat_tex(&mv, esf[m], ix, n, tex, tinte);
 }
-static void nubes(const Cam *cam, V3 P, double t, float k, u32 rgb) { double h = len(P) / cuerpos[BRISA].radio; if (k > .01f) esfera(cam, BRISA, P, t, 1, tnubes, 1 + .006 * (1 - suave(1.06f, 1.16f, (float)h)), /* de lejos, a ras: así no asoman por el borde */ (rgb & 0xffffff) | (u32)(k * 255) << 24); }
+static void nubes(const Cam *cam, V3 P, double t, float k, u32 rgb) { double h = len(P) / cuerpos[BRISA].radio; if (k > .01f) esfera(cam, BRISA, P, t, pref.grafica!=1, tnubes, 1 + .006 * (1 - suave(1.06f, 1.16f, (float)h)), /* de lejos, a ras: así no asoman por el borde */ (rgb & 0xffffff) | (u32)(k * 255) << 24); }
 static void planeta(const Cam *cam, int c, V3 P, double t, V3 sol, int fino, float k)
 {
     const Cuerpo *b = &cuerpos[c]; double D = len(P), R = b->radio; if (dot(P, cam->at) > R * 1.1) return;

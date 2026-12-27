@@ -26,6 +26,8 @@ exterior exterior
 campana campana
 escena escena base vuelo cuerpos sol transicion planetas mapa actitud carga mini piezas
 escena_mov escena movimiento
+escena_fluido escena movimiento fluido
+escena_detalle escena movimiento detalle
 hangar hangar
 menus menus flujo
 menus_azar menus azar 15000

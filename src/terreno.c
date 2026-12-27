@@ -1,4 +1,5 @@
 #include "terreno.h"
+#include "juego.h"
 
 /* --- luz del sol según su altura --- */
 enum { NSOL = 512 };
@@ -80,7 +81,8 @@ void aire_dib(const Cam *k, int c, V3 P, V3 sol, float disco, int fino)
 /* --- terreno ---
    Árbol por cara de un cubo. Las raíces de todos los cuerpos son fijas: siempre hay algo que dibujar. */
 enum { TN = 17, TB = 4 * (TN - 1), TV = TN * TN + TB, NTROZOS = 230, NPED = 48 };
-enum { MAX_TROZOS = 30, MAX_GRANO = 10 };
+enum { MAX_GRANO = 12 };
+static int presupuesto(void) { return pref.grafica==1?21:pref.grafica==2?36:30; }
 #define PX_CELDA 50.f
 #define PX_ERROR 3.5f
 typedef struct {
@@ -201,7 +203,7 @@ static void trozo_luz(Trozo *t, const Ter *T)
     t->luz = 1; t->alfa = T->alfa; t->elc = el0; t->tau = T->atm ? tau_en(T, len(O)) : 0;
 }
 /* Menos detalle si no cabe; con un suelo, porque cuando faltan trozos por crear la lista no encoge y no hay que hundirlo. */
-static void ajusta(Ter *T, float *esc) { for (int i = 0; i < 12 && nlista > MAX_TROZOS && *esc > .15f; i++) { T->esc = *esc *= .9f; recorre(T); } }
+static void ajusta(Ter *T, float *esc) { for (int i = 0; i < 12 && nlista > presupuesto() && *esc > .15f; i++) { T->esc = *esc *= .9f; recorre(T); } }
 void terreno_dib(const Cam *k, int c, V3 pos, double t, V3 sol, int precarga, float opaco)
 {
     static Ter T; static int antes = -1; static V3 cam0; static float esc = 1; static int urg; if (!hay_terreno(c)) return;
@@ -222,12 +224,23 @@ void terreno_dib(const Cam *k, int c, V3 pos, double t, V3 sol, int precarga, fl
     if (opaco <= 0) return;
     ajusta(&T, &esc);
     if (T.atm) {
-        float fu = fuerza(c), be[3], md; betas(c, be); T.s0 = 15000;
+        float md; T.s0 = 15000;
+        /* La tabla óptica y la densidad de cada cota solo dependen del astro. */
+        static int tabla=-1;
+        static float dens[256];
+        if (tabla!=c) {
+            tabla=c;
+            float fu=fuerza(c),be[3]; betas(c,be);
+            for (int i=0;i<256;i++) dens[i]=expf(-(s8)i*64/(float)b->escala);
+            for (int i=0;i<258;i++) {
+                float u=fminf(i/256.f,.985f);
+                color_bruma(be,bruma(1.5f*u/(1-u))*fu,T.E[i]);
+            }
+        }
         for (int i = 0; i <= NTAU; i++) { double u = fmin((double)i / NTAU, .97), s = u * T.s0 / (1 - u) + 1, Dc = fmax(D, R + 2), ct = clampd((Dc * Dc + s * s - R * R) / (2 * Dc * s), -1, 1); T.tau[i] = rayo(c, Dc, acos(ct), s, &md); if (i && T.tau[i] < T.tau[i - 1]) T.tau[i] = T.tau[i - 1]; }
-        T.tau[NTAU + 1] = T.tau[NTAU]; float a = fmaxf(T.alt, 0) / b->escala, m0;
-        for (int i = 0; i < 256; i++) { float x = (s8)i * 64 / (float)b->escala, dd = x - a; T.G[i] = fabsf(dd) < 1e-3f ? expf(-a) : (expf(-a) - expf(-x)) / dd; }
+        T.tau[NTAU + 1] = T.tau[NTAU]; float a = fmaxf(T.alt, 0) / b->escala, m0, da=expf(-a);
+        for (int i = 0; i < 256; i++) { float x = (s8)i * 64 / (float)b->escala, dd = x - a; T.G[i] = fabsf(dd) < 1e-3f ? da : (da-dens[i]) / dd; }
         m0 = 1 / T.G[0]; for (int i = 0; i < 256; i++) T.G[i] *= m0;
-        for (int i = 0; i < 258; i++) { float u = fminf(i / 256.f, .985f), q = bruma(1.5f * u / (1 - u)) * fu; color_bruma(be, q, T.E[i]); }
     }
     /* luz: primero lo nuevo o muy cambiado; del resto, unos pocos por cuadro */
     float di[NTROZOS]; int cupo = precarga ? 60 : 6;
@@ -238,12 +251,12 @@ void terreno_dib(const Cam *k, int c, V3 pos, double t, V3 sol, int precarga, fl
         ni = (TN - 1) * (TN - 1) * 6; for (int i = 1; i < nlista; i++) for (int j = i; j > 0 && len(sub(tz[lista[j]].centro, T.cam)) < len(sub(tz[lista[j - 1]].centro, T.cam)); j--) { short a = lista[j]; lista[j] = lista[j - 1]; lista[j - 1] = a; } }
     for (int i = 0; i < nlista; i++) { Trozo *q = &tz[lista[i]]; V3 p = sub(q->centro, T.cam); M4 m = T.rot; m.m[12] = p.x * m.m[0] + p.y * m.m[4]; m.m[13] = p.x * m.m[1] + p.y * m.m[5]; m.m[14] = p.z; m = m4mul(m, k->vp); plat_color(&m, q->v, tidx, ni); }
     /* grano sobre lo más cercano; a ras de suelo se acorta porque de lado centellea */
-    float alc = clampf((float)(T.alt - suelo(c, T.n)) * 22, 420, 4200); short ce[MAX_GRANO]; float cd[MAX_GRANO]; int n = 0;
-    for (int i = 0; i < nlista && opaco >= 1; i++) { Trozo *q = &tz[lista[i]]; if (c == BRISA && q->hmax <= 0) continue; float d = fmaxf(0, len(sub(q->centro, T.cam)) - q->radio); if (d > alc || (n == MAX_GRANO && d >= cd[n - 1])) continue; int j = n < MAX_GRANO ? n++ : n - 1; while (j > 0 && cd[j - 1] > d) { cd[j] = cd[j - 1]; ce[j] = ce[j - 1]; j--; } cd[j] = d; ce[j] = lista[i]; }
+    float alc = clampf((float)(T.alt - suelo(c, T.n)) * 22, 420, 4200); int grano=pref.grafica==1?3:pref.grafica==2?12:10; short ce[MAX_GRANO]; float cd[MAX_GRANO]; int n = 0;
+    for (int i = 0; i < nlista && opaco >= 1; i++) { Trozo *q = &tz[lista[i]]; if (c == BRISA && q->hmax <= 0) continue; float d = fmaxf(0, len(sub(q->centro, T.cam)) - q->radio); if (d > alc || (n == grano && d >= cd[n - 1])) continue; int j = n < grano ? n++ : n - 1; while (j > 0 && cd[j - 1] > d) { cd[j] = cd[j - 1]; ce[j] = ce[j - 1]; j--; } cd[j] = d; ce[j] = lista[i]; }
     plat_estado(1, 0, 0);
     for (int i = 0; i < n; i++) { Trozo *q = &tz[ce[i]]; float a = 1 - suave(alc * .2f, alc, cd[i]); if (a < .03f) continue;
         const Sol1 *z = sol_en(c, dot(q->up, T.sol)); float l = fmaxf(dot(q->up, T.sol), 0); V3 p = mul(sub(q->centro, T.cam), .9995); M4 m = m4escala(T.rot, .9995f); m.m[12] = p.x * r.m[0] + p.y * r.m[4]; m.m[13] = p.x * r.m[1] + p.y * r.m[5]; m.m[14] = p.z; m = m4mul(m, k->vp);
         plat_tex(&m, q->w, tidx, (TN - 1) * (TN - 1) * 6, tgrano, rgbaf((z->a[0] + z->s[0] * l) * .75f, (z->a[1] + z->s[1] * l) * .75f, (z->a[2] + z->s[2] * l) * .75f, a * .42f)); }
     plat_estado(1, 1, 0);
-    terreno_dibujados = nlista; esc = fminf(1.8f, esc * (nlista < MAX_TROZOS / 2 ? 1.05f : nlista < MAX_TROZOS - 8 ? 1.012f : 1));
+    terreno_dibujados = nlista; esc = fminf(1.8f, esc * (nlista < presupuesto() / 2 ? 1.05f : nlista < presupuesto() - 8 ? 1.012f : 1));
 }

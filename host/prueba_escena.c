@@ -140,6 +140,8 @@ int main(int argc, char **argv)
 {
     static const struct { const char *n; void (*f)(void); } gr[] = {{"base", g_base}, {"vuelo", g_vuelo}, {"cuerpos", g_cuerpos}, {"sol", g_sol}, {"transicion", g_transicion}, {"planetas", g_planetas}, {"mapa", g_mapa}, {"actitud", g_actitud}, {"carga", g_carga}, {"mini", g_mini}, {"piezas", g_piezas}, {"movimiento", g_movimiento}};
     mkdir("build", 0777); mkdir("build/shots", 0777); double a = ms(); juego_iniciar(); printf("arranque %.0f ms\n", ms() - a); planos_base();
+    if (argc>2 && !strcmp(argv[2],"fluido")) pref.grafica=1;
+    if (argc>2 && !strcmp(argv[2],"detalle")) pref.grafica=2;
     for (int i = 0; i < LEN(gr); i++) { int si = argc < 2; for (int k = 1; k < argc; k++) si |= !strcmp(argv[k], gr[i].n); if (si) { printf("[%s]\n", gr[i].n); gr[i].f(); } }
     printf("máximo: %ld triángulos, %d dibujos, %lu KB por cuadro; fallos: %d\n", max_tri, max_dib, host_cua_max / 1024, fallos); return fallos > 0;
 }

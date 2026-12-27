@@ -6,7 +6,7 @@
 #include "dib.h"
 #include "escena.h"
 #define NOMBRE_JUEGO "SPACE EMPEROR"
-typedef struct { u8 camara, tacto, mando, zona, invertir, cabeceo, detalle, ocultar; } Preferencias;
+typedef struct { u8 camara, tacto, mando, zona, invertir, cabeceo, detalle, ocultar, grafica; } Preferencias;
 typedef struct { float x,y,dx,dy; int tap; } Gesto;
 extern Preferencias pref;
 extern Gesto gesto;

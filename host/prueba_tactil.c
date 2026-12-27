@@ -39,6 +39,9 @@ int main(void)
     toca(904,135); foto("ajustes"); assert(pref.camara == 110);
     pref.camara = 30; ajustes_leer(); assert(pref.camara == 110);
     pulsa(B_TRI); assert(pref.camara == 100);
+    toca(902,433); assert(pref.grafica==1); foto("graficos");
+    pref.grafica=0; ajustes_leer(); assert(pref.grafica==1);
+    toca(902,433); assert(pref.grafica==2); pulsa(B_TRI); assert(!pref.grafica);
     pa.hangar = 1; pa.actual = pa.planos[0]; int piezas0 = pa.actual.n; ir_a(PT_HANGAR); cuadros(18);
     dedo(450,240); dedo(535,310); suelta(); assert(pa.actual.n == piezas0);
     toca(820,485); cuadros(18); assert(en_vuelo);
