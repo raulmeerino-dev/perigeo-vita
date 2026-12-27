@@ -242,6 +242,12 @@ def para_abierto():
 
 
 def plataforma():
+    # La física sitúa la base del vehículo a 1,20 m sobre el terreno.
+    caja(0,0,-.83,26,26,2.38,META)
+    caja(0,0,.382,24,24,.05,GRAF)
+    radial(4,9,.423,5.5,.34,.04,ORO)
+    radial(8,10.6,.426,.42,2.75,.05,CREMA,pi/8)
+    inicio=len(vertices)
     perfil(24,[(-.61,4.91,GRAF),(-.32,4.91,META),(-.08,4.70,SOMBRA),(-.02,4.70,GRAF),
                (-.02,3.77,CREMA),(-.02,3.66,GRAF),(-.02,2.09,ORO),(-.02,1.94,META),
                (-.02,1.27,NEG),(0,1.16,NEG)])
@@ -250,9 +256,10 @@ def plataforma():
     radial(8,4.92,-.233,.023,.47,.108,REF,pi/8)
     for k in (-1,1):
         caja(k*2.85,0,0,.094,3.85,.025,CREMA)
-        caja(k*1.12,0,.142,.368,.747,.327,GRAF)
-        caja(k*1.12,0,.321,.37,.756,.072,ROJO)
-    # Pórtico a popa (+Y), hueco de seguridad de 1.65 m en torno al eje.
+        caja(k*3.86,0,.142,.368,.747,.327,GRAF)
+        caja(k*3.86,0,.321,.37,.756,.072,ROJO)
+    torre=len(vertices)
+    # Pórtico a popa (+Y), reservado el hueco para los laterales pesados.
     for x in [-.82,.82]:
         for y in [2.77,3.91]:
             caja(x,y,5.045,.176,.176,10.11,META)
@@ -274,6 +281,9 @@ def plataforma():
     caja(0,3.34,10.649,1.98,1.55,.215,ROJO)
     eje((-.52,3.28,10.73),(-.52,3.28,12.531),.065,SOMBRA)
     eje((-.52,3.28,12.49),(-.52,3.28,12.69),.096,TELA)
+    for i in range(inicio,len(vertices)):
+        x,y,z=vertices[i]
+        vertices[i]=(x,y+1.86,1.166+z*1.49) if i>=torre else (x,y,z+1.166)
 
 
 def lineal(hexadecimal):
