@@ -28,21 +28,26 @@ void barra_agencia(const char *ti)
     x -= texto(T_NOR, x, 9, CREMA_, DER, "Fama %d", pa.fama) + 24; x -= texto(T_NOR, x, 9, TURQ_, DER, "Ciencia %.1f", pa.ciencia) + 24;
     double f = fabs(pa.fondos); int e = f >= 1e12 ? 2 : f >= 1e8; dinero(a, sizeof a, pa.fondos / (e == 2 ? 1e12 : e ? 1e6 : 1)); texto(T_NOR, x, 9, pa.fondos < 0 ? ROJO_ : ORO_, DER, "Fondos %s%s", a, e == 2 ? " bill." : e ? " M" : "");
 }
-void pie(const char *s) { rect(0, ALTO - 30, ANCHO, 30, PANEL); texto(T_PEQ, 16, ALTO - 26, GRIS_, IZQ, "%s", s); }
+void pie(const char *s) { pie_activo(s); rect(0, ALTO - 30, ANCHO, 30, PANEL); texto(T_PEQ, 16, ALTO - 26, GRIS_, IZQ, "%s", s); }
 void opcion(float x, float y, float w, const char *s, int sel, int ac) { rect(x, y, w, 36, sel ? CORAL_ : 0xb032211au); texto(T_NOR, x + 14, y + 5, sel ? 0xff1a1008u : ac ? CREMA_ : 0xff7a6c60u, IZQ, "%s", s); }
 int menu_mover(int s, int n) { if (n < 1) return 0; int a = s; if (en.rep & B_ABA) s = (s + 1) % n; if (en.rep & B_ARR) s = (s + n - 1) % n; if (s != a) sonido(SO_MOVER); return s; }
 int tocado(float x, float y, float w, float h) { return en.toque_nuevo && en.tx >= x && en.tx < x + w && en.ty >= y && en.ty < y + h; }
 
-void juego_iniciar(void) { mundo_iniciar(); dib_iniciar(); escena_iniciar(); partida_nueva(0); pa.vuelos = 0; }
+void juego_iniciar(void) { ajustes_leer(); mundo_iniciar(); dib_iniciar(); escena_iniciar(); partida_nueva(0); pa.vuelos = 0; }
 void juego_cuadro(float dt)
 {
     reloj += dt; for (int i = 0; i < 4; i++) av[i].t -= dt;
+    Entrada original = en;
+    gesto_leer(sigue >= 0 || pantalla_nueva);
+    en.rx *= pref.camara * .01f;
+    en.ry *= pref.camara * .01f * (pref.invertir ? -1 : 1);
     if (sigue >= 0) { fundido += dt * 5; en.nue = en.rep = 0; en.toque_nuevo = 0; if (fundido >= 1) { pantalla_antes = pantalla; pantalla = sigue; sigue = -1; fundido = 1; pantalla_nueva = 1; if (pantalla == PT_HANGAR) hangar_entrar(); } } else fundido = fmaxf(0, fundido - dt * 3.5f);
     audio_musica(pantalla == PT_VUELO ? 2 : 1); if (pantalla != PT_VUELO) audio_vuelo(0, 1, 0, 0);
     switch (pantalla) {
     case PT_TITULO: titulo_cuadro(dt); break; case PT_BASE: base_cuadro(dt); break; case PT_HANGAR: hangar_cuadro(dt); break; case PT_INVESTIGA: investiga_cuadro(dt); break; case PT_CONTRATOS: contratos_cuadro(dt); break;
     case PT_SEGUIMIENTO: seguimiento_cuadro(dt); break; case PT_VUELO: vuelo_cuadro(dt); break; case PT_INFORME: informe_cuadro(dt); break; default: controles_cuadro(dt); }
     pantalla_nueva = 0;
+    en = original;
     if (pantalla != PT_VUELO) avisos_dib(52);
     if (fundido > 0) rect(0, 0, ANCHO, ALTO, conalfa(0xff000000u, fundido));
     d2_fin();

@@ -378,6 +378,7 @@ static int proy(const Cam *c, float z, float *x, float *y) { return proyecta(c, 
 static float medio_ancho(const Cam *c, float z, float r) { return r * c->f / fmax(len(sub(v3(0, 0, z), c->pos)), .5); }
 static void encuadra(float dt)
 {
+    if (origen(284,80,400,360)) { giro -= gesto.dx; alza -= gesto.dy; }
     giro = fmodf(giro + en.rx * dt * 2.4f, 2 * M_PI); alza = clampf(alza + en.ry * dt * 1.2f, -.05f, 1.2f); if (en.toque > 1) zf = clampf(zf - en.pellizco * .004f, .35f, 1.8f);
     float al = P->n ? cu.hi - cu.lo : 3, an = P->n ? cu.ancho : 1.3f, d = fmaxf(fmaxf(al * 1.85f + an * .5f, an * 2.2f + 1), 5), z = P->n ? (cu.lo + cu.hi) / 2 : 1.2f;
     if (zoom && P->n) { const Pieza *p = PZ(sel); z = hueco_z(&cu.v, sel) + p->alto / 2; d = fmaxf(p->alto * (zoom == 1 ? 4.6f : 2.6f), p->db * (zoom == 1 ? 5.2f : 2.9f)) + p->db; }
@@ -468,7 +469,7 @@ static void construir_cuadro(float dt)
     z = elegida(); int lat = z >= 0 && piezas[z].lado;
     if (v && P->n) { int s = sel + v; if (s >= 0 && s < P->n) { sel = s; sonido(SO_MOVER); } }
     if (P->n && z >= 0) { int *q = lat ? &sim : &donde, n = lat ? LEN(simetrias) : 4; float w = lat ? 44 : 84; if (h && *q + h >= 0 && *q + h < n) { *q += h; sonido(SO_MOVER); } for (int k = 0; k < n; k++) if (tocado(MEDIO - n * w / 2 + k * w, 470, w, 36)) { *q = k; sonido(SO_MOVER); } }
-    if (tocado(284, 80, 400, 360)) { Cam c = ojo(); float x, y0, y1; for (int i = 0; i < P->n; i++) { float b = hueco_z(&cu.v, i); if (proy(&c, b, &x, &y0) && proy(&c, b + PZ(i)->alto, &x, &y1) && en.ty <= y0 && en.ty > y1) { sel = i; sonido(SO_MOVER); } } }
+    if (toque_breve(284, 80, 400, 360)) { Cam c = ojo(); float x, y0, y1; for (int i = 0; i < P->n; i++) { float b = hueco_z(&cu.v, i); if (proy(&c, b, &x, &y0) && proy(&c, b + PZ(i)->alto, &x, &y1) && gesto.y <= y0 && gesto.y > y1) { sel = i; sonido(SO_MOVER); } } }
     if (tocado(DER_X, ABAJO - 48, DER_W, 48)) en.nue |= B_START;
     else if (tocado(DER_X, ARRIBA, DER_W, 28)) op_hacer(OP_REF, 1);
     if (en.nue & B_START) lanza();

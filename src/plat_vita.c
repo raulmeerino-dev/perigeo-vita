@@ -203,7 +203,6 @@ int plat_cargar(const char *nombre, void *d, int n)
 }
 
 /* --- entrada --- */
-static float eje(u8 v) { float x = (v - 127.5f) / 127.5f; return fabsf(x) < 0.18f ? 0 : (x - (x > 0 ? 0.18f : -0.18f)) / 0.82f; }
 static void leer_entrada(float dt, int olvida)
 {
     static const u32 t[12] = {SCE_CTRL_CROSS, SCE_CTRL_CIRCLE, SCE_CTRL_SQUARE, SCE_CTRL_TRIANGLE, SCE_CTRL_UP, SCE_CTRL_DOWN,
@@ -217,7 +216,7 @@ static void leer_entrada(float dt, int olvida)
     en.rep = en.nue = b & ~en.pul;
     if (b != en.pul || !b) espera = 0.38f; else if ((espera -= dt) <= 0) { en.rep = b; espera += 0.085f; }
     en.pul = b;
-    en.lx = eje(c.lx); en.ly = eje(c.ly); en.rx = eje(c.rx); en.ry = eje(c.ry);
+    en.lx = eje_vita(c.lx); en.ly = eje_vita(c.ly); en.rx = eje_vita(c.rx); en.ry = eje_vita(c.ry);
     SceTouchData d; memset(&d, 0, sizeof d);
     int k = sceTouchPeek(SCE_TOUCH_PORT_FRONT, &d, 1) < 0 ? 0 : (int)d.reportNum, j = 0;
     en.toque_nuevo = k == 1 && en.toque == 0 && !olvida; en.pellizco = 0;

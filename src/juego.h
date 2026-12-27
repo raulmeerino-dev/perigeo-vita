@@ -6,6 +6,17 @@
 #include "dib.h"
 #include "escena.h"
 #define NOMBRE_JUEGO "SPACE EMPEROR"
+typedef struct { u8 camara, tacto, mando, zona, invertir, cabeceo, detalle, ocultar; } Preferencias;
+typedef struct { float x,y,dx,dy; int tap; } Gesto;
+extern Preferencias pref;
+extern Gesto gesto;
+void ajustes_leer(void);
+void ajustes_panel(void);
+float eje_vita(u8 valor);
+void gesto_leer(int bloqueado);
+void pie_activo(const char *s);
+int origen(float x,float y,float w,float h);
+int toque_breve(float x,float y,float w,float h);
 enum { PT_TITULO, PT_BASE, PT_HANGAR, PT_INVESTIGA, PT_CONTRATOS, PT_SEGUIMIENTO, PT_VUELO, PT_INFORME, PT_CONTROLES };
 void ir_a(int pantalla);             /* cambia al acabar el cuadro, con fundido */
 extern int pantalla_antes;           /* de dónde venimos */
