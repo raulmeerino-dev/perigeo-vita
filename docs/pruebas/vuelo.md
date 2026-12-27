@@ -10,6 +10,17 @@ Ejecutar `python3 tools/referencia_vuelo.py`. Verifica un integrador de referenc
 independiente. La opción `--json` imprime los valores esperados y `--comparar motor.json`
 acepta la salida equivalente de un ensayo del motor. El script no ejecuta la Vita.
 
+```sh
+mkdir -p build
+cc -O2 host/prueba_referencia.c src/mundo.c src/nave.c -lm -o build/referencia
+build/referencia > build/motor.json
+python3 tools/referencia_vuelo.py --comparar build/motor.json
+```
+
+Para comprobar la estimación de etapas del motor se usa una Garza con S1 y
+Yunque (3270 kg, 1000 kg de combustible, 215 kN y 312 s en vacío). El ejemplo
+de 30 kN de la tabla es un segundo control del integrador de referencia.
+
 | Ensayo | Condición de aceptación propuesta |
 |---|---|
 | Circular inclinada | A 80 km, posición (480000, 0, 0) m y velocidad (0, 0,8 v, 0,6 v) con v = 1808,314132 m/s. Tras 1667,812519 s debe volver al inicio. Comprobar el plano en tres dimensiones. |

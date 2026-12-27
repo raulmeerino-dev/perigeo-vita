@@ -84,8 +84,8 @@ def referencias():
         "elipse_65_210km_periapsis_m_s": math.sqrt(MU*(2/rp-1/a)),
         "elipse_65_210km_apoapsis_m_s": math.sqrt(MU*(2/ra-1/a)),
         "elipse_65_210km_medio_periodo_s": math.pi*math.sqrt(a**3/MU),
-        "vacio_2400_1800kg_300s_delta_v_m_s": 300*G0*math.log(2400/1800),
-        "vacio_30kN_600kg_300s_duracion_s": 600*300*G0/30_000,
+        "yunque_delta_v_m_s": 312*G0*math.log(3270/2270),
+        "yunque_duracion_s": 1000*312*G0/215_000,
         "separacion_900kg_m_s": 1700+2*300/1200,
         "separacion_300kg_m_s": 1700-2*900/1200,
     }
