@@ -476,8 +476,8 @@ void informe_cuadro(float dt)
 
 /* --- controles --- */
 typedef struct { const char *b, *s; } Tecla;
-static const Tecla t_vuelo[] = {{"{A}", "Cabeceo y guiñada"}, {"{<} {>}", "Alabeo: girar sobre el eje"}, {"{R}", "Más potencia. Dos veces: toda"}, {"{L}", "Menos potencia. Dos veces: corta"}, {"{X}", "Siguiente etapa"}, {"{C}", "Mantener el rumbo (SAS). Con {^} {v}: elegirlo"}, {"{O}", "Acciones: ciencia, patas, paneles…"}, {"{T}", "Mapa"}, {"{^} {v}", "Velocidad del tiempo"}, {"{B}", "Girar la cámara"}, {"{E}", "Zoom de la cámara"}, {"{S}", "Pausa"}};
-static const Tecla t_mapa[] = {{"{C}", "Crear o cambiar una maniobra"}, {"{X}", "Avanzar el tiempo hasta un punto"}, {"{^} {v}", "Velocidad del tiempo"}, {"{L} {R}", "Cambiar lo que hay en el centro"}, {"{A}", "Acercar y alejar"}, {"{B}", "Girar el mapa"}, {"{T}", "Volver a la nave"}, {"{S}", "Pausa"}};
+static const Tecla t_vuelo[] = {{"{A}", "Cabeceo y guiñada"}, {"{<} {>}", "Alabeo: girar sobre el eje"}, {"{R}", "Más potencia. Dos veces: toda"}, {"{L}", "Menos potencia. Dos veces: corta"}, {"{X}", "Siguiente etapa"}, {"{C}", "SAS. Mantén y elige con {A}. {L} objetivo, {R} referencia"}, {"{O}", "Acciones: ciencia, patas, paneles…"}, {"{T}", "Mapa"}, {"{^} {v}", "Velocidad del tiempo"}, {"{B}", "Girar la cámara"}, {"{E}", "Zoom de la cámara"}, {"{S}", "Pausa"}};
+static const Tecla t_mapa[] = {{"{C}", "Editar nodo. También puedes tocar la órbita"}, {"{X}", "Avanzar el tiempo hasta un punto"}, {"{^} {v}", "Velocidad del tiempo"}, {"{L} {R}", "Cambiar lo que hay en el centro"}, {"{A}", "Acercar y alejar"}, {"{B}", "Girar el mapa"}, {"{T}", "Volver a la nave"}, {"{S}", "Pausa"}, {"{E}", "En edición, circularizar"}, {"{<} {>}", "Ajustar el eje. {L} x10 y {R} x100"}};
 static const Tecla t_hangar[] = {{"{+}", "Elegir una pieza del catálogo"}, {"{A}", "Moverse por las piezas de la nave"}, {"{X}", "Poner la pieza"}, {"{C}", "Quitar la pieza"}, {"{L} {R}", "Deshacer y rehacer"}, {"{T}", "Opciones de la pieza y planos"}, {"{B}", "Girar y acercar la cámara"}, {"{E}", "Zoom"}, {"{S}", "Lanzar"}, {"{O}", "Volver al centro espacial"}};
 void controles_cuadro(float dt)
 {

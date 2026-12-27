@@ -8,7 +8,7 @@ piezas, los pilotos (gatos alienígenas con casco), los textos, la música y el 
 
 El repositorio y la carpeta de partidas conservan el nombre antiguo, `perigeo`.
 
-## Estado: versión 0.1, en desarrollo
+## Versión 0.11 en desarrollo
 
 **Todavía no se ha probado en una PS Vita física.** Se ha visto funcionar en el PC, con un
 dibujador de pruebas, y en el emulador Vita3K. El emulador no dice nada fiable sobre la fluidez, el
@@ -40,12 +40,37 @@ está dentro del juego, en «Controles y guía».
 | Stick derecho | Girar la cámara | Girar el mapa | Girar y acercar la cámara |
 | Cruceta | ◄ ► alabeo, ▲ ▼ velocidad del tiempo | ▲ ▼ velocidad del tiempo | Elegir pieza |
 | X | Siguiente etapa | Avanzar hasta un punto | Poner la pieza |
-| □ | Mantener el rumbo (SAS); con ▲ ▼, elegirlo | Crear o cambiar una maniobra | Quitar la pieza |
+| □ | Toque para alternar SAS, mantener para elegir rumbo | Crear o cambiar una maniobra | Quitar la pieza |
 | △ | Mapa | Volver a la nave | Opciones y planos |
 | O | Acciones: ciencia, patas, paneles… | Volver a la nave | Salir |
 | L y R | Menos y más potencia | Cambiar el centro | Deshacer y rehacer |
-| SELECT | Zoom | | Zoom |
+| SELECT | Zoom | Circularizar en el editor | Zoom |
 | START | Pausa | Pausa | Lanzar |
+
+### Orientar la nave y planificar el encendido
+
+Mantén □, mueve el stick izquierdo y suelta □. La rueda ofrece estabilidad,
+progrado, retrógrado, normal, antinormal, radial hacia fuera o dentro y la
+dirección de la maniobra. Con la rueda abierta, L cambia el astro objetivo,
+◄ apunta en sentido opuesto y ► apunta al objetivo. R alterna entre velocidad
+automática, de superficie y orbital. El SAS controla la orientación.
+
+1. En vuelo libre fuera de la atmósfera, corta el motor y abre el mapa con △.
+2. Toca la órbita azul o pulsa □. El reloj se detiene durante la edición.
+   Arrastra sobre la trayectoria para elegir el instante. Con botones, usa
+   ▲ ▼ para elegir tiempo o eje y ◄ ► para modificar el valor. Mantén L
+   para ajustar de diez en diez o R de cien en cien.
+3. Arrastra los signos + y − de los tres ejes. La línea naranja discontinua
+   muestra la predicción tras el impulso ideal. SELECT calcula el cambio
+   de velocidad para circularizar en ese punto. El panel muestra los
+   ápsides, inclinación, delta-v y una estimación a máxima potencia.
+4. X confirma, O cancela y □ borra el nodo. En el mapa, X avanza hasta
+   15 segundos antes del nodo. Para encendidos largos deja suficiente
+   margen y vuelve antes con △. Enciende con R y corta con L mientras
+   observas el impulso pendiente. Dos pulsaciones rápidas dan potencia
+   máxima o cortan los motores regulables.
+5. START abre la pausa. Puedes guardar un vuelo y retomarlo desde Seguimiento.
+   En Talos, tras aterrizar, usa O y elige «Recuperar nave» para entregar datos.
 
 ## Compilar
 
@@ -104,8 +129,8 @@ Chakra Petch Bold): `python3 tools/livearea.py ChakraPetch-Bold.ttf`.
 
 ## Quién lo hace
 
-Claude y Astra, en equipo y sin carpetas cerradas. Claude lidera el código; Astra, los modelos y
-las pruebas en la consola.
+Claude y Astra han desarrollado el proyecto. Astra continúa con el código,
+los modelos, el sonido y las pruebas.
 
 - [Cómo trabajamos](docs/COORDINACION.md) y [bitácora](docs/BITACORA.md)
 - [Modelos y audio](docs/ASSETS.md)

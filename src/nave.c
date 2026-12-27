@@ -1,7 +1,7 @@
 #include "nave.h"
 #define G0 9.80665
 const char *categorias[NCATS] = {"Mando", "Tanques", "Motores", "Estructura", "Laterales", "Ciencia"};
-const char *nombre_sas[NSAS] = {"Manual", "Estable", "Progrado", "Retrógrado", "Normal", "Antinormal", "Radial fuera", "Radial dentro", "Maniobra"};
+const char *nombre_sas[NSAS] = {"Manual", "Estable", "Progrado", "Retrógrado", "Normal", "Antinormal", "Radial fuera", "Radial dentro", "Maniobra", "Objetivo", "Antiobjetivo"};
 const Pieza piezas[NPIEZAS] = {
  {"cap_gorrion","Cápsula Gorrión","Un piloto, sin lujos. Aguanta caídas suaves.",C_MANDO,0,1.25f,0.625f,1.05f,0.85f,0,0,0,0,600,0,0,60,1,0},
  {"cap_albatros","Cápsula Albatros","Tres pilotos y sitio para estirar las patas.",C_MANDO,0,2.5f,1.25f,1.75f,2.7f,0,0,0,0,3800,11,0,200,3,0},
@@ -256,11 +256,26 @@ V3 nodo_dv_mundo(const Barco *b, double t, int *c, V3 *r, V3 *v)
     if (v) *v = vv;
     return add(add(mul(p, b->nodo_dv.x), mul(nn, b->nodo_dv.y)), mul(ra, b->nodo_dv.z));
 }
+int referencia_orbital(const Barco *b)
+{
+    if (b->referencia == REF_SUP || b->referencia == REF_ORB) return b->referencia == REF_ORB;
+    return len(b->r) - cuerpos[b->cuerpo].radio >= fmax(cuerpos[b->cuerpo].atm * .7, 9000);
+}
+int cuerpo_objetivo(const Barco *b)
+{
+    if (b->objetivo && b->objetivo <= NCUERPOS) return b->objetivo - 1;
+    return b->cuerpo == BRISA ? GUIJA : BRISA;
+}
 V3 barco_objetivo(const Barco *b, double t, int s)
 {
-    double alt = len(b->r) - cuerpos[b->cuerpo].radio; V3 v = alt < fmax(cuerpos[b->cuerpo].atm * 0.7, 9000) ? barco_vsup(b) : b->vel;
-    V3 p = len(v) > 0.5 ? norm(v) : arriba(b), n = norm(cross(b->r, b->vel));
+    V3 v = referencia_orbital(b) ? b->vel : barco_vsup(b);
+    V3 p = len(v) > 0.5 ? norm(v) : arriba(b), n = norm(cross(b->r, p));
+    if (len(cross(arriba(b), p)) < 1e-5) n = norm(cross(b->r, b->vel));
     switch (s) {
+    case SAS_OBJ: case SAS_OPOST: {
+        V3 d = sub(sub(cuerpo_abs(cuerpo_objetivo(b), t), cuerpo_abs(b->cuerpo, t)), b->r);
+        return mul(norm(d), s == SAS_OBJ ? 1 : -1);
+    }
     case SAS_PRO: return p; case SAS_RETRO: return mul(p, -1); case SAS_NORMAL: return n; case SAS_ANTI: return mul(n, -1);
     case SAS_RADIAL: return cross(p, n); case SAS_RADIALM: return cross(n, p);
     case SAS_NODO: if (b->nodo) { V3 d = b->nodo_inic ? b->nodo_resto : nodo_dv_mundo(b, t, NULL, NULL, NULL); if (len(d) > 0.01) return norm(d); }
@@ -346,6 +361,10 @@ void barco_paso(Barco *b, double t, double h, V3 mando)
         float k = fminf(1, v->h[i].lcomb / f); v->h[i].lcomb = fmaxf(0, v->h[i].lcomb - f); double e = k * g * l->empuje * (l->isp + (l->isp0 - l->isp) * pres) / l->isp * v->h[i].nlat[0]; F += e; if (!(l->marcas & F_SOLIDO)) gim += e * 0.03 * com;
     }
     b->empuje = F;
+    if (F > 0 && b->nodo && !b->nodo_inic && b->sas == SAS_NODO && b->nodo_t - t < 90) {
+        b->nodo_resto = nodo_dv_mundo(b, t, NULL, NULL, NULL);
+        b->nodo_inic = 1;
+    }
     if (b->estado == S_POSADA) {
         double peso = m * c->mu / dot(b->r, b->r);
         if (F * dot(eje, up) <= peso * 1.01) { barco_posado(b, t + h); return; }

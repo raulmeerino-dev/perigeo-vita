@@ -13,6 +13,9 @@ static struct {
     float perdida, demora, altura_camara;
     int elegido;
     Barco borrador;
+    int visible, arrastre;
+    float nx, ny, inicio_x, inicio_y;
+    double inicio_valor;
 } f;
 
 static int negar(const char *s)
@@ -36,7 +39,7 @@ static void entrar(void)
     memset(&f, 0, sizeof f);
     f.cam = (Vista){-2.2f, .12f, fmaxf(8, nave_alto(&act.v) * 1.85f)};
     f.altura_camara = nave_alto(&act.v);
-    f.mapa = (VistaMapa){act.cuerpo, atan2(act.r.y, act.r.x), .4f, len(act.r) * 3.6};
+    f.mapa = (VistaMapa){act.cuerpo, atan2(act.r.y, act.r.x), 1.04f, len(act.r) * 4.1};
     f.ultima_l = f.ultima_r = -1;
     neventos = 0;
     escena_reiniciar();
@@ -263,11 +266,16 @@ static int selector(float dt)
         return 1;
     }
     f.demora += dt;
+    if (en.nue & B_L) act.objetivo = (cuerpo_objetivo(&act) + 1) % NCUERPOS + 1;
+    if (en.nue & B_R) act.referencia = (act.referencia + 1) % 3;
+    if (en.nue & (B_L | B_R)) f.demora = .25f;
     int d = !!(en.nue & B_ARR) - !!(en.nue & B_ABA);
-    if (d) {
-        int n = act.nodo ? NSAS : NSAS - 1;
+    if (en.nue & (B_IZQ | B_DER)) f.elegido = en.nue & B_IZQ ? SAS_OPOST : SAS_OBJ;
+    else if (d) {
+        int n = NSAS;
         int inicio = f.elegido < 0 ? act.sas : f.elegido;
         f.elegido = (inicio + n + d) % n;
+        if (!act.nodo && f.elegido == SAS_NODO) f.elegido += d;
         sonido(SO_MOVER);
     } else if (hypotf(en.lx, en.ly) > .52f) {
         int k = (int)lroundf(atan2f(en.lx, -en.ly) * 4 / M_PI);
@@ -316,6 +324,11 @@ static void dib_selector(void)
     }
     texto(T_TIT, x, y - 34, CREMA_, CEN, "SAS");
     texto(T_PEQ, x, y + 5, TURQ_, CEN, "%s", nombre_sas[act.sas]);
+    panel(744, 81, 202, 152);
+    texto(T_NOR, 757, 91, CREMA_, IZQ, "{L}  %s", cuerpos[cuerpo_objetivo(&act)].nombre);
+    texto(T_PEQ, 757, 129, f.elegido == SAS_OBJ ? ORO_ : GRIS_, IZQ, "{>}  Objetivo");
+    texto(T_PEQ, 757, 157, f.elegido == SAS_OPOST ? ORO_ : GRIS_, IZQ, "{<}  Antiobjetivo");
+    texto(T_PEQ, 757, 196, TURQ_, IZQ, "{R}  %s", act.referencia == REF_ORB ? "Órbita" : act.referencia == REF_SUP ? "Superficie" : "Automático");
     pie("{A} Elegir rumbo     Suelta {C} para fijarlo     Toque corto en {C} para activar o desactivar");
 }
 
@@ -342,10 +355,6 @@ static V3 pilotaje(float dt)
     if (en.nue & B_CRUZ) {
         if (!siguiente_accion(&act.v)) negar("No quedan etapas");
         else barco_etapa(&act, pa.t);
-    }
-    if (act.nodo && !act.nodo_inic && act.gas > 0 && act.nodo_t - pa.t < 90 && act.sas == SAS_NODO) {
-        act.nodo_resto = nodo_dv_mundo(&act, pa.t, NULL, NULL, NULL);
-        act.nodo_inic = 1;
     }
     return mando;
 }
@@ -374,10 +383,14 @@ static void mapa_mando(float dt)
     m->dist *= exp(en.ly * dt * 2.4 - (en.toque > 1 ? en.pellizco * .006 : 0));
     m->dist = clampd(m->dist, m->foco < 0 ? 4e4 : cuerpos[m->foco].radio * 1.8, 1.5e11);
     tiempo();
-    if (en.nue & (B_CUAD | B_CRUZ)) {
+    double elegido = en.toque_nuevo && barco_en_railes(&act) ?
+                     mapa_instante(&act, pa.t, en.tx, en.ty, 24) : -1;
+    if ((en.nue & (B_CUAD | B_CRUZ)) || elegido > 0) {
         if (!barco_en_railes(&act)) { negar("Necesitas volar sin empuje fuera de la atmósfera"); return; }
-        if (en.nue & B_CUAD) {
+        if ((en.nue & B_CUAD) || elegido > 0) {
             modo(MANIOBRA);
+            f.visible = 0;
+            f.arrastre = elegido > 0;
             f.borrador = act;
             if (!act.nodo || act.nodo_inic) {
                 f.borrador.nodo = 1;
@@ -385,6 +398,7 @@ static void mapa_mando(float dt)
                 f.borrador.nodo_dv = v3(0, 0, 0);
                 f.borrador.nodo_t = pa.t + proximo();
             }
+            if (elegido > 0) f.borrador.nodo_t = elegido;
         } else if (f.parar) modo(PILOTA);
         else {
             double faltan = act.nodo && !act.nodo_inic ? act.nodo_t - pa.t - 15 : proximo() - 5;
@@ -395,15 +409,92 @@ static void mapa_mando(float dt)
     }
 }
 
-static void editar(void)
+static const u32 color_eje[] = {TURQ_, ORO_, 0xffe890dcu, 0xffffc179u};
+static const float ux[] = {1,-1,.5f,-.5f,-.5f,.5f};
+static const float uy[] = {0,0,-.866f,.866f,-.866f,.866f};
+
+static void circularizar(Barco *b)
+{
+    int c; V3 r, v;
+    nodo_dv_mundo(b, pa.t, &c, &r, &v);
+    V3 p = norm(v), n = norm(cross(r, v)), radial = cross(p, n);
+    V3 circular = mul(norm(cross(n, r)), sqrt(cuerpos[c].mu / len(r)));
+    V3 cambio = sub(circular, v);
+    b->nodo_dv = v3(dot(cambio, p), 0, dot(cambio, radial));
+}
+
+static void mover_nodo(Barco *b, double **valor)
+{
+    if (en.toque != 1) { f.arrastre = 0; return; }
+    if (en.toque_nuevo) {
+        f.arrastre = 0;
+        if (en.tx < 244 && en.ty >= 125 && en.ty < 285) {
+            f.sel = (int)((en.ty - 125) / 40);
+            return;
+        }
+        f.inicio_x = en.tx;
+        f.inicio_y = en.ty;
+        if (f.visible) for (int i = 0; i < 6; i++) {
+            if (hypotf(en.tx-f.nx-ux[i]*57, en.ty-f.ny-uy[i]*57) > 24) continue;
+            f.arrastre = i + 2;
+            f.sel = i / 2 + 1;
+            f.inicio_valor = *valor[f.sel];
+            return;
+        }
+        f.arrastre = 1;
+    }
+    if (f.arrastre == 1) {
+        double punto = mapa_instante(b, pa.t, en.tx, en.ty, 42);
+        if (punto > 0) { b->nodo_t = punto; f.sel = 0; }
+    } else if (f.arrastre >= 2) {
+        int i = f.arrastre - 2;
+        float delta = (en.tx-f.inicio_x)*ux[i] + (en.ty-f.inicio_y)*uy[i];
+        double dv = delta * (1 + fabsf(delta) * .023f);
+        *valor[i/2 + 1] = round(f.inicio_valor + (i % 2 ? -dv : dv));
+    }
+}
+
+static void mandos_nodo(const Tramo *n)
+{
+    float x,y;
+    f.visible = mapa_punto(n->cuerpo, n->r, &x, &y);
+    if (!f.visible) return;
+    f.nx = clampf(x, 319, 876);
+    f.ny = clampf(y, 145, 425);
+    linea(x, y, f.nx, f.ny, 2, CREMA_);
+    for (int i = 0; i < 6; i++) {
+        float px = f.nx + 57 * ux[i], py = f.ny + 57 * uy[i];
+        int eje = 1 + i / 2;
+        u32 color = color_eje[eje];
+        linea(f.nx, f.ny, px, py, 5, TINTA);
+        linea(f.nx, f.ny, px, py, 2, color);
+        disco(px, py, 17, TINTA);
+        disco(px, py, 14, color);
+        if (f.sel == eje) arco(px, py, 17, 19, 0, 6.284f, CREMA_);
+        linea(px-6, py, px+6, py, 3, TINTA);
+        if (!(i % 2)) linea(px, py-6, px, py+6, 3, TINTA);
+    }
+    disco(f.nx, f.ny, 12, TINTA);
+    arco(f.nx, f.ny, 7, 10, 0, 6.284f, CREMA_);
+    disco(f.nx, f.ny, 4, CORAL_);
+}
+
+static void editar(float dt)
 {
     Barco *b = &f.borrador;
+    f.mapa.giro = remainderf(f.mapa.giro + en.rx * dt * 2, 2 * M_PI);
+    f.mapa.alza = clampf(f.mapa.alza - en.ry * dt * 1.5f, -1.5f, 1.5f);
+    f.mapa.dist = clampd(f.mapa.dist * exp(en.ly * dt * 2.4 - en.pellizco * .006),
+                         f.mapa.foco < 0 ? 4e4 : cuerpos[f.mapa.foco].radio * 1.8, 1.5e11);
     f.sel = menu_mover(f.sel, 4);
     int d = (!!(en.rep & B_DER) - !!(en.rep & B_IZQ)) * (en.pul & B_R ? 100 : en.pul & B_L ? 10 : 1);
     double *valor[] = {&b->nodo_t, &b->nodo_dv.x, &b->nodo_dv.y, &b->nodo_dv.z};
+    mover_nodo(b, valor);
+    if (en.nue & B_SELECT) circularizar(b);
     double *a = valor[f.sel];
     *a = f.sel ? clampd(*a + d, -50000, 50000) : clampd(*a + d, pa.t + 1, pa.t + 1e9);
     if (en.nue & B_CRUZ) {
+        if (len(b->nodo_dv) < .01) { negar("Ajusta el impulso o pulsa SELECT para circularizar"); return; }
         act.nodo = 1; act.nodo_inic = 0;
         act.nodo_t = b->nodo_t;
         act.nodo_dv = b->nodo_dv;
@@ -497,6 +588,7 @@ static void dib_menu(void)
     pie("{^} {v} Elegir      {X} Aceptar      {O} Volver");
 }
 
+static void distancia(char *s, size_t n, double h);
 static void dib_mapa(void)
 {
     Barco *b = f.modo == MANIOBRA ? &f.borrador : &act;
@@ -504,7 +596,9 @@ static void dib_mapa(void)
     int nt = 0, nn = 0;
     if (b->estado == S_VUELO) {
         nt = trayectoria(b->cuerpo, b->r, b->vel, pa.t, tr, 4);
-        if (b->nodo && !b->nodo_inic) {
+        if (b->nodo && b->nodo_inic) {
+            nn = trayectoria(b->cuerpo, b->r, add(b->vel, b->nodo_resto), pa.t, tn, 4);
+        } else if (b->nodo) {
             int c; V3 r, v;
             V3 dv = nodo_dv_mundo(b, pa.t, &c, &r, &v);
             nn = trayectoria(c, r, add(v, dv), b->nodo_t, tn, 4);
@@ -512,20 +606,45 @@ static void dib_mapa(void)
     }
     escena_mapa(b, pa.t, &f.mapa, tr, nt, tn, nn);
     plat_estado(0, 0, 0);
-    if (f.modo == MANIOBRA) {
+    if (f.modo == MANIOBRA && nn) {
+        mandos_nodo(tn);
         char s[4][64];
         snprintf(s[0], 64, "Dentro de %.0f s", b->nodo_t - pa.t);
         snprintf(s[1], 64, "Progrado   %+.0f m/s", b->nodo_dv.x);
         snprintf(s[2], 64, "Normal   %+.0f m/s", b->nodo_dv.y);
         snprintf(s[3], 64, "Radial   %+.0f m/s", b->nodo_dv.z);
-        panel(12, 118, 258, 228);
-        texto(T_NOR, 26, 129, ORO_, IZQ, "Maniobra   %.0f m/s", len(b->nodo_dv));
-        for (int j = 0; j < 4; j++) opcion(22, 168 + j * 40, 238, s[j], j == f.sel, 1);
-        pie("{<}{>} Ajustar    {L} x10    {R} x100    {X} Confirmar    {C} Borrar    {O} Cancelar");
+        panel(12, 78, 232, 418);
+        texto(T_TIT, 28, 85, CREMA_, IZQ, "Maniobra");
+        for (int j = 0; j < 4; j++) {
+            int y = 125 + 40*j;
+            rect(22, y, 212, 36, f.sel == j ? color_eje[j] : PANEL2);
+            rect(22, y, 4, 36, color_eje[j]);
+            texto(T_PEQ, 35, y + 7, f.sel == j ? TINTA : CREMA_, IZQ, "%s", s[j]);
+        }
+        double radio = cuerpos[tn[0].cuerpo].radio;
+        distancia(s[0],64,tn[0].o.ap-radio);
+        distancia(s[1],64,tn[0].o.pe-radio);
+        double dv = len(b->nodo_dv), empuje = empuje_disponible(b);
+        texto(T_PEQ, 26, 296, 0xff4e8cffu, IZQ, "ÓRBITA PREVISTA");
+        texto(T_PEQ, 26, 324, CREMA_, IZQ, "Ap   %s", s[0]);
+        texto(T_PEQ, 26, 350, tn[0].o.pe < radio + cuerpos[tn[0].cuerpo].atm ? CORAL_ : CREMA_, IZQ, "Pe   %s", s[1]);
+        texto(T_PEQ, 26, 376, CREMA_, IZQ, "Inclinación   %.1f°", tn[0].o.incl * 180/M_PI);
+        texto(T_NOR, 26, 405, ORO_, IZQ, "Delta-v   %.1f m/s", dv);
+        if (empuje > 0) texto(T_PEQ, 26, 435, GRIS_, IZQ, "Motor aprox. %.1f s", dv*nave_masa(&b->v,NULL,NULL,NULL)/empuje);
+        else texto(T_PEQ, 26, 435, CORAL_, IZQ, "Sin motor disponible");
+        texto(T_PEQ, 26, 465, TURQ_, IZQ, "{E} Circularizar");
+        pie("{^}{v} Eje    {<}{>} Ajustar    {L} x10    {R} x100    {X} Confirmar    {C} Borrar    {O} Cancelar");
     } else {
         panel(12, 462, 250, 40);
         texto(T_NOR, 22, 468, CREMA_, IZQ, "{L}  %s  {R}", f.mapa.foco < 0 ? "Nave" : cuerpos[f.mapa.foco].nombre);
-        pie(f.parar ? "{X} Detener avance     {T} Volver" : "{X} Avanzar al nodo o ápside     {C} Maniobra     {A} Zoom     {B} Girar     {T} Volver");
+        pie(f.parar ? "{X} Detener avance     {T} Volver" : "{X} Avanzar     {C} Maniobra o toca la órbita     {A} Zoom     {B} Girar     {T} Volver");
+    }
+    if (nn) {
+        panel(757, 450, 189, 53);
+        linea(767, 464, 801, 464, 3, 0xfff0d060u);
+        texto(T_PEQ, 813, 453, CREMA_, IZQ, "Actual");
+        for (int j=0;j<3;j++) linea(767+13*j,487,775+13*j,487,3,0xff4e8cffu);
+        texto(T_PEQ, 813, 476, CREMA_, IZQ, "Prevista");
     }
 }
 
@@ -550,7 +669,7 @@ static void instrumentos(void)
     const Cuerpo *c = &cuerpos[act.cuerpo];
     Orbita o = orbita(c->mu, act.r, act.vel);
     double h = len(act.r) - c->radio;
-    int orb = h > fmax(c->atm, 9000);
+    int orb = referencia_orbital(&act);
     rect(0, 0, ANCHO, 60, PANEL);
     rect(0, 59, ANCHO, 1, 0x60959b9eu);
     indicador(16, c->nombre, act.nombre, CREMA_);
@@ -600,7 +719,7 @@ static void instrumentos(void)
         panel(791, 124, 157, 38);
         texto(T_PEQ, 935, 131, CREMA_, DER, "Suelo   %s", radar);
     }
-    pie("{O} Acciones     {T} Mapa     {L}{R} Potencia     {^}{v} Tiempo     {E} Zoom     {S} Pausa");
+    if (!f.sas_pulsado && f.modo == PILOTA) pie("{O} Acciones     {T} Mapa     {L}{R} Potencia     {^}{v} Tiempo     {E} Zoom     {S} Pausa");
 }
 
 void vuelo_cuadro(float dt)
@@ -611,7 +730,7 @@ void vuelo_cuadro(float dt)
         f.perdida += dt;
         escena_simular(&act, pa.t, dt);
         if (f.perdida > 2.5f || (en.nue & B_CRUZ)) { informe_final(1); return; }
-    } else if (f.modo == MANIOBRA) editar();
+    } else if (f.modo == MANIOBRA) editar(dt);
     else if (f.modo != PILOTA) menu();
     else if (en.nue & B_START) modo(PAUSA);
     else if ((en.nue & B_TRI) || (f.cartografia && (en.nue & B_CIRC))) {

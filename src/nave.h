@@ -40,7 +40,8 @@ enum { ACC_NADA, ACC_ENCENDER, ACC_LATERALES, ACC_SEPARAR, ACC_PARACAIDAS };
 int siguiente_accion(const Nave *v);
 const char *plano_aviso(const Plano *p);                           /* NULL si puede volar */
 
-enum { SAS_NO, SAS_FIJO, SAS_PRO, SAS_RETRO, SAS_NORMAL, SAS_ANTI, SAS_RADIAL, SAS_RADIALM, SAS_NODO, NSAS };
+enum { SAS_NO, SAS_FIJO, SAS_PRO, SAS_RETRO, SAS_NORMAL, SAS_ANTI, SAS_RADIAL, SAS_RADIALM, SAS_NODO, SAS_OBJ, SAS_OPOST, NSAS };
+enum { REF_AUTO, REF_SUP, REF_ORB };
 extern const char *nombre_sas[NSAS];
 enum { S_VUELO, S_POSADA, S_PERDIDA };
 typedef struct {
@@ -52,6 +53,7 @@ typedef struct {
     int nodo; double nodo_t; V3 nodo_dv, nodo_resto; int nodo_inic; /* dv: progrado, normal, radial */
     /* telemetría */
     float g, qdin, mach, empuje, alerta; float semi;      /* semi: apertura del paracaídas 0..1 */
+    u8 referencia, objetivo; /* en el relleno final. Objetivo = cuerpo + 1, cero por defecto */
 } Barco;
 enum { EV_NADA, EV_ENCENDIDO, EV_SEPARA, EV_EXPLOTA, EV_PARA, EV_POSADA, EV_PERDIDA, EV_ROTURA, EV_SOI, EV_PATAS, EV_AGUA };
 typedef struct { int tipo, lat; Hueco h; V3 pos, vel; Q q; float z; } Evento;
@@ -66,6 +68,8 @@ double barco_railes(Barco *b, double t, double dt);       /* devuelve lo avanzad
 void barco_posado(Barco *b, double t);                    /* coloca una nave posada según el giro del cuerpo */
 double barco_altura(const Barco *b, double t);            /* sobre el terreno, desde la base */
 V3 barco_vsup(const Barco *b);                            /* velocidad respecto al suelo */
+int referencia_orbital(const Barco *b);
+int cuerpo_objetivo(const Barco *b);
 V3 barco_objetivo(const Barco *b, double t, int sas);
 V3 nodo_dv_mundo(const Barco *b, double t, int *cuerpo, V3 *r, V3 *v); /* estado en el nodo y dv */
 double empuje_disponible(const Barco *b);
