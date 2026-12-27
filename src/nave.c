@@ -36,7 +36,7 @@ const Pieza piezas[NPIEZAS] = {
  {"lat_gemelo","Lateral Gemelo","Líquido, con tanque y motor propios.",C_LATERAL,1,1.25f,0,8,2.2f,8,230,312,272,2900,12,0,0,0,0},
  {"pata_plegada","Patas","Aguantan aterrizajes de hasta 12 m/s.",C_LATERAL,1,0.3f,0,1.2f,0.03f,0,0,0,0,240,8,F_PATA,0,0,0},
  {"para_lateral","Paracaídas lateral","Para bajar cargas pesadas.",C_LATERAL,2,0.25f,0,0.5f,0.08f,0,0,0,0,460,11,F_PARA,420,0,0},
- {"solar_plegado","Paneles solares","Dan energía a la luz de Lumbre.",C_LATERAL,2,0.15f,0,0.6f,0.02f,0,0,0,0,400,7,F_SOLAR,1.2f,0,0},
+ {"solar_plegado","Paneles solares","Dan energía cuando les da la luz de la estrella.",C_LATERAL,2,0.15f,0,0.6f,0.02f,0,0,0,0,400,7,F_SOLAR,1.2f,0,0},
  {"bateria","Batería","Reserva para sondas y transmisiones.",C_LATERAL,2,0.15f,0,0.3f,0.02f,0,0,0,0,180,4,0,150,0,0},
  {"antena","Antena","Envía ciencia sin volver a casa.",C_LATERAL,2,0.3f,0,0.8f,0.02f,0,0,0,0,350,7,F_ANTENA,0,0,0},
  {"termometro","Termómetro","Mide la temperatura en cualquier parte.",C_CIENCIA,2,0.1f,0,0.3f,0.005f,0,0,0,0,150,1,0,0,0,3},

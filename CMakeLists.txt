@@ -12,11 +12,30 @@ set(VITA_APP_NAME "PERIGEO")
 set(VITA_TITLEID "PRGO00001")
 set(VITA_VERSION "00.01")
 
-add_executable(perigeo src/main.c)
+file(GLOB FUENTES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/src/*.c)
+file(GLOB DATOS CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/data/*)
+file(GLOB GLB CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/assets/modelos/*.glb)
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(PAK ${CMAKE_BINARY_DIR}/modelos.pak)
+add_custom_command(OUTPUT ${PAK}
+  COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/convertir_modelos.py ${PAK}
+  DEPENDS ${CMAKE_SOURCE_DIR}/tools/convertir_modelos.py ${CMAKE_SOURCE_DIR}/assets/lista.csv ${GLB}
+  WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+add_custom_target(modelos DEPENDS ${PAK})
+# host/provisional.c: pantallas vacías (símbolos débiles) mientras falte algún módulo.
+add_executable(perigeo ${FUENTES} host/provisional.c)
+add_dependencies(perigeo modelos)
+target_include_directories(perigeo PRIVATE src third_party)
 target_compile_options(perigeo PRIVATE -O2 -Wall -Wextra)
 target_link_libraries(perigeo vita2d m
   SceGxm_stub SceDisplay_stub SceCtrl_stub SceSysmodule_stub SceAppMgr_stub
-  SceCommonDialog_stub SceLibKernel_stub SceKernelModulemgr_stub)
+  SceCommonDialog_stub SceLibKernel_stub SceKernelModulemgr_stub
+  SceAudio_stub SceTouch_stub ScePower_stub SceProcessmgr_stub SceIofilemgr_stub SceKernelThreadMgr_stub)
 vita_create_self(eboot.bin perigeo)
+set(PAQUETE FILE ${PAK} data/modelos.pak)
+foreach(D ${DATOS})
+  get_filename_component(N ${D} NAME)
+  list(APPEND PAQUETE FILE ${D} data/${N})
+endforeach()
 vita_create_vpk(perigeo.vpk ${VITA_TITLEID} eboot.bin
-  VERSION ${VITA_VERSION} NAME ${VITA_APP_NAME})
+  VERSION ${VITA_VERSION} NAME ${VITA_APP_NAME} ${PAQUETE})

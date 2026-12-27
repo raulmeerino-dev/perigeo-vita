@@ -160,7 +160,7 @@ const char *contrato_texto(const Contrato *c, char *s, int n)
     case CT_ORBITA: snprintf(s, n, "Entra en órbita de %s", k); break;
     case CT_REGRESAR: snprintf(s, n, "Ve al espacio y vuelve con tu piloto"); break;
     case CT_VOLVER: snprintf(s, n, c->cuerpo == BRISA ? "Orbita %s y vuelve a casa" : "Pósate en %s y vuelve a casa", k); break;
-    case CT_PASAR: snprintf(s, n, c->cuerpo == LUMBRE ? "Escapa de Brisa hacia el espacio profundo" : "Pasa cerca de %s", k); break;
+    case CT_PASAR: if (c->cuerpo == LUMBRE) snprintf(s, n, "Escapa de %s hacia el espacio profundo", cuerpos[BRISA].nombre); else snprintf(s, n, "Pasa cerca de %s", k); break;
     case CT_POSAR: snprintf(s, n, "Pósate en %s", k); break;
     case CT_SATELITE: snprintf(s, n, "Deja una sonda en órbita de %s, entre %.0f y %.0f km", k, c->a / 1000, c->b / 1000); break;
     case CT_CIENCIA: snprintf(s, n, "Trae o envía ciencia de %s, %s", k, situaciones[(int)c->a]); break;

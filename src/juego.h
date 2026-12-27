@@ -1,0 +1,36 @@
+/* Lo que comparten las pantallas. Cada módulo dibuja y maneja la suya. */
+#ifndef JUEGO_H
+#define JUEGO_H
+#include "audio.h"
+#include "campana.h"
+#include "dib.h"
+#include "escena.h"
+enum { PT_TITULO, PT_BASE, PT_HANGAR, PT_INVESTIGA, PT_CONTRATOS, PT_SEGUIMIENTO, PT_VUELO, PT_INFORME, PT_CONTROLES };
+void ir_a(int pantalla);             /* cambia al acabar el cuadro, con fundido */
+extern int pantalla_antes;           /* de dónde venimos */
+extern double reloj;                 /* segundos reales desde el arranque, para animar */
+void aviso(u32 color, const char *f, ...) __attribute__((format(printf, 2, 3))); /* mensaje de unos segundos, arriba */
+void avisos_dib(float y);
+void barra_agencia(const char *titulo);  /* franja superior de 44 px: título, fondos, ciencia, fama y fecha */
+void pie(const char *ayuda);             /* franja inferior de 30 px, admite {X} {O} {C} {T} {L} {R} {S} {E} */
+void panel(float x, float y, float w, float h);
+void opcion(float x, float y, float w, const char *s, int sel, int activa); /* fila de menú de 38 px */
+int menu_mover(int sel, int n);      /* arriba/abajo con sonido; da la vuelta */
+int tocado(float x, float y, float w, float h);  /* toque nuevo dentro */
+void dinero(char *s, int n, double v);           /* "12 340" */
+void fecha(char *s, int n, double t);            /* "Día 3, 04:12" con días de Brisa */
+void duracion(char *s, int n, double seg);       /* "1 h 04 min" / "3 min 12 s" */
+
+/* pantallas.c */
+void titulo_cuadro(float dt); void base_cuadro(float dt); void investiga_cuadro(float dt); void contratos_cuadro(float dt);
+void seguimiento_cuadro(float dt); void informe_cuadro(float dt); void controles_cuadro(float dt);
+/* hangar.c */
+void hangar_entrar(void); void hangar_cuadro(float dt);
+/* vuelo.c */
+extern Barco act;                    /* la nave que se pilota; fuera de pa.flota mientras tanto */
+extern int en_vuelo;
+int lanzar(const Plano *p);          /* comprueba, cobra, embarca y entra en vuelo; avisa y da 0 si no se puede */
+void pilotar_flota(int i);           /* saca pa.flota[i] a act y entra en vuelo */
+void flota_avanza(double t0, double dt); /* propaga las naves de la flota */
+void vuelo_cuadro(float dt);
+#endif
