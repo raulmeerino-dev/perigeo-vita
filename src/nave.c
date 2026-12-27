@@ -458,7 +458,7 @@ static void paso(Barco *b, double t, double h, V3 mando)
         }
     } else { b->alerta = 0; }
     for (int i = 0; i < v->n; i++) {
-        Hueco *x = &v->h[i];  float max = PZ(*x)->marcas & F_ESCUDO ? 3000 : PZ(*x)->cat == C_MANDO ? 1100 : 1200; b->alerta = fmaxf(b->alerta, (x->temp - 500) / (max - 500));
+        Hueco *x = &v->h[i];  float max = PZ(*x)->marcas & F_ESCUDO ? 3000 : PZ(*x)->marcas & F_PUNTA ? 1400 : PZ(*x)->cat == C_MANDO ? 1100 : 1200; b->alerta = fmaxf(b->alerta, (x->temp - 500) / (max - 500));
         if (x->temp > max) { if (i == 0 && v->n > 1 && PZ(*x)->cat != C_MANDO) quitar_punta(b, EV_EXPLOTA); else barco_separar(b, i, 1); return; }
     }
     /* --- control --- */

@@ -24,6 +24,7 @@ void partida_nueva(int libre);
 int partida_guardar(void);
 int partida_cargar(int libre);
 int partida_hay(int libre);
+int partida_leer(int libre, Partida *q);  /* lee y valida sin tocar la partida en curso; si la principal está dañada, la copia */
 int pieza_libre(int p);
 int tec_disponible(int t);                 /* 0 falta requisito, 1 se puede, 2 hecha */
 int investigar(int t);

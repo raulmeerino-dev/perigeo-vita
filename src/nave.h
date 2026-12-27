@@ -50,7 +50,7 @@ typedef struct {
     V3 r, vel, w; Q q; V3 rf; Q qf;                       /* rf, qf: posición y giro fijos al suelo si está posada */
     float gas, energia; int patas, solares, precio, tripu; u8 piloto[4]; int sas; Q qsas;
     u32 hitos;                                            /* bits: por cuerpo, ha pasado / orbitado / posado */
-    int nexp; struct { u8 exp, cuerpo, sit, zona; float valor; } dat[24];
+    int nexp; struct { u8 exp, cuerpo, sit, zona; float valor; } dat[24]; u32 enviados; /* bit i: dat[i] ya se transmitió y valor es lo que falta por cobrar al volver */
     int nodo; double nodo_t; V3 nodo_dv, nodo_resto; int nodo_inic; /* dv: progrado, normal, radial */
     /* telemetría */
     float g, qdin, mach, empuje, alerta; float semi;      /* semi: apertura del paracaídas 0..1 */
