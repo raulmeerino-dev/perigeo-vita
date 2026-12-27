@@ -21,7 +21,8 @@ int textura_jpg(const char *nombre, int alfa, int repetir)
 static int uc(const char **s)
 {
     const u8 *p = (const u8 *)*s; int c = *p++;
-    if (c >= 0xf0) { p += 3; c = '?'; } else if (c >= 0xe0) { c = (c & 15) << 12 | (p[0] & 63) << 6 | (p[1] & 63); p += 2; } else if (c >= 0xc0) { c = (c & 31) << 6 | (p[0] & 63); p++; }
+    int k = c >= 0xf0 ? 3 : c >= 0xe0 ? 2 : c >= 0xc0 ? 1 : 0; if (k) c &= 63 >> k;
+    for (; k > 0; k--, p++) { if ((*p & 0xc0) != 0x80) { c = '?'; break; } c = c << 6 | (*p & 63); } /* un texto recortado puede partir una letra */
     *s = (const char *)p; return c;
 }
 static int hueco(int c) { return c < 256 ? c : c == 0x2013 ? 128 : c == 0x2026 ? 129 : c == 0x2192 ? 130 : c == 0x2190 ? 131 : 0; }
