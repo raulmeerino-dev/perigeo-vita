@@ -32,7 +32,7 @@ void color_suelo(int c, V3 n, double h, float pend, float *rgb);
 enum { Z_LLANO, Z_MONTE, Z_AGUA, Z_COSTA, Z_POLO, Z_DESIERTO, Z_CRATER, Z_BASE, NZONAS };
 extern const char *zonas[NZONAS];
 int zona(int c, V3 n);
-extern V3 base_dir;                                   /* centro espacial, ejes fijos de Brisa */
+extern V3 base_dir;                                   /* centro espacial, ejes fijos de Talos */
 #define BASE_H_M 65.0
 
 /* Órbitas */

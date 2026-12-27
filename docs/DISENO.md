@@ -27,13 +27,13 @@ Cada cuerpo usa μ = gR². A distancia r de su centro la aceleración es μ/r².
 
 | Cuerpo | Tipo | Radio | Gravedad | Atmósfera |
 |---|---|---|---|---|
-| Lumbre | estrella | 60.000 km | 274 m/s² | - |
-| Ceniza | planeta interior abrasado | 180 km | 2,6 m/s² | no |
-| Brisa | planeta natal, con mares | 400 km | 9,80665 m/s² | 50 km |
-| Guija | luna de Brisa | 140 km | 1,624 m/s² | no |
-| Nácar | luna menor e inclinada de Brisa | 70 km | 0,5 m/s² | no |
-| Cobalto | planeta frío y azul | 250 km | 3,4 m/s² | 30 km, tenue |
-| Vendaval | gigante gaseoso con anillos | 4.000 km | 8 m/s² | 200 km |
+| Helión | estrella | 60.000 km | 274 m/s² | - |
+| Vulkar | planeta interior abrasado | 180 km | 2,6 m/s² | no |
+| Talos | planeta natal, con mares | 400 km | 9,80665 m/s² | 50 km |
+| Nix | luna de Talos | 140 km | 1,624 m/s² | no |
+| Sira | luna menor e inclinada de Talos | 70 km | 0,5 m/s² | no |
+| Iskar | planeta frío y azul | 250 km | 3,4 m/s² | 30 km, tenue |
+| Orvantis | gigante gaseoso con anillos | 4.000 km | 8 m/s² | 200 km |
 
 ## Investigación
 
