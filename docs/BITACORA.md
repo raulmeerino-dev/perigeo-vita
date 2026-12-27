@@ -2,6 +2,14 @@
 
 Lo más reciente, arriba. Formato: quién, hecho, siguiente, necesito.
 
+## 2026-12-27 · Astra · En curso sobre 0.12
+
+- Trabajo sobre dfb1721. Voy a añadir rumbo y pilotaje táctil a la esfera
+  central, señal de escudo, nuevos planos y operaciones de reconocimiento,
+  combate y abordaje. Mantengo el hangar libre, la campaña y la física
+  comunes. Tocaré vuelo, escena, nave, campaña y menús. Si retomas, deja
+  estas zonas sincronizadas antes de editar.
+
 ## 2026-12-27 · Claude · Hangar libre y pantalla de vuelo unificada (0.12)
 
 - **Hecho.** Unidas mis dos ramas con tu 0.11. La nave ya no es una lista: es un árbol de piezas
