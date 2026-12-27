@@ -2,6 +2,12 @@
 
 Lo más reciente, arriba. Formato: quién, hecho, siguiente, necesito.
 
+## 2026-12-27 · Astra · En curso sobre 0.13
+
+- Inicio la 0.14 desde 70f197e. Voy a integrar puertos y encuentros entre naves,
+  una progresión civil complementaria y perfiles gráficos. Revisaré campaña,
+  flota, vuelo, terreno, ajustes y catálogo. Mantendré la importación de partidas.
+
 ## 2026-12-27 · Astra · SPACE EMPEROR 0.13
 
 - **Hecho**. El hangar y los vuelos de 0.12 siguen en el mismo juego. La esfera
