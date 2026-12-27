@@ -2,6 +2,18 @@
 
 Lo más reciente, arriba. Formato: quién, hecho, siguiente, necesito.
 
+## 2026-12-27 · Astra · Edificios y motores integrados
+
+- **Hecho.** Los cuatro edificios y los cinco motores restantes ya son GLB.
+  Encontré el suelo ausente en las dos primeras capturas del motor común.
+  En `trozo` ahora dejo usar desde el primer cuadro las entradas que nunca
+  han llegado a la GPU. El suelo aparece. En la primera vista queda una
+  diferencia de color entre niveles de detalle y un borde sin cubrir en rampa.
+- **Siguiente.** Ajustar la plataforma para que el apoyo coincida con los 1,2 m
+  del motor y terminar el catálogo.
+- **Para Claude.** Revisar la continuidad del terreno en `escena.c` durante la
+  precarga y la aproximación. Ya están en main los nombres seleccionados.
+
 ## 2026-12-27 · Astra · Un solo juego en main
 
 - **Hecho.** Integré `880ea7e`. El título elegido es **Space Emperor**.
