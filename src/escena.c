@@ -27,10 +27,10 @@ void escena_iniciar(void)
     tnubes = plat_textura(W, H, px, 1);
     for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
         float la = 90 - 180.f * (y + .5f) / H, lo = 360.f * (x + .5f) / W; int arr = la > 0; float r = arr ? 0.22f + la * 0.0012f : 0.62f + la * 0.002f, g = arr ? 0.52f + la * 0.001f : 0.36f + la * 0.0016f, b = arr ? 0.66f : 0.22f + la * 0.0012f;
-        float d = fabsf(fmodf(fabsf(la) + 15, 30) - 15), e = fabsf(fmodf(lo + 22.5f, 45) - 22.5f) * cosf(la * M_PI / 180); int raya = (d < 0.7f && fabsf(la) > 5) || (e < 0.8f && fabsf(la) < 80) || (fabsf(fmodf(fabsf(la) + 5, 10) - 5) < 0.45f && e < 6); float n = fabsf(lo - 180) > 179 ? 1 : 0;
+        float d = fabsf(fmodf(fabsf(la) + 15, 30) - 15), e = fabsf(fmodf(lo + 22.5f, 45) - 22.5f) * cosf(la * M_PI / 180); int raya = (d < 0.7f && fabsf(la) > 5) || (e < 0.8f && fabsf(la) < 80) || (fabsf(fmodf(fabsf(la) + 5, 10) - 5) < 0.45f && e < 6); 
         if (raya) { r = r * .45f + .5f; g = g * .45f + .5f; b = b * .45f + .5f; }
         if (fabsf(la) < 1.1f) r = g = b = 0.97f;
-        if ((lo < 1.4f || lo > 358.6f || n > 0) && la > -80) { r = 0.95f; g = 0.42f; b = 0.31f; }
+        if (fabsf(lo - 180) < 1.4f && la > -80) /* meridiano norte */ { r = 0.95f; g = 0.42f; b = 0.31f; }
         px[y * W + x] = rgbaf(r, g, b, 1);
     }
     tactitud = plat_textura(W, H, px, 1); free(px);
@@ -66,9 +66,9 @@ static void esfera(const Cam *cam, int c, V3 P, double t, int m, int tex, double
 {
     double D = len(P), R = cuerpos[c].radio * esc, k = 1000 / D, g = cuerpo_giro(c, t), s = R * k; V3 pc = mul(P, k), a = rotz(mul(P, -1 / R), -g), f = rotz(mul(cam->at, -1), -g);
     M4 w = m4ejes(v3(cos(g) * s, sin(g) * s, 0), v3(-sin(g) * s, cos(g) * s, 0), v3(0, 0, s), pc), mv = m4mul(w, cam->vp); u16 *ix = plat_cuadro(esfn[m] * 2); if (!ix) return;
-    int n = 0; float ax = a.x, ay = a.y, az = a.z, fx = f.x, fy = f.y, fz = f.z, mar = m ? .10f : .25f;
+    int n = 0; float ax = a.x, ay = a.y, az = a.z, fx = f.x, fy = f.y, fz = f.z, mar = m ? .10f : .25f, fr = esc > 1 ? 1 + fminf(.02f, (float)(D / R - 1) * .15f) : 1; /* las nubes no asoman por el borde */
     for (int i = 0; i < esfn[m]; i += 6) { /* solo caras de frente y dentro del encuadre */
-        const VT *p = &esf[m][esfi[m][i]], *q = &esf[m][esfi[m][i + 2]]; float x = (p->x + q->x) / 2, y = (p->y + q->y) / 2, z = (p->z + q->z) / 2; if (x * ax + y * ay + z * az <= x * x + y * y + z * z) continue;
+        const VT *p = &esf[m][esfi[m][i]], *q = &esf[m][esfi[m][i + 2]]; float x = (p->x + q->x) / 2, y = (p->y + q->y) / 2, z = (p->z + q->z) / 2; if (x * ax + y * ay + z * az <= (x * x + y * y + z * z) * fr) continue;
         x -= ax; y -= ay; z -= az; if (x * fx + y * fy + z * fz + mar < .66f * sqrtf(x * x + y * y + z * z)) continue;
         memcpy(ix + n, esfi[m] + i, 12); n += 6; }
     plat_tex(&mv, esf[m], ix, n, tex, tinte);
@@ -135,25 +135,28 @@ static void preparar(void)
 static float osc(u32 k) { return sinf(cuadro * 1.7f + k * 2.1f) * 0.5f + sinf(cuadro * 0.93f + k) * 0.5f; }
 /* Capas de revolución sobre -Z local, sumadas; el borde se apaga visto de canto para que no se note la malla. */
 typedef struct { float z, r; float c[3], a; } Aro;
-static void chorro(const Cam *cam, const M4 *w, float x, float y, const Aro *o, int capas, int na)
+static void chorro(const Cam *cam, const M4 *w, float x, float y, const Aro *o, int capas, int na, int N)
 {
-    enum { N = 12 }; static float cs[N + 1], sn[N + 1]; if (!cs[0]) for (int i = 0; i <= N; i++) { cs[i] = cosf(2 * M_PI * i / N); sn[i] = sinf(2 * M_PI * i / N); }
+    float cs[13], sn[13]; for (int i = 0; i <= N; i++) { cs[i] = cosf(2 * M_PI * i / N); sn[i] = sinf(2 * M_PI * i / N); }
     VC *v = plat_cuadro(capas * na * (N + 1) * sizeof(VC)); u16 *ix = plat_cuadro(capas * (na - 1) * N * 12); if (!v || !ix) return;
     int n = 0, m = 0; const float *W = w->m; float ox = W[12] + x * W[0] + y * W[4], oy = W[13] + x * W[1] + y * W[5], oz = W[14] + x * W[2] + y * W[6], vx = ox * W[0] + oy * W[1] + oz * W[2], vy = ox * W[4] + oy * W[5] + oz * W[6], vz = ox * W[8] + oy * W[9] + oz * W[10], h = sqrtf(vx * vx + vy * vy) + 1e-4f, canto = h / sqrtf(h * h + vz * vz); vx /= h; vy /= h;
-    float f[N + 1]; for (int i = 0; i <= N; i++) { float d = fabsf(cs[i] * vx + sn[i] * vy); f[i] = 1 + (d * sqrtf(d) * 1.25f - 1) * canto; }
+    float f[13]; for (int i = 0; i <= N; i++) { float d = fabsf(cs[i] * vx + sn[i] * vy); f[i] = 1 + (d * sqrtf(d) * 1.25f - 1) * canto; }
     for (int c = 0; c < capas; c++) { int b0 = m;
         for (int j = 0; j < na; j++, o++) for (int i = 0; i <= N; i++) { VC p = {x + o->r * cs[i], y + o->r * sn[i], o->z, rgbaf(o->c[0], o->c[1], o->c[2], o->a * f[i])}; v[m++] = p; }
         for (int j = 0; j < na - 1; j++) for (int i = 0; i < N; i++) { int q = b0 + j * (N + 1) + i; u16 z[6] = {q, q + 1, q + N + 2, q, q + N + 2, q + N + 1}; memcpy(ix + n, z, 12); n += 6; } }
     M4 t = m4mul(*w, cam->vp); plat_estado(1, 0, 1); plat_color(&t, v, ix, n); plat_estado(1, 1, 0);
 }
+static int llamas, llamas_i; /* bocas encendidas de la nave que se dibuja */
 /* Nace en el borde de la tobera. En el vacío se abre; con aire es estrecha y con rombos de choque. */
 static void llama(const Cam *cam, const M4 *w, float x, float y, float z, float r, float lar, float vac, u32 k, int solido, int nuclear)
 {
     enum { A = 9 }; static const float tt[A] = {0, .05f, .12f, .20f, .30f, .42f, .56f, .76f, 1}, rad[3] = {1, .80f, .52f}, la[3] = {1, .62f, .36f}, op[3] = {.50f, .65f, .95f}; Aro o[3 * A], *q = o; lar *= 1 + .06f * osc(k); z += .03f;
+    if (llamas > 12 && llamas_i++ % (1 + llamas / 80)) return; /* con muchas bocas, chorros más simples y no todos */
     float col[3][3] = {{1, .42f, .14f}, {1, .66f, .30f}, {1, .93f, .78f}}; static const float nu[3][3] = {{.35f, .40f, 1}, {.5f, .6f, 1}, {.85f, .92f, 1}}, va[3][3] = {{.42f, .50f, .95f}, {.80f, .74f, .95f}, {1, .96f, .92f}}; if (nuclear) memcpy(col, nu, sizeof nu); else if (!solido) for (int j = 0; j < 9; j++) (&col[0][0])[j] += ((&va[0][0])[j] - (&col[0][0])[j]) * vac * .85f;
     for (int c = 0; c < 3; c++) for (int j = 0; j < A; j++, q++) { float t = tt[j], ab = vac * (c == 0 ? 1 : c == 1 ? .55f : .2f), al = (1 - t) * op[c] * (1 - .55f * vac * suave(0, .3f, t)); al *= c ? 1 - t * .5f : 1 - t; if (c && !solido) al *= 1 + .35f * (1 - vac) * cosf(j * 3.14159f);
         q->z = z - lar * la[c] * t; q->r = r * rad[c] * (1 + ab * 2.7f * sqrtf(t) - (1 - vac) * t * (solido ? .35f : .72f)); q->a = al; q->c[0] = col[c][0]; q->c[1] = col[c][1] * (1 - .35f * t); q->c[2] = col[c][2] * (1 - (nuclear || vac > .5f ? .2f : .5f) * t); }
-    chorro(cam, w, x, y, o, 3, A);
+    if (llamas > 12) { for (int c = 0; c < 2; c++) for (int j = 0; j < 5; j++) o[c * 5 + j] = o[(c + 1) * A + j * 2]; chorro(cam, w, x, y, o, 2, 5, 6); return; }
+    chorro(cam, w, x, y, o, 3, A, 12);
 }
 /* Envoltura de plasma: d es el sentido de la marcha, k su intensidad. */
 static void plasma(const Cam *cam, const Barco *b, V3 pos, V3 d, float k)
@@ -162,7 +165,7 @@ static void plasma(const Cam *cam, const Barco *b, V3 pos, V3 d, float k)
     V3 x = norm(cross(d, fabs(d.z) < .9 ? v3(0, 0, 1) : v3(1, 0, 0))), centro = mad(b->r, e, s * (al / 2 - com)); M4 w = m4ejes(x, cross(d, x), d, sub(centro, pos));
     static const float tt[8] = {0, .008f, .03f, .08f, .18f, .36f, .65f, 1}, rr[8] = {.05f, .55f, .95f, 1.12f, 1.12f, .95f, .7f, .35f}, aa[8] = {1, 1, .85f, .60f, .38f, .20f, .08f, 0}; Aro o[16]; float a = clampf(k * 1.3f, 0, 1);
     for (int l = 0; l < 2; l++) for (int j = 0; j < 8; j++) { Aro *q = &o[l * 8 + j]; q->z = fr + .35f - L * tt[j] * (l ? .55f : 1); q->r = r * rr[j] * (l ? .80f : 1.15f); q->a = aa[j] * a * (l ? .75f : .55f); q->c[0] = 1; q->c[1] = (l ? .72f : .38f) - tt[j] * .15f + .15f * k; q->c[2] = l ? .50f : .22f + tt[j] * .15f; }
-    chorro(cam, &w, 0, 0, o, 2, 8);
+    chorro(cam, &w, 0, 0, o, 2, 8, 12);
 }
 static M4 mueve(const M4 *w, float x, float y, float z) { M4 r = *w; for (int i = 0; i < 3; i++) r.m[12 + i] += x * w->m[i] + y * w->m[4 + i] + z * w->m[8 + i]; return r; }
 static float cal(const Hueco *h) { return clampf((h->temp - 650) / 900, 0, 0.75f); }
@@ -179,6 +182,7 @@ void nave_dib(const Nave *v, V3 pos, Q q, const Cam *c, Luz l, float gas, int pa
     if (top > 0) { /* la campana sale plegada y se va llenando */
         M4 m = mueve(&w, 0, 0, top - .05f); float an = (.16f + .84f * semi * sqrtf(semi)) * 1.7f, la = (.55f + .45f * suave(0, .35f, semi)) * 1.7f, os = 1 + .025f * osc(3); for (int i = 0; i < 8; i++) m.m[i] *= an * os; for (int i = 8; i < 11; i++) m.m[i] *= la; Luz k = l; k.amb += .10f; modelo_dib(mcampana, &m, c, &k); }
     if (gas < 0) return;
+    llamas = llamas_i = 0; for (int i = a; i <= u; i++) if (v->h[i].est & E_LENC && v->h[i].lat[0]) llamas += v->h[i].nlat[0] * boca[v->h[i].lat[0] - 1].n;
     float vac = 1 - suave(0, .6f, aire); if (u >= 0 && v->h[u].est & E_ENC && es_motor_activo(v, u)) {
         const Pieza *p = &piezas[v->h[u].p]; const Boca *b = &boca[v->h[u].p]; int s = p->marcas & F_SOLIDO; float g = s ? 1 : gas, comb = 0; for (int i = a; i <= u; i++) comb += v->h[i].comb;
         if (g > 0.01f && (s ? v->h[u].comb : comb) > 0) for (int i = 0; i < b->n; i++) llama(c, &w, b->x[i], b->y[i], b->z, b->r[i], (b->r[i] * 5 + 1) * (.8f + 1.5f * g) * (s ? 1.5f : 1), vac, i, s, p->marcas & F_NUCLEAR); }
@@ -394,33 +398,53 @@ void esfera_actitud(const Barco *b, double t, float x, float y, float r)
 
 /* --- mapa --- */
 static V3 foco_pos(const Barco *b, int f, double t) { return f < 0 ? add(cuerpo_abs(b->cuerpo, t), b->r) : cuerpo_abs(f, t); }
-static V3 mp_cam; static Cam mc; static const Barco *mb; static double mt;
+static V3 mp_cam, mp_c[NCUERPOS]; static Cam mc;
 static float tapado(V3 q) /* atenúa lo que queda detrás de un cuerpo */
 {
-    double D = len(q); V3 d = mul(q, 1 / D); for (int i = 0; i < NCUERPOS; i++) { V3 p = sub(cuerpo_abs(i, mt), mp_cam); double s = dot(p, d); if (s > 0 && s < D && len(sub(p, mul(d, s))) < cuerpos[i].radio) return .12f; } return 1;
+    double D = len(q); V3 d = mul(q, 1 / D); for (int i = 0; i < NCUERPOS; i++) { V3 p = mp_c[i]; double s = dot(p, d); if (s > 0 && s < D) { V3 e = sub(p, mul(d, s)); if (dot(e, e) < cuerpos[i].radio * cuerpos[i].radio) return .12f; } } return 1;
 }
+static double exc(const Orbita *o, double nu) { double k = floor((nu + M_PI) / (2 * M_PI)); nu -= k * 2 * M_PI; return 2 * atan2(sqrt(1 - o->e) * sin(nu / 2), sqrt(1 + o->e) * cos(nu / 2)) + k * 2 * M_PI; }
+/* Las elipses se recorren por anomalía excéntrica: puntos bien repartidos aunque sean muy alargadas. */
 static void ruta(const Orbita *o, V3 centro, double n0, double n1, u32 c, float g, int fund)
 {
-    enum { N = 120 }; float px = 0, py = 0; int ok = 0; for (int i = 0; i <= N; i++) { double u = n0 + (n1 - n0) * i / N; V3 q = add(centro, orbita_punto(o, u)); float x, y; int k = proyecta(&mc, sub(q, mp_cam), &x, &y) && fabsf(x) < 6000 && fabsf(y) < 6000; if (k && ok && (fmaxf(x, px) > 0 && fminf(x, px) < ANCHO && fmaxf(y, py) > 0 && fminf(y, py) < ALTO)) linea(px, py, x, y, g, conalfa(c, tapado(sub(q, mp_cam)) * (fund ? .25f + .75f * i / N : 1))); px = x; py = y; ok = k; }
+    enum { N = 128 }; float px = 0, py = 0; int ok = 0, el = o->e < 1 && isfinite(o->a); double b = el ? o->a * sqrt(1 - o->e * o->e) : 0; if (el) { n0 = exc(o, n0); n1 = exc(o, n1); } centro = sub(centro, mp_cam);
+    for (int i = 0, k = 0, m = 1; i <= N; i++, k = 0) for (; k < (i ? m : 1); k++) { /* los tramos largos en pantalla se parten */
+        double f = i ? (i - 1 + (k + 1.) / m) / N : 0, u = n0 + (n1 - n0) * f; V3 q = add(centro, el ? add(mul(o->ex, o->a * (cos(u) - o->e)), mul(o->ey, b * sin(u))) : orbita_punto(o, u)); float x, y; int v = proyecta(&mc, q, &x, &y) && fabsf(x) < 6000 && fabsf(y) < 6000;
+        if (i && m == 1) { float d = v && ok ? hypotf(x - px, y - py) : 0; if (d > 24 && fmaxf(x, px) > 0 && fminf(x, px) < ANCHO && fmaxf(y, py) > 0 && fminf(y, py) < ALTO) { m = (int)fminf(d / 12 + 1, 24); k = -1; continue; } }
+        if (v && ok && fmaxf(x, px) > 0 && fminf(x, px) < ANCHO && fmaxf(y, py) > 0 && fminf(y, py) < ALTO) linea(px, py, x, y, g, conalfa(c, tapado(q) * (fund ? .25f + .75f * f : 1))); px = x; py = y; ok = v; if (k == m - 1) { m = 1; break; } }
 }
-static void marca(V3 q, u32 c, const char *s, double val) { float x, y; if (!proyecta(&mc, sub(q, mp_cam), &x, &y) || x < -40 || x > ANCHO + 40 || y < -40 || y > ALTO + 40) return; tri2(x, y, x - 6, y - 11, x + 6, y - 11, c); if (val > 1e6) texto(T_PEQ, x, y - 33, c, CEN, "%s %.0f km", s, val / 1000); else if (val > 0) texto(T_PEQ, x, y - 33, c, CEN, "%s %.1f km", s, val / 1000); else texto(T_PEQ, x, y - 33, c, CEN, "%s", s); }
+/* Rótulos: cada uno busca un hueco libre cerca de su sitio; si no lo hay, no se pone. */
+static struct { float x, y, w; } rot[40]; static int nrot;
+static void rotulo(float x, float y, float dy, u32 c, const char *s)
+{
+    float w = ancho_texto(T_PEQ, s) + 6, h = 19; if (nrot == LEN(rot)) return;
+    for (int k = 0; k < 4; k++, y += dy) { int libre = 1; for (int i = 0; i < nrot; i++) if (fabsf(rot[i].x - x) < (rot[i].w + w) / 2 && fabsf(rot[i].y - y) < h) libre = 0; if (!libre) continue;
+        rot[nrot].x = x; rot[nrot].y = y; rot[nrot++].w = w; texto(T_PEQ, x + 1, y + 1, 0xc0100a06u, CEN, "%s", s); texto(T_PEQ, x, y, c, CEN, "%s", s); return; }
+}
+static void marca(V3 q, V3 centro, u32 c, const char *s, double val)
+{
+    float x, y, cx, cy; if (!proyecta(&mc, sub(q, mp_cam), &x, &y) || x < -40 || x > ANCHO + 40 || y < -40 || y > ALTO + 40) return;
+    if (proyecta(&mc, sub(centro, mp_cam), &cx, &cy) && hypotf(x - cx, y - cy) < 14) return; /* órbita diminuta: solo estorbaría */
+    char z[64]; if (val > 1e6) snprintf(z, sizeof z, "%s %.0f km", s, val / 1000); else if (val > 0) snprintf(z, sizeof z, "%s %.1f km", s, val / 1000); else snprintf(z, sizeof z, "%s", s);
+    tri2(x, y, x - 6, y - 11, x + 6, y - 11, c); rotulo(x, y - 33, -20, c, z);
+}
 static void tramos(const Tramo *tr, int n, const u32 *col, int fund, double t)
 {
     for (int i = 0; i < n; i++) { const Tramo *s = &tr[i]; const Orbita *o = &s->o; V3 ce = cuerpo_abs(s->cuerpo, i ? (cuerpos[s->cuerpo].padre == tr[0].cuerpo ? s->t0 : t) : t); double a = o->nu, b;
         if (s->fin == FIN_NADA && o->e < 1) b = a + 2 * M_PI; else { V3 r; kepler(o->mu, s->r, s->v, fmin(s->t1, s->t0 + 1e9) - s->t0, &r, NULL); b = atan2(dot(r, o->ey), dot(r, o->ex)); while (b < a) b += 2 * M_PI; if (s->t1 - s->t0 < o->per * .001) b = a; }
         ruta(o, ce, a, b, col[i % 4], i ? 2.2f : 2.6f, fund && !i); double R = cuerpos[s->cuerpo].radio; double na = b - a >= 2 * M_PI - .01 ? 1 : 0; double pp = 0; while (pp < a) pp += 2 * M_PI; double aa = M_PI; while (aa < a) aa += 2 * M_PI;
-        if (o->pe > R * .3 && (na || pp <= b)) marca(add(ce, orbita_punto(o, 0)), col[i % 4], "Pe", o->pe - R); if (o->e < 1 && (na || aa <= b)) marca(add(ce, orbita_punto(o, M_PI)), col[i % 4], "Ap", o->ap - R);
-        if (s->fin == FIN_ENCUENTRO || s->fin == FIN_ESCAPE) { char z[48]; snprintf(z, sizeof z, s->fin == FIN_ESCAPE ? "Sale de %s" : "Llega a %s", cuerpos[s->fin == FIN_ESCAPE ? s->cuerpo : s->destino].nombre); marca(add(ce, orbita_punto(o, b)), col[(i + 1) % 4], z, 0); } }
+        if (o->pe > R * .3 && (na || pp <= b)) marca(add(ce, orbita_punto(o, 0)), ce, col[i % 4], "Pe", o->pe - R); if (o->e < 1 && (na || aa <= b)) marca(add(ce, orbita_punto(o, M_PI)), ce, col[i % 4], "Ap", o->ap - R);
+        if (s->fin == FIN_ENCUENTRO || s->fin == FIN_ESCAPE) { char z[48]; snprintf(z, sizeof z, s->fin == FIN_ESCAPE ? "Sale de %s" : "Llega a %s", cuerpos[s->fin == FIN_ESCAPE ? s->cuerpo : s->destino].nombre); marca(add(ce, orbita_punto(o, b)), ce, col[(i + 1) % 4], z, 0); } }
 }
 void escena_mapa(const Barco *b, double t, VistaMapa *m, const Tramo *tr, int nt, const Tramo *tn, int nn)
 {
-    tic(); V3 f = foco_pos(b, m->foco, t), mira = norm(v3(-cos(m->giro) * cos(m->alza), -sin(m->giro) * cos(m->alza), -sin(m->alza))), up = v3(0, 0, 1); mp_cam = mad(f, mira, -m->dist); mt = t; mb = b; Cam lej = camara(mp_cam, mira, up, .8f, .05f, 5000); mc = lej; plat_estado(0, 0, 0); plat_color(&lej.vp, estrellas, NULL, nestrellas * 3); d2_fin();
+    tic(); V3 f = foco_pos(b, m->foco, t), mira = norm(v3(-cos(m->giro) * cos(m->alza), -sin(m->giro) * cos(m->alza), -sin(m->alza))), up = v3(0, 0, 1); mp_cam = mad(f, mira, -m->dist); nrot = 0; for (int i = 0; i < NCUERPOS; i++) mp_c[i] = sub(cuerpo_abs(i, t), mp_cam); Cam lej = camara(mp_cam, mira, up, .8f, .05f, 5000); mc = lej; plat_estado(0, 0, 0); plat_color(&lej.vp, estrellas, NULL, nestrellas * 3); d2_fin();
     int c = m->foco < 0 ? b->cuerpo : m->foco; for (int i = 1; i < NCUERPOS; i++) { V3 r, v; cuerpo_estado(i, t, &r, &v); int p = cuerpos[i].padre; double esc = cuerpos[i].a / m->dist; if (esc < .02 || (p == BRISA && esc < .06)) continue; Orbita o = orbita(cuerpos[p].mu, r, v); ruta(&o, cuerpo_abs(p, t), o.nu - 2 * M_PI, o.nu, i == c ? 0xb0a89888u : 0x70a89888u, 1.6f, 1); }
     d2_fin(); /* de lejos a cerca */
-    int od[NCUERPOS]; for (int i = 0; i < NCUERPOS; i++) od[i] = i; for (int i = 0; i < NCUERPOS; i++) for (int j = i + 1; j < NCUERPOS; j++) if (len(sub(cuerpo_abs(od[i], t), mp_cam)) < len(sub(cuerpo_abs(od[j], t), mp_cam))) { int q = od[i]; od[i] = od[j]; od[j] = q; }
-    for (int k = 0; k < NCUERPOS; k++) { int i = od[k]; V3 p = sub(cuerpo_abs(i, t), mp_cam); V3 sol = i ? norm(mul(cuerpo_abs(i, t), -1)) : v3(0, 0, 1); if (i == LUMBRE) { float ra = cuerpos[0].radio / len(p); if (dot(p, mira) > 0) brillo(&lej, norm(p), fmaxf(ra * 1.1f, .006f), fmaxf(ra * 5, .06f), 0xffe8faffu, 0xffa0e0ffu, 0x004090ffu); } cuerpo_dib(&lej, i, p, t, sol, 0); }
+    int od[NCUERPOS]; for (int i = 0; i < NCUERPOS; i++) od[i] = i; for (int i = 0; i < NCUERPOS; i++) for (int j = i + 1; j < NCUERPOS; j++) if (len(mp_c[od[i]]) < len(mp_c[od[j]])) { int q = od[i]; od[i] = od[j]; od[j] = q; }
+    for (int k = 0; k < NCUERPOS; k++) { int i = od[k]; V3 p = mp_c[i]; V3 sol = i ? norm(mul(cuerpo_abs(i, t), -1)) : v3(0, 0, 1); if (i == LUMBRE) { float ra = cuerpos[0].radio / len(p); if (dot(p, mira) > 0) brillo(&lej, norm(p), fmaxf(ra * 1.1f, .006f), fmaxf(ra * 5, .06f), 0xffe8faffu, 0xffa0e0ffu, 0x004090ffu); } cuerpo_dib(&lej, i, p, t, sol, 0); }
     static const u32 c1[4] = {0xfff0d060u, 0xff70b0ffu, 0xffc080f0u, 0xff80e090u}, c2[4] = {0xff4e8cffu, 0xff60d0f0u, 0xffd090e0u, 0xff90f0b0u}; if (b->estado == S_VUELO) { tramos(tr, nt, c1, 1, t); if (nn) tramos(tn, nn, c2, 0, t); }
-    for (int i = 0; i < NCUERPOS; i++) { float x, y; V3 p = sub(cuerpo_abs(i, t), mp_cam); if (!proyecta(&lej, p, &x, &y)) continue; double esc = cuerpos[i].padre >= 0 ? cuerpos[i].a / m->dist : 9; if (cuerpos[i].padre == BRISA && esc < .06) continue; float r = cuerpos[i].radio / len(p) * lej.f; if (r < 200) texto(T_PEQ, x, y + fmaxf(r, 3) + 5, 0xffd0c8c0u, CEN, "%s", cuerpos[i].nombre); }
+    for (int i = 0; i < NCUERPOS; i++) { float x, y; V3 p = mp_c[i]; if (!proyecta(&lej, p, &x, &y)) continue; double esc = cuerpos[i].padre >= 0 ? cuerpos[i].a / m->dist : 9; if (cuerpos[i].padre == BRISA && esc < .06) continue; float r = cuerpos[i].radio / len(p) * lej.f; if (r < 200) rotulo(x, y + fmaxf(r, 3) + 5, 19, 0xffd0c8c0u, cuerpos[i].nombre); }
     for (int i = 0; i < NFLOTA; i++) if (pa.flota[i].usada) { Barco *q = &pa.flota[i]; if (q->estado == S_POSADA) barco_posado(q, t); float x, y; V3 p = sub(add(cuerpo_abs(q->cuerpo, t), q->r), mp_cam); if (len(q->r) / m->dist > .02 && proyecta(&lej, p, &x, &y)) { marco(x - 4, y - 4, 8, 8, 2, conalfa(0xffc0d0a0u, tapado(p))); } }
     float x, y; V3 p = sub(add(cuerpo_abs(b->cuerpo, t), b->r), mp_cam); if (b->usada && proyecta(&lej, p, &x, &y)) { u32 k = conalfa(0xffffffffu, fmaxf(tapado(p), .5f)); tri2(x, y - 9, x - 7, y + 6, x + 7, y + 6, k); tri2(x, y - 4, x - 4, y + 4, x + 4, y + 4, CORAL_); }
     if (b->nodo && !b->nodo_inic && b->estado == S_VUELO) { /* con el nodo ya iniciado lo pinta vuelo.c */ int cc; V3 r; nodo_dv_mundo(b, t, &cc, &r, NULL); V3 q = sub(add(cuerpo_abs(cc, t), r), mp_cam); if (proyecta(&lej, q, &x, &y)) { disco(x, y, 9, 0xff20140eu); arco(x, y, 6, 9, 0, 6.2832f, CORAL_); disco(x, y, 3, CREMA_); } }

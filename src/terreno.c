@@ -228,8 +228,10 @@ void terreno_dib(const Cam *k, int c, V3 pos, double t, V3 sol, int precarga, fl
     float di[NTROZOS]; int cupo = precarga ? 60 : 6;
     for (int i = 0; i < nlista; i++) { Trozo *q = &tz[lista[i]]; float a = T.atm ? tau_en(&T, len(sub(q->centro, T.cam))) : 0; di[i] = !q->luz ? 9 : fabsf(a - q->tau) / (1 + a) + fabsf((float)dot(q->up, T.sol) - q->elc) * 3 + fabsf(opaco - q->alfa) * 2; if (di[i] > .22f) { trozo_luz(q, &T); cupo--; di[i] = 0; } }
     while (cupo-- > 0) { int m = -1; for (int i = 0; i < nlista; i++) if (di[i] > .004f && (m < 0 || di[i] > di[m])) m = i; if (m < 0) break; trozo_luz(&tz[lista[m]], &T); di[m] = 0; }
-    plat_estado(1, 1, 0);
-    for (int i = 0; i < nlista; i++) { Trozo *q = &tz[lista[i]]; V3 p = sub(q->centro, T.cam); M4 m = T.rot; m.m[12] = p.x * m.m[0] + p.y * m.m[4]; m.m[13] = p.x * m.m[1] + p.y * m.m[5]; m.m[14] = p.z; m = m4mul(m, k->vp); plat_color(&m, q->v, tidx, tidxn); }
+    plat_estado(1, 1, 0); int ni = tidxn;
+    if (opaco < 1) { /* fundido: de cerca a lejos y sin faldones, para que cada punto se mezcle una sola vez */
+        ni = (TN - 1) * (TN - 1) * 6; for (int i = 1; i < nlista; i++) for (int j = i; j > 0 && len(sub(tz[lista[j]].centro, T.cam)) < len(sub(tz[lista[j - 1]].centro, T.cam)); j--) { short a = lista[j]; lista[j] = lista[j - 1]; lista[j - 1] = a; } }
+    for (int i = 0; i < nlista; i++) { Trozo *q = &tz[lista[i]]; V3 p = sub(q->centro, T.cam); M4 m = T.rot; m.m[12] = p.x * m.m[0] + p.y * m.m[4]; m.m[13] = p.x * m.m[1] + p.y * m.m[5]; m.m[14] = p.z; m = m4mul(m, k->vp); plat_color(&m, q->v, tidx, ni); }
     /* grano sobre lo más cercano; a ras de suelo se acorta porque de lado centellea */
     float alc = clampf((float)(T.alt - suelo(c, T.n)) * 22, 420, 4200); short ce[MAX_GRANO]; float cd[MAX_GRANO]; int n = 0;
     for (int i = 0; i < nlista && opaco >= 1; i++) { Trozo *q = &tz[lista[i]]; if (c == BRISA && q->hmax <= 0) continue; float d = fmaxf(0, len(sub(q->centro, T.cam)) - q->radio); if (d > alc || (n == MAX_GRANO && d >= cd[n - 1])) continue; int j = n < MAX_GRANO ? n++ : n - 1; while (j > 0 && cd[j - 1] > d) { cd[j] = cd[j - 1]; ce[j] = ce[j - 1]; j--; } cd[j] = d; ce[j] = lista[i]; }
@@ -238,5 +240,5 @@ void terreno_dib(const Cam *k, int c, V3 pos, double t, V3 sol, int precarga, fl
         const Sol1 *z = sol_en(c, dot(q->up, T.sol)); float l = fmaxf(dot(q->up, T.sol), 0); V3 p = mul(sub(q->centro, T.cam), .9995); M4 m = m4escala(T.rot, .9995f); m.m[12] = p.x * r.m[0] + p.y * r.m[4]; m.m[13] = p.x * r.m[1] + p.y * r.m[5]; m.m[14] = p.z; m = m4mul(m, k->vp);
         plat_tex(&m, q->w, tidx, (TN - 1) * (TN - 1) * 6, tgrano, rgbaf((z->a[0] + z->s[0] * l) * .75f, (z->a[1] + z->s[1] * l) * .75f, (z->a[2] + z->s[2] * l) * .75f, a * .42f)); }
     plat_estado(1, 1, 0);
-    terreno_dibujados = nlista; esc = fminf(1, esc * (nlista < MAX_TROZOS - 9 ? 1.012f : 1));
+    terreno_dibujados = nlista; esc = fminf(1.8f, esc * (nlista < MAX_TROZOS - 8 ? 1.012f : 1));
 }

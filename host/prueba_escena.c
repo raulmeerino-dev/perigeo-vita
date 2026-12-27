@@ -53,7 +53,7 @@ static void g_transicion(void)
     static const int cs[3] = {BRISA, GUIJA, COBALTO}; static const double hs[6] = {30000, 38000, 43000, 47000, 51500, 53000}; for (int k = 0; k < 3; k++) for (int h = 0; h < 6; h++) { coloca(cs[k], sitio(cs[k], .5f, 0, 2 + k), hs[h], 0); v.dist = 40; v.alza = .55f; v.giro = .8f; char s[32]; snprintf(s, sizeof s, "tr%d_%05.0f", cs[k], hs[h]); quieto(0, s); }
 }
 static void g_planetas(void) { static const int cs[6] = {CENIZA, BRISA, GUIJA, NACAR, COBALTO, VENDAVAL}; for (int k = 0; k < 6; k++) { char s[24]; host_limpia(); escena_planeta(cs[k], 0, .3f, cs[k] == VENDAVAL ? 5 : 3.2f, k == 1 ? .3f : 0); snprintf(s, sizeof s, "planeta_%d", cs[k]); foto(s); }
-    b.cuerpo = VENDAVAL; b.r = v3(6.5e6, 5e6, 1.2e6); b.vel = v3(0, 0, 0); b.empuje = 0; v.dist = 30; v.alza = .15f; v.giro = 3.7f; quieto(0, "vendaval_orb"); b.r = v3(4.3e6, 1e6, 3e5); v.alza = .4f; quieto(0, "vendaval_bajo"); }
+    b.cuerpo = VENDAVAL; b.r = add(mul(sitio(VENDAVAL, .5f, 0, 0), 1.1e7), v3(0, 0, 2e6)); b.vel = v3(0, 0, 0); b.empuje = 0; v.dist = 30; v.alza = .15f; v.giro = .5f; v.alza = .5f; quieto(0, "vendaval_orb"); b.r = mul(sitio(VENDAVAL, .6f, 0, 0), 4.3e6); v.alza = .4f; quieto(0, "vendaval_bajo"); }
 static void g_mapa(void)
 {
     memset(&b, 0, sizeof b); nave_de_plano(&b.v, &pa.planos[1]); b.usada = 1; b.estado = S_VUELO; b.cuerpo = BRISA; b.q = qaxis(v3(0, 0, 1), 0); double r = 4.7e5, vv = sqrt(2 * cuerpos[BRISA].mu * (1 / r - 1 / (r + cuerpos[GUIJA].a))); static Tramo tr[4], tn[4]; int nt = 0;
@@ -101,9 +101,34 @@ static void g_movimiento(void)
     V3 g = sitio(GUIJA, .5f, 0, 0), gd = norm(cross(g, v3(.2, .1, 1))); recorrido("luna_2000", GUIJA, g, gd, 400, 400, 2000, 10); recorrido("luna_baja", GUIJA, g, gd, 60000, 10, 400, 25);
     static const int cs[5] = {BRISA, GUIJA, NACAR, CENIZA, COBALTO}; long peor = 0; host_fondo = 0xffff00ffu; for (int i = 0; i < 25; i++) { int c = cs[(i * 3) % 5]; coloca(c, sitio(c, .5f, 0, i), 50 + 700 * (i % 4), 0); vuelo(0, 0); int k = agujeros(); if (k > peor) peor = k; } host_fondo = 0xff000000u; printf("  cambio de cuerpo sin aviso: %ld px sin suelo\n", peor); PRUEBA(peor == 0, "cambio de cuerpo: %ld px", peor);
 }
+/* Centro de los píxeles del color k (con holgura) dentro de la esfera de actitud. */
+static int busca(u32 k, float x, float y, float r, float *cx, float *cy)
+{
+    const u32 *p = host_pixeles(); double sx = 0, sy = 0; int n = 0; for (int j = (int)(y - r); j <= y + r; j++) for (int i = (int)(x - r); i <= x + r; i++) { u32 q = p[j * ANCHO + i]; int d = 0; for (int s = 0; s < 24; s += 8) d += abs((int)(q >> s & 255) - (int)(k >> s & 255)); if (d < 24) { sx += i + .5; sy += j + .5; n++; } }
+    if (n) { *cx = sx / n; *cy = sy / n; } return n;
+}
+static void g_actitud(void)
+{
+    static const char *no[8] = {"vertical", "norte", "este", "sur", "oeste", "noreste", "noroeste", "abajo"}; const float R = 100; host_limpia(); nave_de_plano(&b.v, &pa.planos[1]); float px[8], py[8], rx[8], ry[8], rz[8]; V3 pr[8]; b.nodo = 0;
+    for (int k = 0; k < 8; k++) { /* cada vista, con su prógrado a un lado conocido */
+        coloca(BRISA, norm(v3(.6, .5, .4)), 2e5, 0); V3 up = norm(b.r), nr = norm(sub(v3(0, 0, 1), mul(up, up.z))), es = norm(cross(v3(0, 0, 1), b.r)); V3 z = k == 0 ? up : k == 7 ? mul(up, -1) : k == 1 ? nr : k == 2 ? es : k == 3 ? mul(nr, -1) : k == 4 ? mul(es, -1) : norm(add(mul(up, .25), add(nr, mul(es, k == 5 ? 1 : -1))));
+        V3 y = k == 0 || k == 7 ? nr : norm(sub(up, mul(z, dot(up, z)))), x = cross(y, z), dr = cross(z, y); b.q = qbase(x, y, z); rx[k] = dot(nr, dr); ry[k] = dot(nr, y); rz[k] = dot(nr, z); float a = k & 1 ? .5f : -.4f, c = k & 2 ? .3f : -.45f; pr[k] = v3(a, c, 0); b.vel = mul(norm(add(add(mul(dr, a), mul(y, c)), mul(z, sqrt(1 - a * a - c * c)))), 2200);
+        px[k] = 130 + k % 4 * 233; py[k] = 130 + k / 4 * 260; esfera_actitud(&b, 0, px[k], py[k], R); texto(T_PEQ, px[k], py[k] + 110, CREMA_, CEN, "%s", no[k]); }
+    foto("actitud");
+    for (int k = 0; k < 8; k++) { float x, y; int n = busca(0xff50e0d8u, px[k], py[k], R, &x, &y); float ex = px[k] + (float)pr[k].x * R, ey = py[k] - (float)pr[k].y * R; printf("  %-10s prógrado en (%+.1f, %+.1f), esperado (%+.1f, %+.1f)\n", no[k], x - px[k], py[k] - y, ex - px[k], py[k] - ey); PRUEBA(n > 20 && hypotf(x - ex, y - ey) < 4, "actitud %s", no[k]);
+        /* el meridiano rojo tiene que quedar hacia el norte */
+        n = busca(0xff4f6bf2u, px[k], py[k], R - 2, &x, &y); x -= px[k]; y = py[k] - y; printf("  %-10s norte: %d px en (%+.1f, %+.1f), rumbo (%+.2f, %+.2f, %+.2f)\n", no[k], n, n ? x : 0, n ? y : 0, rx[k], ry[k], rz[k]);
+        PRUEBA(rz[k] < -.5 ? n < 40 : fabsf(rz[k]) > .1f || k % 7 == 0 ? n > 40 && (fabsf(rx[k]) < .3f ? fabsf(x) < 6 : x * rx[k] > 15) && (k % 7 || y > 15) : 1, "norte en %s", no[k]); }
+}
+/* Centenares de laterales y todos los motores encendidos: la nave se aligera, pero ni suelo ni interfaz se quedan sin memoria. */
+static void g_carga(void)
+{
+    Plano p; memset(&p, 0, sizeof p); p.n = MAXP; for (int i = 0; i < p.n; i++) { p.h[i].p = i == 0 ? P_ALBATROS : i % 6 == 5 ? P_TITAN : P_M2; if (i) { p.h[i].lat[0] = P_LGEM + 1; p.h[i].nlat[0] = 8; p.h[i].lat[1] = P_LPET + 1; p.h[i].nlat[1] = 8; } } nave_de_plano(&b.v, &p); int nl = 0; for (int i = 0; i < b.v.n; i++) nl += b.v.h[i].nlat[0] + b.v.h[i].nlat[1];
+    static const float di[3] = {40, 110, 400}; unsigned long mem = host_cua_max; for (int k = 0; k < 3; k++) { coloca(BRISA, sitio(BRISA, .6f, 0, 1), 400, 0); for (int i = 0; i < b.v.n; i++) b.v.h[i].est |= E_LENC | E_ENC; b.gas = 1; b.empuje = 9000; v.dist = di[k]; v.alza = .2f; v.giro = 1; host_cua_max = 0; host_fondo = 0xffff00ffu; asienta(0); vuelo(0, 0); int ag = agujeros(); host_fondo = 0xff000000u; void *q = plat_cuadro(600 * 1024); esfera_actitud(&b, 0, 480, 440, 70); texto(T_NOR, 20, 20, CREMA_, IZQ, "Interfaz"); char s[24]; snprintf(s, sizeof s, "carga_%d", k); foto(s); printf("  %d laterales; %lu KB; quedan 600 KB: %s\n", nl, host_cua_max / 1024, q ? "sí" : "no"); PRUEBA(q && !ag, "carga %d", k); if (mem > host_cua_max) host_cua_max = mem; }
+}
 int main(int argc, char **argv)
 {
-    static const struct { const char *n; void (*f)(void); } gr[] = {{"base", g_base}, {"vuelo", g_vuelo}, {"cuerpos", g_cuerpos}, {"sol", g_sol}, {"transicion", g_transicion}, {"planetas", g_planetas}, {"mapa", g_mapa}, {"mini", g_mini}, {"piezas", g_piezas}, {"movimiento", g_movimiento}};
+    static const struct { const char *n; void (*f)(void); } gr[] = {{"base", g_base}, {"vuelo", g_vuelo}, {"cuerpos", g_cuerpos}, {"sol", g_sol}, {"transicion", g_transicion}, {"planetas", g_planetas}, {"mapa", g_mapa}, {"actitud", g_actitud}, {"carga", g_carga}, {"mini", g_mini}, {"piezas", g_piezas}, {"movimiento", g_movimiento}};
     mkdir("build", 0777); mkdir("build/shots", 0777); double a = ms(); juego_iniciar(); printf("arranque %.0f ms\n", ms() - a); planos_base();
     for (int i = 0; i < LEN(gr); i++) { int si = argc < 2; for (int k = 1; k < argc; k++) si |= !strcmp(argv[k], gr[i].n); if (si) { printf("[%s]\n", gr[i].n); gr[i].f(); } }
     printf("máximo: %ld triángulos, %d dibujos, %lu KB por cuadro; fallos: %d\n", max_tri, max_dib, host_cua_max / 1024, fallos); return fallos > 0;

@@ -41,6 +41,11 @@ int tris_visibles(const float *lado, int ni, float min) { int a = 0, b = (ni / 3
 static void compacta(Modelo *m)
 {
     m->lado = ordena_tris(m->pos, 3, m->idx, m->ni);
+    /* vértices por orden de uso: los primeros triángulos solo necesitan los primeros vértices */
+    int nt = m->ni / 48 + 2, k = 0; u16 *ord = malloc(m->nv * 2), *nue = malloc(m->nv * 2); m->vt = calloc(nt, 2); memset(nue, 255, m->nv * 2);
+    for (int i = 0; i < m->ni; i++) { u16 *q = &m->idx[i]; if (nue[*q] == 65535) { ord[k] = *q; nue[*q] = k++; } *q = nue[*q]; m->vt[i / 48 + 1] = k; }
+    float *po = malloc(k * 12); s8 *no = malloc(k * 4); u8 *al = malloc(k * 4); for (int i = 0; i < k; i++) { memcpy(po + i * 3, m->pos + ord[i] * 3, 12); memcpy(no + i * 4, m->nor + ord[i] * 4, 4); memcpy(al + i * 4, m->alb + ord[i] * 4, 4); }
+    free(m->pos); free(m->nor); free(m->alb); free(ord); free(nue); m->pos = po; m->nor = no; m->alb = al; m->nv = k;
     enum { NH = 8192 }; static u16 tn[NH], tc[NH]; memset(tn, 0, sizeof tn); memset(tc, 0, sizeof tc); static int may;
     u32 *kn = malloc(m->nv * 4), *kc = malloc(m->nv * 8); m->vc = malloc(m->nv * 2); m->bajo = 1e9f;
     for (int v = 0; v < m->nv; v++) {
@@ -110,31 +115,32 @@ int cam_ve(const Cam *c, float cx, float cy, float cz, float r, float min)
     float x = cx * c->d.x + cy * c->d.y + cz * c->d.z, y = cx * c->ar.x + cy * c->ar.y + cz * c->ar.z;
     return (fabsf(x) - r * 1.4f) * c->f <= z * (ANCHO / 2) && (fabsf(y) - r * 1.2f) * c->f <= z * (ALTO / 2) && r * c->f >= min * z;
 }
-typedef struct { short m; u8 pr; int ni; float c, s, x, y, z, e, a, v; } PL;
+typedef struct { short m; u8 pr; int ni, nv; float c, s, x, y, z, e, a, v; } PL;
 static PL pl[640]; static int npl; static long gasto; /* bytes de naves en este cuadro */
-#define TOPE_NAVES 1500000L
+#define TOPE_NAVES 1200000L
+#define TOPE_MINI 2000000L
 void lote_cuadro(void) { gasto = 0; }
 /* pr 0: imprescindible; 1 y 2: laterales, que se sacrifican si no caben. */
-void lote_pieza(int m, float an, float x, float y, float z, float e, float a, int pr) { if (m < 0 || m >= nmodelos || npl == LEN(pl)) return; PL q = {m, pr, 0, an ? cosf(an) : 1, an ? sinf(an) : 0, x, y, z, e, a, 0}; pl[npl++] = q; }
+void lote_pieza(int m, float an, float x, float y, float z, float e, float a, int pr) { if (m < 0 || m >= nmodelos || npl == LEN(pl)) return; PL q = {m, pr, 0, 0, an ? cosf(an) : 1, an ? sinf(an) : 0, x, y, z, e, a, 0}; pl[npl++] = q; }
 static int por_valor(const void *a, const void *b) { float x = ((const PL *)a)->v, y = ((const PL *)b)->v; return x < y ? 1 : x > y ? -1 : 0; }
 void lote_dib(const M4 *w, const Cam *c, const Luz *l)
 {
-    const float *W = w->m; float L[3], H[3], esc = sqrtf(W[0] * W[0] + W[1] * W[1] + W[2] * W[2]); ejes_luz(W, c, l, L, H); M4 t = m4mul(*w, c->vp); int n = 0; long pide = 0;
+    const float *W = w->m; float L[3], H[3], esc = sqrtf(W[0] * W[0] + W[1] * W[1] + W[2] * W[2]); ejes_luz(W, c, l, L, H); M4 t = m4mul(*w, c->vp); int n = 0; long pide = 0, tope = c->f > 0 ? TOPE_NAVES : TOPE_MINI;
     for (int i = 0; i < npl; i++) {
         PL *p = &pl[i]; const Modelo *m = &modelos[p->m]; float z = p->z + (m->alto + m->bajo) / 2, r = (m->radio + (m->alto - m->bajo) / 2) * esc, X = p->x * W[0] + p->y * W[4] + z * W[8] + W[12], Y = p->x * W[1] + p->y * W[5] + z * W[9] + W[13], Z = p->x * W[2] + p->y * W[6] + z * W[10] + W[14]; if (!cam_ve(c, X, Y, Z, r, 1.3f)) continue;
-        float d = -(X * c->at.x + Y * c->at.y + Z * c->at.z) - r, px = c->f > 0 && d > 1 ? c->f * esc / d : 1e6f; p->ni = tris_visibles(m->lado, m->ni, 1.4f / px); if (!p->ni) continue;
+        float d = -(X * c->at.x + Y * c->at.y + Z * c->at.z) - r, px = c->f > 0 && d > 1 ? c->f * esc / d : 1e6f; p->ni = tris_visibles(m->lado, m->ni, 1.4f / px); if (!p->ni) continue; p->nv = m->vt[(p->ni + 47) / 48];
         /* de los laterales valen más los grandes y los que miran a la cámara */
-        float cara = p->c * (W[0] * X + W[1] * Y + W[2] * Z) + p->s * (W[4] * X + W[5] * Y + W[6] * Z); p->v = p->pr ? (3 - p->pr) * fminf(px, 1e4f) * r * (cara <= 0 ? 1 : .3f) : 1e30f; pide += m->nv * 16 + p->ni * 2; pl[n++] = *p; }
-    if (gasto + pide > TOPE_NAVES) { qsort(pl, n, sizeof *pl, por_valor); long g = gasto; int k = 0; for (int i = 0; i < n; i++) { long b = modelos[pl[i].m].nv * 16 + pl[i].ni * 2; if (pl[i].pr && g + b > TOPE_NAVES) continue; g += b; pl[k++] = pl[i]; } n = k; }
+        float cara = p->c * (W[0] * X + W[1] * Y + W[2] * Z) + p->s * (W[4] * X + W[5] * Y + W[6] * Z); p->v = p->pr ? (3 - p->pr) * fminf(px, 1e4f) * r * (cara <= 0 ? 1 : .3f) : 1e30f; pide += p->nv * 16 + p->ni * 2; pl[n++] = *p; }
+    if (gasto + pide > tope) { qsort(pl, n, sizeof *pl, por_valor); long g = gasto; int k = 0; for (int i = 0; i < n; i++) { long b = pl[i].nv * 16 + pl[i].ni * 2; if (pl[i].pr && g + b > tope) continue; g += b; pl[k++] = pl[i]; } n = k; }
     for (int i = 0; i < n;) {
-        int nv = 0, ni = 0, j = i; for (; j < n && nv + modelos[pl[j].m].nv < 65536; j++) { nv += modelos[pl[j].m].nv; ni += pl[j].ni; }
+        int nv = 0, ni = 0, j = i; for (; j < n && nv + pl[j].nv < 65536; j++) { nv += pl[j].nv; ni += pl[j].ni; }
         VC *v = plat_cuadro(nv * sizeof(VC)); u16 *x = plat_cuadro(ni * 2); if (!v || !x) break;
         gasto += nv * 16 + ni * 2;
         for (int b = 0, q = 0; i < j; i++) {
             const PL *p = &pl[i]; const Modelo *m = &modelos[p->m]; Luz k = *l; k.emite = p->e; k.amb += p->a; float C = p->c, S = p->s, l1[3] = {L[0] * C + L[1] * S, L[1] * C - L[0] * S, L[2]}, h1[3] = {H[0] * C + H[1] * S, H[1] * C - H[0] * S, H[2]}; modelo_luz(m, l1, h1, &k, tono_v);
-            const float *o = m->pos; const u16 *vc = m->vc; VC *d = v + b; for (int a = 0; a < m->nv; a++, o += 3) { VC z = {o[0] * C - o[1] * S + p->x, o[0] * S + o[1] * C + p->y, o[2] + p->z, tono_v[vc[a]]}; d[a] = z; }
+            const float *o = m->pos; const u16 *vc = m->vc; VC *d = v + b; for (int a = 0; a < p->nv; a++, o += 3) { VC z = {o[0] * C - o[1] * S + p->x, o[0] * S + o[1] * C + p->y, o[2] + p->z, tono_v[vc[a]]}; d[a] = z; }
             for (int a = 0; a < p->ni; a++) x[q + a] = m->idx[a] + b;
-            q += p->ni; b += m->nv;
+            q += p->ni; b += p->nv;
         }
         plat_color(&t, v, x, ni);
     }
@@ -143,10 +149,18 @@ void lote_dib(const M4 *w, const Cam *c, const Luz *l)
 void modelo_dib(int i, const M4 *w, const Cam *c, const Luz *l) { if (i < 0) return; lote_pieza(i, 0, 0, 0, 0, l->emite, 0, 0); lote_dib(w, c, l); }
 
 /* --- 2D --- */
-#define LOTE 1536
-static VC *lote; static int nl;
-void d2_fin(void) { if (nl) plat_color(&M2D, lote, NULL, nl); nl = 0; lote = NULL; }
-static VC *hazsitio(int n) { if (lote && nl + n > LOTE) d2_fin(); if (!lote) { lote = plat_cuadro(LOTE * sizeof(VC)); nl = 0; if (!lote) return NULL; } VC *v = lote + nl; nl += n; return v; }
+/* El lote crece de poco en poco mientras la memoria del cuadro sea contigua: muchos lotes cortos no la agotan. */
+enum { TANDA = 96, LOTE = 60000 };
+static VC *lote; static int nl, cabe;
+void d2_fin(void) { if (nl) plat_color(&M2D, lote, NULL, nl); nl = cabe = 0; lote = NULL; }
+static VC *hazsitio(int n)
+{
+    if (nl + n > cabe) {
+        VC *v = nl + n <= LOTE ? plat_cuadro(TANDA * sizeof(VC)) : NULL;
+        if (v && lote && v == lote + cabe) cabe += TANDA; else { d2_fin(); lote = v ? v : plat_cuadro(TANDA * sizeof(VC)); if (!lote) return NULL; cabe = TANDA; }
+    }
+    VC *v = lote + nl; nl += n; return v;
+}
 static inline void p2(VC *v, float x, float y, u32 c) { v->x = x; v->y = y; v->z = 0; v->c = c; }
 void tri2(float ax, float ay, float bx, float by, float cx, float cy, u32 c) { VC *v = hazsitio(3); if (!v) return; p2(v, ax, ay, c); p2(v + 1, bx, by, c); p2(v + 2, cx, cy, c); }
 static void cuad(float ax, float ay, float bx, float by, float cx, float cy, float dx, float dy, u32 c0, u32 c1) { VC *v = hazsitio(6); if (!v) return; p2(v, ax, ay, c0); p2(v + 1, bx, by, c0); p2(v + 2, cx, cy, c1); p2(v + 3, ax, ay, c0); p2(v + 4, cx, cy, c1); p2(v + 5, dx, dy, c1); }
