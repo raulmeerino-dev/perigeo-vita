@@ -13,7 +13,7 @@ import math
 from pathlib import Path
 
 R = 400_000.0
-MU = 9.81 * R**2
+MU = 9.80665 * R**2
 G0 = 9.80665
 
 

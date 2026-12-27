@@ -4,6 +4,23 @@
 int main(void)
 {
     mundo_iniciar();
+    if (fabs(cuerpos[LUMBRE].g-274.0)>1e-8 || fabs(cuerpos[GUIJA].g-1.624)>1e-8) return 1;
+    for (int i=1;i<NCUERPOS;i++) {
+        V3 r0,v0,r1,v1;
+        cuerpo_estado(i,0,&r0,&v0);
+        cuerpo_estado(i,2*M_PI/cuerpos[i].n,&r1,&v1);
+        if (len(sub(r0,r1))>.01 || len(sub(v0,v1))>.001) return 1;
+    }
+    for (int pct=0; pct<=100; pct+=5) {
+        Plano prueba={.n=3,.h={{.p=P_GARZA},{.p=P_SEPS},{.p=P_S1}}};
+        prueba.h[1].sep=sep_ajuste(pct);
+        Barco x={.estado=S_VUELO,.q={1,0,0,0}};
+        nave_de_plano(&x.v,&prueba);
+        neventos=0;
+        barco_separar(&x,1,0);
+        if (neventos!=2 || fabs(x.vel.z-pct/100.)>1e-5 ||
+            fabs(.9*x.vel.z+1.17*eventos[0].vel.z)>1e-5) return 1;
+    }
     double mu = cuerpos[BRISA].mu;
     V3 p = v3(480000, 0, 0), q, u;
     double vc = sqrt(mu / len(p));
