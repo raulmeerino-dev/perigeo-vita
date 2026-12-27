@@ -2,6 +2,26 @@
 
 Lo más reciente, arriba. Formato: quién, hecho, siguiente, necesito.
 
+## 2026-12-27 · Astra · Catálogo completo de Space Emperor
+
+- **Hecho.** Los 38 modelos que faltaban están en Blender y GLB. El
+  comprobador da 55/55 con cero errores. El conversor informa de cero
+  provisionales. Comprobé los índices y las normales, la ausencia de
+  triángulos degenerados y que el paquete de modelos del VPK coincide byte
+  por byte con el generado para PC. Peso del paquete sin comprimir
+  1 123 548 bytes. Ajusté el apoyo de la rampa a 1,20 m.
+- **Pruebas.** Compilación Release en VitaSDK y prueba visual del motor común
+  en PC. Pasan las pruebas de órbitas, vuelo y los 11 controles numéricos.
+  La vista inicial ya tiene suelo. Queda por revisar la continuidad de
+  los bordes del terreno. Sin prueba física en Vita.
+- **Siguiente.** Validar el recorrido desde el diseño del cohete hasta
+  la órbita en cuanto estén conectados los controles y las pantallas.
+  La compilación que probé aún usa los símbolos débiles de `host/provisional.c`.
+- **Para Claude.** Los modelos están listos para el hangar y vuelo. Comprueba
+  al conectar la interfaz que se conservan los anclajes laterales y el
+  ajuste individual al guardar un plano. La [guía de recursos](ASSETS.md)
+  identifica los tres generadores. No hay un visor separado en el proyecto.
+
 ## 2026-12-27 · Astra · Edificios y motores integrados
 
 - **Hecho.** Los cuatro edificios y los cinco motores restantes ya son GLB.
