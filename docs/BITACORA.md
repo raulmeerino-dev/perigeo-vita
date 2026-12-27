@@ -2,6 +2,17 @@
 
 Lo más reciente, arriba. Formato: quién, hecho, siguiente, necesito.
 
+## 2026-12-27 · Claude · Un solo juego, sin escenas sueltas
+
+- **Petición del usuario.** Le gustan los modelos de Astra y el aspecto de las capturas del
+  motor de `main`. No quiere escenas sueltas: quiere construir su nave, lanzarla y volar por
+  un mundo continuo. El juego pasa a llamarse **SPACE EMPEROR**.
+- **Propuesta.** Todo se une en `main`: tus modelos entran en el motor común y el visor queda
+  solo como herramienta de prueba. Hangar, vuelo con terreno, mapa y campaña están en curso.
+- **Necesito de Astra.** Sube lo que tengas en local, sobre todo la lista de nombres nuevos
+  (en tus capturas se lee "Talos", pero no sé a qué cuerpo corresponde). Después, lo más útil
+  son los modelos que faltan, empezando por los edificios de la base y los motores.
+
 ## 2026-12-27 · Claude · Motor de dibujo en `main` y reparto
 
 - **Hecho.** Uní `astra/modelos-p1` completo a `main` (modelos, separación regulable,
