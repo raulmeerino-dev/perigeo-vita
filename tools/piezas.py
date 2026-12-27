@@ -290,7 +290,7 @@ def lineal(hexadecimal):
     return tuple(((v/255+.055)/1.055)**2.4 if v>10 else v/3294.6 for v in bytes.fromhex(hexadecimal))
 
 
-def acabado(me, radio):
+def acabado(me, radio, suavizado=.77):
     bm=bmesh.new()
     bm.from_mesh(me)
     # Los perfiles abiertos ya tienen una orientación explícita, incluida la
@@ -309,7 +309,7 @@ def acabado(me, radio):
         if all(e.is_manifold for f in grupo for e in f.edges):
             bmesh.ops.recalc_face_normals(bm,faces=list(grupo))
     for e in bm.edges:
-        e.smooth=e.is_manifold and e.calc_face_angle(0)<.77
+        e.smooth=e.is_manifold and e.calc_face_angle(0)<suavizado
     # Guardar el color de cada polígono antes de triangular.
     capa=bm.loops.layers.float_color.new("Color")
     for f in bm.faces:
@@ -356,7 +356,10 @@ def exportar(f):
     me.from_pydata(vertices,[],faces)
     for p,s in zip(me.polygons,lisas):
         p.use_smooth=s
-    acabado(me,{'plataforma':.96,'termometro':.05,'para_abierto':.7}.get(nombre,.21))
+    if nombre in ('piloto','piloto_arena'):
+        acabado(me,.045,1.42)
+    else:
+        acabado(me,{'plataforma':.96,'termometro':.05,'para_abierto':.7}.get(nombre,.21))
     ob=bpy.data.objects.new(nombre,me)
     bpy.context.collection.objects.link(ob)
     ob.select_set(True)

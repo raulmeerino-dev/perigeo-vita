@@ -9,7 +9,7 @@ La lista completa, con medidas, está en [`assets/lista.csv`](../assets/lista.cs
 
 - Ingeniería creíble con carácter propio. Blanco crema, grafito y metal; acentos
   coral (`#F26B4E`) y turquesa (`#2FA6A0`); lámina dorada en sondas y módulos de aterrizaje.
-- El emblema es una pluma. Los pilotos son pájaros pequeños y redondos con casco.
+- Los pilotos son felinos de Talos con casco táctico y tres pecas en cada sien.
 - El detalle va en la geometría: biseles, paneles, remaches, tuberías y escotillas.
 
 ## Reglas técnicas
@@ -43,7 +43,7 @@ python3 tools/comprobar_modelos.py cap_gorrion
 
 ## Regeneración del catálogo de Space Emperor
 
-Los 55 originales se pueden abrir directamente en Blender. El juego compila
+Los 56 originales se pueden abrir directamente en Blender. El juego compila
 los GLB en un solo archivo `data/modelos.pak` dentro del VPK. El hangar, la
 base y el vuelo usan los mismos identificadores del catálogo.
 
@@ -56,7 +56,7 @@ de su grupo, así que conviene guardar cualquier edición manual antes de usarlo
 |---|---|
 | `tools/piezas.py` | Las 11 de prioridad 1 |
 | `tools/reconocimiento.py` | Mirlo, Lince, Azor, Nimbo, panel abierto y Petardo lateral |
-| `tools/catalogo.py` | Los 38 modelos restantes |
+| `tools/catalogo.py` | Los 39 modelos restantes, incluidos los dos de `tools/tripulacion.py` |
 
 Ejemplo para regenerar solo el motor Chispa y el hangar desde la raíz del proyecto
 y comprobar el resultado con las herramientas del juego.
@@ -69,7 +69,12 @@ python3 tools/convertir_modelos.py build/data/modelos.pak
 
 La plataforma se ancla al suelo. Su superficie de apoyo central queda a
 1,20 m, en correspondencia con `barco_en_rampa`. La puerta grande del hangar
-mira a +X. El piloto mira a +X y apoya las botas en Z = 0.
+mira a +X. Ambos pilotos miran a +X y apoyan las botas en Z = 0.
+Para regenerar solo los dos felinos, usa este comando.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P tools/catalogo.py -- piloto piloto_arena
+```
 
 ## Audio
 

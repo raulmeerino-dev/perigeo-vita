@@ -5,6 +5,7 @@
 #include "campana.h"
 #include "dib.h"
 #include "escena.h"
+#define NOMBRE_JUEGO "SPACE EMPEROR"
 enum { PT_TITULO, PT_BASE, PT_HANGAR, PT_INVESTIGA, PT_CONTRATOS, PT_SEGUIMIENTO, PT_VUELO, PT_INFORME, PT_CONTROLES };
 void ir_a(int pantalla);             /* cambia al acabar el cuadro, con fundido */
 extern int pantalla_antes;           /* de dónde venimos */

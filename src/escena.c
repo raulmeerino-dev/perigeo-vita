@@ -278,6 +278,17 @@ void escena_vuelo(const Barco *b, double t, Vista *vi, int precarga)
     for (int i = 0; i < NFLOTA; i++) if (pa.flota[i].usada && pa.flota[i].cuerpo == b->cuerpo) { Barco *o = &pa.flota[i]; if (o->estado == S_POSADA) barco_posado(o, t); V3 d = sub(o->r, pos); if (len(d) < 12000) nave_dib(&o->v, d, o->q, &cer, l, -1, o->patas, o->solares, 0, 0, -1); }
     for (int i = 0; i < LEN(restos); i++) if (restos[i].usado) { Resto *r = &restos[i]; M4 m = m4q(r->q, sub(r->p, pos)); hueco_dib(&r->h, &m, &cer, l, 0, 0, r->lat, 1); }
     particulas(&cer, pos, clampf(l.luz + l.amb, 0, 1)); plat_estado(0, 0, 0);
+    /* Solo los ocupantes de la nave activa, nunca los de las sondas. */
+    int a_bordo = 0;
+    for (int j = 0; j < LEN(b->piloto); j++) if (b->piloto[j] && b->piloto[j] <= NPILOTOS) a_bordo++;
+    if (b->estado != S_PERDIDA) for (int j = 0; j < LEN(b->piloto); j++) {
+        int id = b->piloto[j];
+        if (!id || id > NPILOTOS) continue;
+        float x = ANCHO - 8 - 80 * a_bordo--, y = ALTO - 135;
+        rectv(x, y, 76, 96, PANEL2, PANEL);
+        piloto_dib(id, x + 1, y + 1, 74, -.14f);
+        texto(T_PEQ, x + 38, y + 73, CREMA_, CEN, "%s", pa.pil[id - 1].nombre);
+    }
 }
 void escena_base(double t, float fase, int foco)
 {
@@ -303,21 +314,73 @@ void escena_planeta(int c, double t, float giro, float dist, float px)
     cuadro++; double g = cuerpo_giro(c, t) + giro; V3 up = v3(0, 0, 1), d = norm(v3(cos(g), sin(g), .28)), pos = mul(d, cuerpos[c].radio * dist), mira = norm(mul(pos, -1)); V3 der = norm(cross(mira, up)); mira = norm(mad(mira, der, -px)); Cam lej = camara(pos, mira, up, .8f, .05f, 5000); V3 sol = norm(add(add(mul(d, .45), mul(der, -.8)), v3(0, 0, .25)));
     plat_estado(0, 0, 0); plat_color(&lej.vp, estrellas, NULL, nestrellas * 3); planeta(&lej, c, mul(pos, -1), t, sol, 1, 1);
 }
-static void mini(const Nave *v, int p, float x, float y, float w, float h, float giro)
+static void mini(const Nave *v, const Modelo *o, int piloto, float x, float y, float w, float h, float giro)
 {
-    d2_fin(); preparar(); float al, an; int m = -1; if (v) { al = nave_alto(v); an = nave_ancho(v); } else { m = mod[p]; if (m < 0) return; const Modelo *q = &modelos[m]; float lo = 1e9f, hi = -1e9f; for (int i = 0; i < q->nv; i += 3) { lo = fminf(lo, q->pos[i * 3 + 2]); hi = fmaxf(hi, q->pos[i * 3 + 2]); } al = hi - lo; an = q->radio * 2; }
-    float esc = fminf(h / (al + an * .3f), w / (an * 1.05f)), k = esc * 2 / ALTO, kx = esc * 2 / ANCHO, a = .32f, D = (al + an) * 2 + 2; /* proyección ortográfica pequeña */
+    d2_fin(); float al, an, lo = 0;
+    if (v) { al = nave_alto(v); an = nave_ancho(v); }
+    else {
+        lo = 1e9f;
+        for (int i = 0; i < o->nv; i++) lo = fminf(lo, o->pos[i * 3 + 2]);
+        al = o->alto - lo; an = o->radio * 2;
+    }
+    float a = piloto ? .09f : .32f, D = (al + an) * 2 + 2;
+    float esc = fminf(h / (al + an * a), w / (an * 1.05f)), k = esc * 2 / ALTO, kx = esc * 2 / ANCHO;
     M4 vp = {{0}}; V3 mi = v3(-cosf(a), 0, -sinf(a)), at = mul(mi, -1), d = v3(0, 1, 0), ar = cross(at, d); Cam c; memset(&c, 0, sizeof c); c.at = at; c.d = d; c.ar = ar; c.f = 300; V3 lejos = mul(mi, D); /* la nave delante de la cámara, para que modelo_dib no la descarte */
     vp.m[0] = d.x * kx; vp.m[4] = d.y * kx; vp.m[8] = d.z * kx; vp.m[1] = ar.x * k; vp.m[5] = ar.y * k; vp.m[9] = ar.z * k; vp.m[2] = -at.x / (2 * D) * .2f; vp.m[6] = -at.y / (2 * D) * .2f; vp.m[10] = -at.z / (2 * D) * .2f; vp.m[12] = (x + w / 2) * 2 / ANCHO - 1; vp.m[13] = 1 - (y + h / 2) * 2 / ALTO; vp.m[14] = .2f; vp.m[15] = 1; c.vp = vp;
     Luz l; memset(&l, 0, sizeof l); l.sol = norm(v3(.6, -.55, .6)); l.luz = .85f; l.amb = .32f; plat_estado(1, 1, 0); Q q = qaxis(v3(0, 0, 1), giro);
     /* limpia la profundidad del recuadro con un fondo lejano */
     VC f[6]; VC *z = plat_cuadro(sizeof f); if (z) { float X0 = x, X1 = x + w, Y0 = y, Y1 = y + h; VC g[6] = {{X0, Y0, .45f, 0}, {X1, Y0, .45f, 0}, {X1, Y1, .45f, 0}, {X0, Y0, .45f, 0}, {X1, Y1, .45f, 0}, {X0, Y1, .45f, 0}}; memcpy(z, g, sizeof g); plat_estado(0, 1, 0); plat_color(&M2D, z, NULL, 6); plat_estado(1, 1, 0); }
     if (v) { float com; nave_masa(v, &com, NULL, NULL); nave_dib(v, add(lejos, v3(0, 0, com - al / 2)), q, &c, l, -1, 0, 0, 0, 1, -1); }
-    else { float lo = 1e9f; const Modelo *o = &modelos[m]; for (int i = 0; i < o->nv; i++) lo = fminf(lo, o->pos[i * 3 + 2]); M4 mm = m4q(q, add(lejos, v3(0, 0, -lo - al / 2))); modelo_dib(m, &mm, &c, &l); }
+    else {
+        if (piloto) { l.amb = .48f; l.luz = .72f; }
+        M4 mm = m4q(q, add(lejos, v3(0, 0, -lo - al / 2)));
+        malla_dib(o, &mm, &c, &l);
+    }
     plat_estado(0, 0, 0);
 }
-void pieza_dib(int p, float x, float y, float t, float g) { mini(NULL, p, x, y, t, t, g); }
-void nave_mini(const Nave *v, float x, float y, float w, float h, float g) { mini(v, 0, x, y, w, h, g); }
+void pieza_dib(int p, float x, float y, float t, float g) { preparar(); if (mod[p] >= 0) mini(NULL, &modelos[mod[p]], 0, x, y, t, t, g); }
+void nave_mini(const Nave *v, float x, float y, float w, float h, float g) { preparar(); mini(v, NULL, 0, x, y, w, h, g); }
+
+/* La plaza se conserva en la partida. Compartimos malla, normales e índices
+   y solo calculamos los colores una vez por recluta (unos 4,5 KiB). */
+void piloto_dib(int id, float x, float y, float tam, float giro)
+{
+    static const u8 tonos[][2][3] = { /* pelaje y distintivos */
+        {{157,169,188},{ 97,223,162}}, {{180,106, 56},{255,161, 52}},
+        {{ 92, 83,116},{122,215,255}}, {{105, 78, 64},{240,103,116}},
+        {{244,190,103},{170,154,255}}, {{102,127,148},{255,207, 72}},
+        {{175,117,127},{156,240,217}}, {{ 64, 61, 79},{193,140,246}},
+        {{244,219,168},{ 91,171,251}}, {{169,144,122},{145,207, 97}}
+    };
+    static u8 *colores[LEN(tonos)];
+    if (id < 1 || id > NPILOTOS) return;
+    int claro = !(id & 1), m = modelo(claro ? "piloto_arena" : "piloto");
+    if (m < 0) return;
+    Modelo o = modelos[m];
+    if (id > 2) {
+        int s = (id - 3) % LEN(tonos);
+        if (!colores[s]) {
+            u8 *dest = malloc(o.nv * 4);
+            if (!dest) return;
+            memcpy(dest, o.alb, o.nv * 4);
+            for (int i = 0; i < o.nv; i++) {
+                u8 *a = dest + i * 4;
+                int r = a[0], v = a[1], b = a[2];
+                /* Identificar manchas y distintivos por tono, conservando la oclusión. */
+                int pelo = claro ? r > 154 && v * 100 >= 72*r && v * 100 < 81*r && b * 100 < 59*r
+                                 : r > 105 && v * 100 > 50*r && v * 100 < 58*r && b * 100 < 31*r;
+                int marca = claro ? v > 95 && r * 2 < v && b > v * .90f
+                                  : !pelo && r > 145 && v * 100 < 71*r && b * 100 < 28*r;
+                if (!pelo && !marca) continue;
+                float luz = marca ? (claro ? v / 170.f : r / 231.f) : r / (claro ? 231.f : 181.f);
+                for (int j = 0; j < 3; j++) a[j] = fminf(255, tonos[s][marca][j] * luz);
+            }
+            colores[s] = dest;
+        }
+        o.alb = colores[s];
+    }
+    mini(NULL, &o, 1, x, y, tam, tam, giro);
+}
 
 /* --- instrumentos --- */
 void esfera_actitud(const Barco *b, double t, float x, float y, float r)

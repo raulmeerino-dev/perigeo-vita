@@ -19,6 +19,7 @@ Cam camara(V3 pos, V3 mira, V3 arriba, float fov, float cerca, float lejos);
 int proyecta(const Cam *c, V3 rel, float *x, float *y);          /* rel: respecto a la cámara */
 typedef struct { V3 sol; float luz, amb; float niebla; float nc[3]; float emite; } Luz;
 void modelo_dib(int m, const M4 *mundo, const Cam *c, const Luz *l);
+void malla_dib(const Modelo *m, const M4 *mundo, const Cam *c, const Luz *l);
 void dib_iniciar(void);
 void d2_fin(void);                                               /* vacía lo pendiente */
 void rect(float x, float y, float w, float h, u32 c);
