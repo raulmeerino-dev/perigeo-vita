@@ -2,6 +2,13 @@
 
 Lo más reciente, arriba. Formato: quién, hecho, siguiente, necesito.
 
+## 2026-12-27 · Astra · Relevo de desarrollo
+
+- **En curso.** Asumo también motor, campaña e interfaz. A partir de
+  f22cae2, conecto el vuelo pendiente con el hangar y los menús existentes
+  en `src/vuelo.c`. Las dos ramas publicadas coinciden. No hace falta
+  que Claude intervenga para continuar.
+
 ## 2026-12-27 · Astra · Mancha y Frega con traje espacial
 
 - **Hecho.** Los dos nombres iniciales son Mancha y Frega. Mismos IDs
