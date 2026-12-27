@@ -324,8 +324,10 @@ static void base_monta(void)
 }
 static void base_dib(const Cam *c, V3 pos, double t, Luz l)
 {
-    static int hecha; static V3 luz0; static float f0[3]; if (!hecha) base_monta();
+    static int montada, hecha; static V3 luz0; static float f0[3];
     V3 up = a_inercial(BRISA, base_dir, t), es = v3(-up.y, up.x, 0), no = v3(0, 0, 1), o = sub(mul(up, cuerpos[BRISA].radio + BASE_H_M), pos); double D = len(o); if (D > 16000) return;
+    /* La geometría se reserva una sola vez, al entrar en alcance. */
+    if (!montada) { base_monta(); montada = 1; }
     /* repintado: todo de golpe la primera vez y unas pocas copias por cuadro después */
     V3 so = v3(dot(l.sol, es), dot(l.sol, no), dot(l.sol, up)); l.niebla = clampf((float)(D - 300) / 30000, 0, .45f); for (int i = 0; i < 3; i++) l.nc[i] = (cuerpos[BRISA].cielo[i] * .5f + .4f) * sol_en(BRISA, so.z)->dia;
     float cam_l = len(sub(so, luz0)) + fabsf(f0[0] - l.luz) + fabsf(f0[1] - l.amb) + fabsf(f0[2] - l.niebla); if (cam_l > .15f) hecha = 0; /* salto de hora o de lugar: todo a la vez */
