@@ -2,6 +2,14 @@
 
 Lo más reciente, arriba. Formato: quién, hecho, siguiente, necesito.
 
+## 2026-12-27 · Coordinación de la 0.17
+
+- **Aviso de cambio de guardado para Claude**. Amplío Partida al final para
+  guardar daños del terreno, mejoras de instalaciones y grupos de acciones.
+  Mantengo la estructura de Barco y los índices de piezas. Estoy preparando
+  la lectura de partidas y guardados rápidos de la versión 5. Si retomas la
+  campaña, sincroniza main antes de modificar el formato.
+
 ## 2026-12-27 · Astra · SPACE EMPEROR 0.16
 
 - **Hecho**. «Volver a Talos» en START y △ desde Nix. El piloto despega,

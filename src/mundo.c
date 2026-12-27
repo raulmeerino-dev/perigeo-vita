@@ -1,4 +1,5 @@
 #include "mundo.h"
+#include "campana.h"
 #define GR (M_PI / 180)
 Cuerpo cuerpos[NCUERPOS] = {
  {"Helión", -1, 6.0e7, 274.0, 0, 0, 0, 2.0e6, 0, 0, 0, {0, 0, 0}, {0, 0, 0, 6, 5}, 0, 0, 0, 0, 0},
@@ -54,7 +55,7 @@ static float crateres(V3 n, double f, int sem)
     return s;
 }
 
-double altura(int c, V3 n)
+static double altura_natural(int c, V3 n)
 {
     switch (c) {
     case BRISA: {
@@ -85,6 +86,11 @@ double altura(int c, V3 n)
     }
     default: return 0;
     }
+}
+double altura(int c,V3 n)
+{
+    double h=altura_natural(c,n);
+    return pa.nhuellas?h+relieve_impacto(c,n,NULL,NULL):h;
 }
 int es_agua(int c, V3 n) { return c == BRISA && altura(c, n) < 0; }
 double suelo(int c, V3 n) { double h = altura(c, n); return c == BRISA && h < 0 ? 0 : h; }

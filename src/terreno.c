@@ -112,7 +112,13 @@ static void trozo_crea(Trozo *t, int c, int cara, int d, int x, int y, int padre
         V3 p = P[j + 1][i + 1], up = norm(p), n = norm(cross(sub(P[j + 1][i + 2], P[j + 1][i]), sub(P[j + 2][i + 1], P[j][i + 1]))), q = sub(p, t->centro); if (dot(n, up) < 0) n = mul(n, -1);
         float h = H[j + 1][i + 1], pe = sqrtf(fmaxf(0, 1 - dot(n, up) * dot(n, up))), o[3]; int k = j * TN + i; t->radio = fmaxf(t->radio, len(q));
         float e = fmaxf(fabsf(Z[j + 1][i] - 2 * Z[j + 1][i + 1] + Z[j + 1][i + 2]), fabsf(Z[j][i + 1] - 2 * Z[j + 1][i + 1] + Z[j + 2][i + 1])); em = fmaxf(em, e); er += e * e;
-        color_suelo(c, up, c == BRISA && h >= 0 ? h + fminf(t->cel * .3f, 60) : h, pe * 2, o); /* sin playas dentadas de lejos */ t->p[k][0] = q.x; t->p[k][1] = q.y; t->p[k][2] = q.z; VT g = {q.x, q.y, q.z, i / 8.f, j < 9 ? .002f + j * .1245f : .998f - (j - 8) * .1245f}; t->w[k] = g;
+        color_suelo(c, up, c == BRISA && h >= 0 ? h + fminf(t->cel * .3f, 60) : h, pe * 2, o); /* sin playas dentadas de lejos */
+        if (pa.nhuellas && t->cel<100) {
+            float carbon=0,lava=0; relieve_impacto(c,up,&carbon,&lava);
+            for (int a=0;a<3;a++) o[a]*=1-.78f*carbon;
+            o[0]+=lava; o[1]+=.22f*lava;
+        }
+        t->p[k][0] = q.x; t->p[k][1] = q.y; t->p[k][2] = q.z; VT g = {q.x, q.y, q.z, i / 8.f, j < 9 ? .002f + j * .1245f : .998f - (j - 8) * .1245f}; t->w[k] = g;
         t->n[k][0] = n.x * 127; t->n[k][1] = n.y * 127; t->n[k][2] = n.z * 127; t->n[k][3] = clampf(h / 64, -127, 127); for (int m = 0; m < 3; m++) t->a[k][m] = o[m] * 255;
     }
     t->err = .10f * em + .22f * sqrtf(er / (TN * TN)) + t->cel * t->cel / (float)(8 * R);
@@ -207,6 +213,19 @@ static void ajusta(Ter *T, float *esc) { for (int i = 0; i < 12 && nlista > pres
 void terreno_dib(const Cam *k, int c, V3 pos, double t, V3 sol, int precarga, float opaco)
 {
     static Ter T; static int antes = -1; static V3 cam0; static float esc = 1; static int urg; if (!hay_terreno(c)) return;
+    /* Invalidar el árbol al cambiar la partida, también tras rebobinar.
+       Los buffers gráficos siguen reservados. */
+    static Huella anterior[NHUELLAS]; static int nh;
+    if (nh!=pa.nhuellas || memcmp(anterior,pa.huella,nh*sizeof(Huella))) {
+        nh=pa.nhuellas; memcpy(anterior,pa.huella,nh*sizeof(Huella));
+        for (int i=0;i<NTROZOS;i++) {
+            Trozo *q=tz+i;
+            if (q->cuerpo<0) continue;
+            if (q->padre<0) trozo_crea(q,q->cuerpo,q->cara,0,0,0,-1);
+            else { q->cuerpo=-1; q->padre=-1; }
+        }
+        precarga=1;
+    }
     const Cuerpo *b = &cuerpos[c]; double g = cuerpo_giro(c, t), R = b->radio, D = len(pos);
     T.c = c; T.atm = b->atm > 0; T.cam = rotz(pos, -g); T.n = mul(T.cam, 1 / D); T.sol = rotz(sol, -g); T.vd = rotz(k->d, -g); T.va = rotz(k->ar, -g); T.vt = rotz(k->at, -g); T.k = k; T.alt = D - R; T.esc = esc; T.alfa = opaco;
     M4 r = {{cos(g), sin(g), 0, 0, -sin(g), cos(g), 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}}; T.rot = r;

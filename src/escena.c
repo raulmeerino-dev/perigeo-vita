@@ -10,6 +10,8 @@ float sacudida;
 static void tic(void) { cuadro++; terreno_tic(); lote_cuadro(); }
 typedef struct { V3 p, v; float edad, vida, t0, t1; u8 c0[4], c1[4]; int suma; } Part;
 enum { FRAGMENTO=2 };
+typedef struct { V3 p, v; float edad, escala; int cuerpo, cerca; } Pulso;
+static Pulso pulsos[4]; static unsigned npulso;
 static Part part[260]; static unsigned npart;
 typedef struct { int usado, cuerpo; Nave n; float masa, area, punta; V3 p, v, w; Q q; float edad; } Resto; static Resto restos[20]; /* trozos enteros de nave */
 
@@ -164,13 +166,68 @@ static void llama(const Cam *cam, const M4 *w, float x, float y, float z, float 
     chorro(cam, w, x, y, o, 3, A, 12);
 }
 /* Envoltura de plasma: d es el sentido de la marcha, k su intensidad. */
+static void ondas(const Cam *cam,V3 pos,int c)
+{
+    for (int i=0;i<LEN(pulsos);i++) {
+        Pulso *p=pulsos+i;
+        if (!p->escala || p->cuerpo!=c) continue;
+        V3 r=sub(p->p,pos);
+        float t=p->edad, radio=p->escala*(1+21*sqrtf(t));
+        if (len(r)>1500 || t>.82f) continue;
+        /* Casquete de condensación y frente de presión, solo con aire. */
+        V3 z=norm(p->p),x=norm(cross(z,fabs(z.z)<.9?v3(0,0,1):v3(1,0,0)));
+        M4 w=m4ejes(x,cross(z,x),z,r);
+        Aro a[10]; float f=1-suave(.05,.82,t);
+        for (int j=0;j<10;j++) {
+            float u=j/9.f,ang=u*1.68f;
+            a[j]=(Aro){radio*cosf(ang)*.68f,radio*sinf(ang),{.82f,.92f,1},f*(j==8?.26f:j==7?.08f:j==9?0:.026f)};
+        }
+        chorro(cam,&w,0,0,a,1,10,12);
+    }
+}
 static void plasma(const Cam *cam, const Barco *b, V3 pos, V3 d, float k)
 {
     float com; nave_masa(&b->v, &com, NULL, NULL); com -= nave_geo(&b->v)->lo; V3 e = qrot(b->q, v3(0, 0, 1)); float al = nave_alto(&b->v), an = nave_ancho(&b->v), c = dot(e, d), s = sqrtf(fmaxf(0, 1 - c * c)), fr = fmaxf(c * (al - com), -c * com) + an * .45f * s, r = an * .55f + s * al * .33f, L = (al * .8f + r * 7) * (.6f + .6f * k) * (1 + .05f * osc(9));
     V3 x = norm(cross(d, fabs(d.z) < .9 ? v3(0, 0, 1) : v3(1, 0, 0))), centro = mad(b->r, e, s * (al / 2 - com)); M4 w = m4ejes(x, cross(d, x), d, sub(centro, pos));
-    static const float tt[8] = {0, .008f, .03f, .08f, .18f, .36f, .65f, 1}, rr[8] = {.05f, .55f, .95f, 1.12f, 1.12f, .95f, .7f, .35f}, aa[8] = {1, 1, .85f, .60f, .38f, .20f, .08f, 0}; Aro o[16]; float a = clampf(k * 1.3f, 0, 1);
-    for (int l = 0; l < 2; l++) for (int j = 0; j < 8; j++) { Aro *q = &o[l * 8 + j]; q->z = fr + .35f - L * tt[j] * (l ? .55f : 1); q->r = r * rr[j] * (l ? .80f : 1.15f); q->a = aa[j] * a * (l ? .75f : .55f); q->c[0] = 1; q->c[1] = (l ? .72f : .38f) - tt[j] * .15f + .15f * k; q->c[2] = l ? .50f : .22f + tt[j] * .15f; }
-    chorro(cam, &w, 0, 0, o, 2, 8, 12);
+    /* Capa de choque brillante, envoltura y filamentos en la estela.
+       El eje es el viento relativo, incluso cuando la nave derrapa. */
+    static const float tt[9]={0,.009,.026,.057,.12,.23,.42,.71,1};
+    static const float rr[9]={.04,.59,.98,1.14,1.27,1.37,1.42,1.38,1.06};
+    static const float aa[9]={.8,1,.96,.80,.52,.33,.2,.08,0};
+    float flujo=suave(.035f,.84f,k);
+    float a=clampf(k*1.35f,0,1);
+    Aro o[27];
+    for (int l=0;l<3;l++) for (int j=0;j<9;j++) {
+        Aro *q=o+9*l+j;
+        float u=tt[j],blanco=1-suave(0,.15,u);
+        q->z=fr+r*(.14+.068*l)-L*u*(l==0?.45f:l==1?1.18f:.86f);
+        q->r=r*rr[j]*(.87f+.13f*l);
+        q->a=aa[j]*a*(l==0?.84f:l==1?.47f:.24f);
+        q->c[0]=l==2?.4f:1;
+        q->c[1]=l==2?.57f:.17f+.47f*blanco+.21f*flujo;
+        q->c[2]=l==2?1:.05f+blanco*.32f*flujo;
+    }
+    chorro(cam,&w,0,0,o,3,9,12);
+    enum { HILOS=18, N=7 };
+    VC *v=plat_cuadro(HILOS*N*2*sizeof *v);
+    u16 *ix=plat_cuadro(HILOS*(N-1)*6*sizeof *ix);
+    if (!v || !ix) return;
+    int nv=0,ni=0;
+    for (int i=0;i<HILOS;i++) {
+        float ang=i*2.39996f,cs=cosf(ang),sn=sinf(ang);
+        float largo=L*(.5f+.13f*(i%7)+.09f*sinf(i+reloj*18));
+        for (int j=0;j<N;j++) {
+            float u=(float)j/(N-1),ancho=r*(.032f+.13f*u);
+            float radio=r*(1.02f+.58f*u+.16f*u*sinf(ang+u*7-reloj*17));
+            float z=fr-.13f*r-u*u*largo;
+            float luz=(1-u)*a*(.27f+.21f*sinf(ang+reloj*12-u*5));
+            int k=nv;
+            for (int f=-1;f<=1;f+=2) v[nv++]=(VC){cs*radio-f*sn*ancho,sn*radio+f*cs*ancho,z,rgbaf(1,.52f-.34f*u,.1f,luz)};
+            if (j) { u16 q[6]={k-2,k-1,k,k,k-1,k+1}; memcpy(ix+ni,q,sizeof q); ni+=6; }
+        }
+    }
+    M4 m=m4mul(w,cam->vp);
+    plat_estado(1,0,1); plat_color(&m,v,ix,ni); plat_estado(1,1,0);
 }
 static M4 mueve(const M4 *w, float x, float y, float z) { M4 r = *w; for (int i = 0; i < 3; i++) r.m[12 + i] += x * w->m[i] + y * w->m[4 + i] + z * w->m[8 + i]; return r; }
 static float cal(const Hueco *h) { return clampf((h->temp - 650) / 900, 0, 0.75f); }
@@ -216,13 +273,20 @@ void escena_impacto(int cuerpo,V3 p,V3 v,float e,int cerca)
     int tierra=h<12000 && h-suelo(cuerpo,a_fijo(cuerpo,norm(p),pa.t))<8*e;
     int aire=densidad(cuerpo,h)>.0001;
     V3 z=norm(p),x=norm(cross(v3(0,0,1),z)),y=cross(z,x);
-    nueva(p,v,.24f,e*1.5f,e*8,0xffffffffu,0x0053baffu,1);
+    if (aire) pulsos[npulso++%LEN(pulsos)]=(Pulso){p,aire_v(cuerpo,p),0,e,cuerpo,cerca};
+    nueva(p,v,.19f,e*1.5f,e*6,0xf0ffffffu,0x0053baffu,1);
+    /* Bolsas de gases calientes con velocidades distintas. */
+    if (aire) for (int i=0;i<12;i++) {
+        V3 d=norm(azv(1)); d=norm(mad(d,z,.75));
+        nueva(mad(p,d,e*1.2),mad(v,d,e*5),.72f+azarf(&sem)*.6f,e*1.2f,e*3.3f,
+              0xc81842ffu,0x00021556u,1);
+    }
     for (int i=0;i<32;i++) {
         V3 d=norm(azv(1));
         if (tierra) d=mad(d,z,fmax(0,-1.7*dot(d,z)));
         float vida=.28f+azarf(&sem)*.68f;
         nueva(mad(p,d,e*.84),mad(v,d,e*(3+7*azarf(&sem))),vida,e*.63f,e*2.7f,
-            i%3?0xee337affu:0xff9be8ffu,0x00001bb9u,1);
+            i%3?0xab275cffu:0xd08acbffu,0x00001bb9u,1);
         float empuje=e*(8+14*azarf(&sem));
         for (int j=0;j<3;j++)
             nueva(p,mad(v,d,empuje*(1-j*.07)),vida*1.6f,e*(.35f-.08f*j),e*.04f,
@@ -247,7 +311,7 @@ void escena_impacto(int cuerpo,V3 p,V3 v,float e,int cerca)
     }
     if (cerca) sacudida=.72f;
 }
-void escena_reiniciar(void) { memset(part, 0, sizeof part); memset(restos, 0, sizeof restos); sacudida = 0; }
+void escena_reiniciar(void) { memset(pulsos,0,sizeof pulsos); memset(part, 0, sizeof part); memset(restos, 0, sizeof restos); sacudida = 0; }
 void escena_eventos(const Barco *b, double t)
 {
     (void)t; for (int i = 0; i < neventos; i++) { Evento *e = &eventos[i];
@@ -259,6 +323,12 @@ void escena_eventos(const Barco *b, double t)
 void escena_simular(const Barco *b, double t, float dt)
 {
     int c = b->cuerpo; double mu = cuerpos[c].mu; sacudida = fmaxf(0, sacudida - dt * 1.4f);
+    for (int i=0;i<LEN(pulsos);i++) {
+        Pulso *p=pulsos+i; if (!p->escala) continue;
+        p->p=mad(p->p,p->v,dt); p->edad+=dt;
+        if (p->cerca && p->edad>=.13f) { sonido(SO_ONDA); p->cerca=0; }
+        if (p->edad>.82f || p->cuerpo!=c) p->escala=0;
+    }
     for (int i = 0; i < LEN(part); i++) { Part *p = &part[i]; if (p->vida <= 0) continue; p->edad += dt; if (p->edad > p->vida) { p->vida = 0; continue; } p->p = mad(p->p, p->v, dt); double rho = densidad(c, len(p->p) - cuerpos[c].radio); if (rho > 0) p->v = lerp3(p->v, aire_v(c, p->p), clampd(rho * (p->suma==FRAGMENTO?.45:2.2) * dt, 0, 1));
         if (rho<=0 || p->suma==FRAGMENTO) p->v = mad(p->v, norm(p->p), -mu / dot(p->p, p->p) * dt);
     }
@@ -469,7 +539,7 @@ void escena_vuelo(const Barco *b, double t, Vista *vi, int precarga)
         }
     }
     if (b->estado != S_PERDIDA && !(enlace && b==&act)) { sombra(&cer, b, pos, t, sol); nave_dib(&b->v, sub(b->r, pos), b->q, &cer, l, b->empuje > 0 ? b->gas : 0, b->patas, b->solares, b->semi, clampf(densidad(c, len(b->r) - k->radio) / 1.225f, 0, 1), 0);
-        V3 vs = barco_vsup(b); double ve = len(vs), rho = densidad(c, len(b->r) - k->radio); if (ve > 900 && rho > 1e-5) { float q = clampf(sqrt(rho) * pow(ve / 1000, 3) * .32, 0, 1); if (q > .03f) plasma(&cer, b, pos, mul(vs, 1 / ve), q); } }
+        V3 vs = barco_vsup(b); double ve = len(vs), rho = densidad(c, len(b->r) - k->radio); if (ve > 900 && rho > 1e-5) { float q = clampf(sqrt(rho) * pow(ve / 1000, 3) * .32, 0, 1); if (q > .03f) plasma(&cer,b,pos,mul(vs,1/ve),sqrtf(q)); } }
     for (int i = 0; i < NFLOTA; i++) if (pa.flota[i].usada && pa.flota[i].cuerpo == c) { Barco *o = &pa.flota[i]; if (o->estado == S_POSADA) barco_posado(o, t); V3 d = sub(o->r, pos); if (len(d) < 12000) nave_dib(&o->v, d, o->q, &cer, l, -1, o->patas, o->solares, 0, 0, 0); }
     for (int i = 0; i < LEN(restos); i++) if (restos[i].usado) { Resto *r = &restos[i]; nave_dib(&r->n, sub(r->p, pos), r->q, &cer, l, -1, 0, 0, 0, 1, 0); }
     if (servicio) {
@@ -483,6 +553,7 @@ void escena_vuelo(const Barco *b, double t, Vista *vi, int precarga)
     eva_dib(b,&cer,pos,l,t);
     if ((en_vuelo && b==&act) || enlace) op_escena(b,t,&cer,pos,l);
     fragmentos(&cer,pos,sol);
+    ondas(&cer,pos,c);
     particulas(&cer, pos, clampf(l.luz + l.amb, 0, 1)); plat_estado(0, 0, 0);
 }
 void escena_base(double t, float fase, int foco)

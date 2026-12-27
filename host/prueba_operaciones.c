@@ -138,8 +138,9 @@ int main(void)
     en.lx=.35; cuadros(3); foto("duna"); en.lx=0;
     for (int j=0;j<1600 && !(pa.fase_ayuda&(1<<28));j++) cuadros(1);
     foto("impacto"); cuadros(4); foto("chispa"); cuadros(4); foto("polvo");
-    assert(pa.fase_ayuda&(1<<28)); cuadros(35);
+    assert(pa.fase_ayuda&(1<<28)); cuadros(16); foto("crater"); cuadros(19);
     assert(partida_cargar(0) && pa.fondos==saldo-1200+5200 && pa.ciencia==12);
+    assert(pa.nhuellas==1 && relieve_impacto(BRISA,pa.huella[0].centro,NULL,NULL)<-3);
     pulsa(B_CUAD); pulsa(B_CUAD); cuadros(8); assert(pa.fondos==saldo+4000);
     puts("OK: campaña, ciencia, silo, abordajes, Nix, plataforma y caída libre");
     return 0;

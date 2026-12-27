@@ -255,6 +255,9 @@ int op_empezar(Barco *b,int alternativa)
 static int completar(int id)
 {
     const Orden *o=orden+id;
+    if (o->tipo==ATAQUE && !o->alt) {
+        V3 r,v; op_contacto(id,pa.t,&r,&v); marcar_impacto(o->astro,r,pa.t);
+    }
     if (id>=OP_TOTAL) {
         pa.fase_ayuda|=1<<(24+id-OP_TOTAL); elegir(0);
         if (!pa.libre) { pa.fondos+=o->fondos; pa.ciencia+=o->ciencia; }
@@ -286,7 +289,8 @@ int op_avanza(Barco *b,double t)
         curso.fin=0;
         if (estado<0) {
             curso.remoto=0;
-            if (b==&act && altura_local(o->astro,carga.r,t)<5)
+            if (altura_local(o->astro,carga.r,t)<=0) marcar_impacto(o->astro,carga.r,t);
+            if (b==&act && altura_local(o->astro,carga.r,t)<8)
                 escena_impacto(o->astro,carga.r,mul(v3(-carga.r.y,carga.r.x,0),cuerpos[o->astro].giro),1.5f,0);
             aviso(ORO_,"Salva perdida · Sin impacto"); return 1;
         }
@@ -457,7 +461,8 @@ static void vuelo_silo(float dt)
             completar(silo);
             escena_impacto(BRISA,centro,v,4,1);
         } else {
-            if (altura_local(BRISA,misil.r,pa.t)<5)
+            if (altura_local(BRISA,misil.r,pa.t)<=0) marcar_impacto(BRISA,misil.r,pa.t);
+            if (altura_local(BRISA,misil.r,pa.t)<8)
                 escena_impacto(BRISA,misil.r,mul(v3(-misil.r.y,misil.r.x,0),cuerpos[BRISA].giro),2,1);
             aviso(ORO_,"Sin impacto");
         }

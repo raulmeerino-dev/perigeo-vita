@@ -13,6 +13,8 @@ typedef struct { u8 activo, tipo, cuerpo, hito; float a, b; int pago, cien, rep;
 typedef struct { char nombre[14]; u8 estado; u16 vuelos; } Piloto;                                    /* 0 vacío, 1 libre, 2 volando, 3 perdido */
 enum { EX_ROVER=1, EX_LAB, EX_SOL, NPUESTOS=24 };
 typedef struct { V3 suelo; double rumbo; int tipo,cuerpo; float bateria; int analizado; } Puesto;
+enum { NHUELLAS=24, NGRUPOS=3 };
+typedef struct { V3 centro; int cuerpo, impactos; } Huella;
 typedef struct {
     u32 firma; int libre; double t; double fondos; float ciencia; int fama;
     u8 tec[NTEC], hechos[32]; u8 hecho[NEXP][NCUERPOS][NSIT][NZONAS];
@@ -21,7 +23,15 @@ typedef struct {
     Puesto puestos[NPUESTOS]; /* coordenadas fijas respecto al astro, incluso sin nave */
     u32 logros, cobrados; /* Programa Faros, un bit por objetivo */
     double observacion; /* ciencia acumulada por los observatorios en la flota */
+    Huella huella[NHUELLAS];
+    int nhuellas;
+    u8 taller, rampa, grupo[NGRUPOS], configurado;
 } Partida;
+void marcar_impacto(int c,V3 r,double t);
+double relieve_impacto(int c,V3 n,float *carbon,float *lava);
+int coste_lanzamiento(const Plano *p);
+int limite_hangar(void);
+int limite_rampa(void);
 extern Partida pa;
 typedef struct { Partida p; Barco nave; double altmax,vmax; } Instante;
 int rapido_escribe(const Instante *i);
