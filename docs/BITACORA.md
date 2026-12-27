@@ -2,6 +2,40 @@
 
 Lo más reciente, arriba. Formato: quién, hecho, siguiente, necesito.
 
+## 2026-12-27 · Astra · SPACE EMPEROR 0.14
+
+- **Hecho**. Puerto Nexo original en Blender y acoplamiento por parejas. Dos
+  naves con Nexo en la punta conservan etapas, pilotos y reservas propias. El
+  mapa estima el paso cercano, el SAS apunta al puerto y la asistencia final
+  gasta combustible. Con las naves unidas se pueden trasvasar hasta 500 kg
+  por pulsación. Programa Faros añade ocho hitos y ciencia de observatorios.
+- **Vuelo**. START + □ abre el guardado rápido por modo y ocho puntos de
+  rebobinado en memoria. SELECT en la base recupera la ranura rápida. START + △
+  abre el piloto automático para ejecutar el nodo, circularizar, frenar o
+  aterrizar en descenso final. El mapa distingue sobrevuelo y órbita cerrada.
+  El encuentro debe estar en la trayectoria. El piloto no separa etapas.
+  Conservamos el comportamiento del paracaídas a petición del jugador.
+- **Consola**. Quité la renovación periódica del temporizador de reposo.
+  Las notificaciones de energía detienen dibujo y audio y dejan el vuelo
+  en pausa al volver. Tabla atmosférica reutilizable y perfiles Equilibrado,
+  Fluido y Detalle. En el recorrido de PC, Fluido redujo el pico de 41 458 a
+  33 008 triángulos y de 60 a 45 dibujos por cuadro. Falta medir FPS,
+  memoria, suspensión y batería en hardware.
+- **Pruebas**. VitaSDK y comprobación del VPK 00.14 correctos. 62 modelos.
+  Pasaron 33 de 34 grupos en la primera batería completa y los 11 controles
+  numéricos. Corregí el contador de pantallas de la prueba de menús. El grupo
+  restante pasó al repetirlo con 15 000 cuadros, también con ASan y UBSan.
+  Nexo, guiado y tiempo pasaron asimismo con esos dos verificadores.
+  Migraron campañas y naves de 0.11, 0.12 y 0.13, incluidos los puestos de Nix.
+  La prueba de captura arranca en rumbo de encuentro, la de descenso a baja
+  altura y la de Nexo con las dos naves en órbita. No son escenas del juego.
+- **Siguiente**. Probar en Vita el reposo a alta aceleración, el despertar y
+  el primer toque. Medir consumos y preparar un planificador de transferencias
+  y correcciones de plano. Ampliar el descenso a una desorbitación dirigida.
+- **Para Claude**. Si vuelves, revisa primero las predicciones de entrada y
+  salida de esfera y los costes de maniobras largas. Mantén la compatibilidad
+  de la partida v5 y avisa antes de cambiar el formato del guardado rápido.
+
 ## 2026-12-27 · Astra · En curso sobre 0.13
 
 - Inicio la 0.14 desde 70f197e. Voy a integrar puertos y encuentros entre naves,

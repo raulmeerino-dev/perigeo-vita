@@ -8,12 +8,13 @@ piezas, los pilotos (gatos alienígenas con casco), los textos, la música y el 
 
 El repositorio y la carpeta de partidas conservan el nombre antiguo, `perigeo`.
 
-## Versión 0.13 en desarrollo
+## Versión 0.14 en desarrollo
 
-**La 0.13 se ha probado con el ejecutable de PC y se ha empaquetado con VitaSDK.**
-Falta verificar los controles, el rendimiento y la memoria en una PS Vita física.
-La versión importa partidas de las dos versiones anteriores. Antes de actualizar,
-copia la carpeta de partidas completa. El nuevo formato guarda también instalaciones de superficie.
+La 0.14 incluye piloto automático, rebobinado, puertos Nexo y Programa Faros.
+Se ha probado con el ejecutable de PC y empaquetado con VitaSDK.
+Falta comprobar reposo, batería, rendimiento y memoria en una PS Vita física.
+Se admiten partidas normales de 0.11, 0.12 y 0.13. Antes de actualizar, copia
+la carpeta completa de partidas `ux0:data/perigeo/`.
 
 ## Instalar en la consola
 
@@ -48,6 +49,85 @@ Puedes cambiar de pestaña con L y R o tocar su nombre.
 | SELECT | Zoom corto, mantener para telemetría | Circularizar en el editor | Zoom |
 | START | Pausa | Pausa | Lanzar |
 
+### Tiempo, guardado y reposo
+
+Pulsa **START** en vuelo. Toca uno de los dos botones de arriba o usa □ o △.
+
+| Atajo | Acción |
+|---|---|
+| START y □ | Abrir Tiempo y guardado |
+| START y △ | Abrir Piloto automático |
+| □ tras perder la nave | Elegir un instante anterior o cargar el vuelo rápido |
+| SELECT en el centro espacial | Cargar el vuelo rápido de este modo |
+| △ y después X en vuelo | Elegir un suceso al que avanzar desde el mapa |
+
+**Antes de una maniobra difícil**, pulsa START, □ y «Guardado rápido».
+Hay una ranura persistente para campaña y otra para libre, independientes del
+guardado normal. Confirma con X otra vez para sobrescribir o cargar. Una partida
+nueva vacía la ranura de ese modo. Al cargar, vuelves en pausa y puedes revisar la
+potencia antes de reanudar. Volver a la rampa deja de estar disponible tras cargar
+desde disco. Para guardar durante una salida, operación, acoplamiento asistido
+o encendido de nodo, termina primero esa acción.
+
+**Rebobinar** muestra hasta ocho instantes en memoria del vuelo actual.
+El juego toma una copia aproximadamente cada 12 segundos simulados cuando es
+posible, y antes de cambiar de etapa o dar una orden. Elige por tiempo, astro
+y altitud. Confirma para recuperar también combustible, pilotos, instalaciones,
+flota, ciencia y fondos de ese momento. Se descartan los puntos posteriores.
+La aceleración alta recorre más tiempo entre muestras. Al terminar el vuelo
+o cerrar el juego se pierde este historial. El guardado rápido sigue en disco.
+
+**Avanzar** permite saltar 30 segundos o cinco minutos con el motor cortado.
+Se mantienen los límites de la simulación y las paradas por eventos importantes.
+La consola puede entrar en reposo según sus ajustes. Al recibir el aviso de
+suspensión se interrumpen dibujo y mezcla de audio. Al despertar, el vuelo
+queda en pausa a velocidad normal. Usa el guardado rápido antes de cerrar el juego.
+
+### Piloto automático
+
+Con un motor líquido ya activado y combustible, pulsa **START y △**.
+Elige con la cruceta y X o toca la orden. **O cancela y corta la potencia**.
+El piloto utiliza el SAS y los motores que llevas. Las etapas las separas tú.
+
+- **Ejecutar maniobra** orienta la nave, acerca el reloj al encendido y aplica el
+  impulso del nodo que aceptaste en el mapa.
+- **Entrar en órbita** calcula y ejecuta la circularización. En un ascenso con
+  apogeo seguro utiliza el Ap. Si la trayectoria ya entra en la esfera de otro
+  astro, muestra su nombre y frena en el Pe. Para ir a Nix primero debes
+  preparar el encuentro. Borra cualquier nodo pendiente si prefieres esta orden.
+- **Frenar 50 m/s** aplica un impulso retrógrado usando la referencia de velocidad
+  seleccionada. Puedes repetirlo. La gravedad sigue actuando.
+- **Aterrizar** regula el descenso final bajo 12 km, compensa la deriva y despliega
+  las patas disponibles. Llega sobre una zona llana con poca velocidad lateral,
+  combustible y empuje superior al peso. Si llegas demasiado rápido o el terreno
+  es abrupto, puedes perder la nave. El paracaídas conserva sus controles.
+
+Al editar un nodo, el aviso superior distingue un sobrevuelo de una órbita
+cerrada e indica el astro, la entrada prevista y la altura del Pe cuando hay
+encuentro. Un sobrevuelo deja escapar la nave. Ajusta la maniobra para pasar
+sobre el terreno y la atmósfera, y reserva combustible para frenar al llegar.
+
+### Acoplamiento y Programa Faros
+
+1. Investiga «Energía a bordo». En el hangar libre, coloca un **Puerto Nexo**
+   en la punta de cada nave. Usa paracaídas laterales si los necesitas.
+2. Deja una nave en una órbita estable y vuelve al centro. Con la otra en el
+   mismo astro, pulsa O y elige «Buscar puerto en órbita». Consulta la órbita
+   turquesa en el mapa y apunta con el SAS en modo Objetivo.
+3. Acércate a 5 km o menos y reduce la velocidad relativa a 30 m/s o menos.
+   Corta los motores, quita los nodos pendientes y comprueba las baterías y
+   el combustible líquido. Pulsa O y elige «Acoplamiento asistido».
+4. En «Servicios de puerto» envía o recibe hasta 500 kg por pulsación.
+   Puedes dejar la pareja en Seguimiento y retomarla desde cualquiera de las
+   dos naves. Desacopla antes de volver a encender. Cada pareja admite dos naves.
+
+En campaña, pulsa **□ en el centro espacial** para abrir el Programa Faros.
+Completa los ocho hitos en el orden que prefieras y cobra cada recompensa una vez.
+Cada nave con Nexo en la punta, antena y paneles desplegados que dejes en la
+flota en órbita estable de Talos genera un punto de ciencia por día simulado
+de Talos. Cuentan hasta tres observatorios. Recoge los puntos enteros en Faros
+antes de llegar al límite de 12. El reloj se detiene durante el reposo.
+
 ### Instrumentos y pantalla táctil
 
 Arriba, en el centro, están la altura y la velocidad vertical. Cerca de tierra la altura se
@@ -70,6 +150,9 @@ avisos de reentrada indican el estado del escudo térmico.
 - La pestaña «Ajustes» permite regular sensibilidades, zona muerta e inversión vertical,
   ocultar los retratos y empezar los vuelos con la telemetría abierta. Se guarda en
   `mandos.sav` por separado de las partidas. En esa pestaña △ restaura los valores iniciales.
+
+En Ajustes → Gráficos puedes elegir **Equilibrado**, **Fluido** o **Detalle**.
+Fluido reduce el detalle de terreno y nubes. La simulación física es la misma.
 
 ### Hangar
 
