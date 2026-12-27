@@ -11,6 +11,7 @@ int main(void)
 {
     juego_iniciar();
     assert(pilotos_libres() == 2 && modelo("piloto") >= 0 && modelo("piloto_arena") >= 0);
+    assert(!strcmp(pa.pil[0].nombre, "Mancha") && !strcmp(pa.pil[1].nombre, "Frega"));
     static Barco b[5];
     Plano plano = pa.planos[1];
     plano.h[1].p = P_ALBATROS;
@@ -55,7 +56,7 @@ int main(void)
     assert(partida_guardar());
     partida_nueva(1);
     assert(pilotos_libres() == 2);
-    assert(partida_cargar(0) && pa.pil[0].vuelos == 1 && !strcmp(pa.pil[0].nombre, "Kiro"));
+    assert(partida_cargar(0) && pa.pil[0].vuelos == 1 && !strcmp(pa.pil[0].nombre, "Mancha"));
     unlink("build/campana.sav"); rmdir("build"); assert(!chdir("/")); rmdir(tmp);
     puts("OK: dos iniciales, doce plazas, regreso, bajas, reemplazo y guardado");
     return 0;

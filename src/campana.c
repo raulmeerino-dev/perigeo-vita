@@ -41,7 +41,7 @@ static const struct { u8 tipo, cuerpo; float a, b; int pago, cien, rep, req; } h
  {CT_PASAR, LUMBRE, 0, 0, 30000, 24, 6, 7}, {CT_PASAR, COBALTO, 0, 0, 60000, 40, 12, 12}, {CT_POSAR, COBALTO, 0, 0, 110000, 60, 18, 13},
  {CT_PASAR, CENIZA, 0, 0, 80000, 45, 14, 12}, {CT_PASAR, VENDAVAL, 0, 0, 120000, 70, 18, 13}, {CT_VOLVER, COBALTO, 0, 0, 200000, 100, 30, 14},
 };
-static const char *nombres[] = {"Kiro", "Nara", "Rin", "Zuri", "Miko", "Nuka", "Yuna", "Lino", "Oryn", "Mirto", "Garbo", "Tilda", "Vega", "Roko", "Jara", "Taro", "Sena", "Kumo", "Aki", "Neko"};
+static const char *nombres[] = {"Mancha", "Frega", "Rin", "Zuri", "Miko", "Nuka", "Yuna", "Lino", "Oryn", "Mirto", "Garbo", "Tilda", "Vega", "Roko", "Jara", "Taro", "Sena", "Kumo", "Aki", "Neko"};
 enum { INICIALES = 2 };
 
 int pieza_libre(int p) { return pa.libre || pa.tec[piezas[p].tec]; }

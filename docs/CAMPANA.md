@@ -18,6 +18,14 @@ financian el avance y abren proveedores por reputación. Aceptar uno registra
 objetivos en la partida actual. Nunca reinicia el mapa ni impone una nave.
 Los satélites permanecen en sus órbitas al volver al hangar o cambiar de vehículo.
 
+### Tripulación
+
+Cada partida nueva empieza con Mancha y Frega. Si al embarcar no hay
+suficientes pilotos disponibles, la agencia recluta a otros felinos de Talos.
+Las doce plazas comparten dos modelos y se distinguen por el color del pelaje,
+el iris y las insignias. La partida guarda los nombres, el estado y los vuelos
+de cada piloto.
+
 ### Un mismo vuelo, varias decisiones
 
 1. Aceptas medir la alta atmósfera de Talos y cartografiar una costa. Añades un
