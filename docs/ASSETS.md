@@ -10,6 +10,11 @@ La lista completa, con medidas, está en [`assets/lista.csv`](../assets/lista.cs
 - Ingeniería creíble con carácter propio. Blanco crema, grafito y metal; acentos
   coral (`#F26B4E`) y turquesa (`#2FA6A0`); lámina dorada en sondas y módulos de aterrizaje.
 - Los pilotos son felinos de Talos con casco táctico y tres pecas en cada sien.
+- Mancha (`piloto`) lleva un traje espacial oliva con distintivos rojos.
+  Su pelaje combina gris, negro y marrón. Frega (`piloto_arena`) es blanca y
+  marrón claro y viste de arena con distintivos turquesa. Los dos cascos
+  protegen las orejas. El borde y los reflejos simulan el visor en una
+  sola malla opaca, sin transparencias ni texturas.
 - El detalle va en la geometría: biseles, paneles, remaches, tuberías y escotillas.
 
 ## Reglas técnicas

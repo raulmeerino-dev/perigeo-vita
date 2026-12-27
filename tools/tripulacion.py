@@ -1,31 +1,25 @@
-"""Tripulación de Talos. Ambas figuras miran a +X y apoyan las botas en Z=0."""
+"""Trajes presurizados de Talos. Frente a +X, suelas en Z=0."""
 from math import sin, cos, pi, tau
 import piezas as p
 
-NIEVE, TINTA, NARIZ, NEGRO = 'FFFAEC','10161F','F88A80','29232A'
+GOMA, ACERO, NIEVE, VIDRIO = '17212D','A4B5BB','F4F2DE','16354C'
 
 
-def anillos(filas, n, fase=0, inclinaciones=None):
-    """Secciones elípticas con centro desplazable y color por sector."""
-    anillo=None
-    for j,(x,y,z,rx,ry,c) in enumerate(filas):
-        a=inclinaciones[j] if inclinaciones else 0
-        sig=p.puntos([(x+rx*cos(t),y+ry*sin(t)*cos(a),z-ry*sin(t)*sin(a))
-                      for t in (fase+i*tau/n for i in range(n))])
-        if anillo is None:
+def anillos(filas, n=8, fase=0):
+    previo=None
+    for x,y,z,rx,ry,c in filas:
+        sig=p.puntos([(x+rx*cos(fase+i*tau/n),y+ry*sin(fase+i*tau/n),z) for i in range(n)])
+        if previo is None:
             p.cara(sig[::-1],c,True)
         else:
             for i in range(n):
-                color=c if isinstance(c,str) else c[i]
-                p.cara([anillo[i-1],anillo[i],sig[i],sig[i-1]],color,True)
-        anillo=sig
-    p.cara(anillo,c if isinstance(c,str) else c[0],True)
+                p.cara([previo[i-1],previo[i],sig[i],sig[i-1]],c,True)
+        previo=sig
+    p.cara(previo,c,True)
 
 
 def placa(x,y,z,contorno,c,pend=0):
-    # Detalles muy pequeños, orientados hacia delante.
-    ids=p.puntos([(x-pend*u,y+u,z+v) for u,v in contorno])
-    p.cara(ids,c)
+    p.cara(p.puntos([(x-pend*u,y+u,z+v) for u,v in contorno]),c)
 
 
 def disco(x,y,z,w,h,c,n=8,pend=0):
@@ -37,91 +31,114 @@ def trazo(x,y,z,u,v,g,c,pend=0):
     placa(x,y,z,[(-a,-b),(u-a,v-b),(u+a,v+b),(a,b)],c,pend)
 
 
-def gato(claro):
+def visor(claro, casco, marca):
+    # La cara y el aro comparten el perfil curvo del visor. Los reflejos se
+    # dibujan en la propia geometría para la pasada opaca del motor de Vita.
+    gris='FFF7E8' if claro else 'A4A6A9'
     cafe='E7AD70' if claro else 'B56332'
-    otro='EDBA83' if claro else NEGRO
-    uniforme='B29B69' if claro else '586747'
-    casco='C6A971' if claro else '687C55'
-    peto='625846' if claro else '36463A'
-    borde='383330' if claro else '222E2C'
-    cinta='1BAAAB' if claro else 'E75335'
+    otro='EDBA83' if claro else '24232A'
     iris='329E9D' if claro else 'E99A36'
-    # Cuerpo, cinturón y pañuelo.
-    anillos([(0,0,.098,.079,.102,uniforme),(0,0,.174,.122,.153,uniforme),
-             (0,0,.208,.125,.158,borde),(0,0,.31,.138,.169,peto),
-             (0,0,.365,.106,.144,peto)],8)
-    anillos([(0,0,.343,.142,.155,cinta),(.012,0,.371,.151,.173,cinta),
-             (0,0,.407,.132,.146,cinta)],8)
-    p.caja(-.144,0,.257,.107,.232,.203,borde)
-    p.caja(-.197,0,.267,.036,.186,.143,uniforme)
+    def x(y,z):
+        return .25-1.99*y*y-1.42*(z-.74)**2
+    n=16
+    def curva(a):
+        return (1 if a>=0 else -1)*abs(a)**.78
+    def aro(w,h,d):
+        punto=[]
+        for i in range(n):
+            t=tau*i/n
+            y,z=w*curva(cos(t)),.747+h*curva(sin(t))
+            punto.append((x(y,z)+d,y,z))
+        return p.puntos(punto)
+    def unir(a,b,c):
+        for i in range(n):
+            p.cara([a[i-1],b[i-1],b[i],a[i]],c if isinstance(c,str) else c[i],True)
+    cara=[cafe,cafe,cafe,cafe,gris,gris,otro,otro,otro,otro,otro,gris,gris,gris,gris,cafe]
+    if claro:
+        cara[8:11]=[gris]*3
+    interior=aro(.068,.056,0)
+    p.cara(interior,gris,True)
+    for w,h,d,c in [(.156,.112,0,cara),(.177,.133,-.006,VIDRIO),(.19,.146,.008,GOMA),
+                    (.21,.163,.012,casco),(.222,.178,-.042,casco)]:
+        exterior=aro(w,h,d)
+        unir(interior,exterior,c)
+        interior=exterior
     for s in (-1,1):
-        anillos([(0,s*.081,.046,.069,.069,uniforme),(0,s*.081,.175,.082,.075,uniforme)],6)
-        anillos([(.038,s*.085,0,.102,.071,TINTA),(.038,s*.085,.039,.106,.074,TINTA),
-                 (.029,s*.085,.081,.099,.071,borde),(0,s*.085,.106,.069,.064,borde)],8,pi/8)
-        anillos([(.049,s*.216,.144,.045,.045,TINTA),(.05,s*.216,.179,.067,.059,TINTA),
-                 (.039,s*.211,.224,.061,.055,TINTA),(.034,s*.205,.25,.063,.06,borde),
-                 (.01,s*.183,.313,.076,.073,uniforme),(0,s*.159,.35,.052,.054,uniforme)],6)
-        p.caja(.131,s*.061,.232,.047,.107,.088,uniforme)
-        trazo(.155,s*.061-.046,.247,.092,0,.009,peto)
-        trazo(.156,s*.061-.009,.239,.018,0,.007,borde)
-        trazo(.137,s*.085,.277,s*.026,.066,.017,borde)
-        trazo(.088,s*.187,.304,s*.054,-.02,.009,cinta,s*.15)
-    trazo(.15,-.055,.309,.11,0,.019,borde)
-    for j in range(3):
-        trazo(.151,-.038+j*.029,.301,.009,.016,.005,'FCE1AC')
-    # Cola curvada con punta blanca.
-    s=1 if claro else -1
-    anillos([(-.083,.081*s,.121,.046,.042,cafe),(-.137,.167*s,.125,.046,.037,cafe),
-             (-.133,.26*s,.138,.045,.039,cafe),(-.123,.337*s,.188,.041,.039,otro),
-             (-.122,.351*s,.246,.039,.036,cafe),(-.127,.34*s,.292,.039,.037,NIEVE),
-             (-.124,.335*s,.31,.022,.023,NIEVE)],6,
-             inclinaciones=[s*a for a in (1.5,1.48,1.2,.56,0,-.17,-.17)])
-    # Cabeza. Franja facial blanca y manchas asimétricas alrededor de los ojos.
-    der=otro if not claro else NIEVE
-    frente=[NIEVE,NIEVE,cafe,cafe,cafe,cafe,cafe,otro,otro,otro,otro,otro,der,der,der,der]
-    bajo=frente.copy()
-    for j in [2,3,14,15]:
-        bajo[j]=NIEVE
-    anillos([(.018,0,.379,.087,.119,NIEVE),(.028,0,.419,.158,.205,NIEVE),
-             (.037,0,.492,.189,.244,bajo),(.036,0,.56,.196,.249,frente),
-             (.026,0,.633,.175,.218,frente),(0,0,.691,.136,.156,cafe)],16)
-    # Casco abierto, orejas con interior rosa y auriculares.
-    anillos([(-.029,0,.574,.181,.244,borde),(-.034,0,.625,.228,.268,borde),
-             (-.024,0,.654,.252,.272,casco),(-.035,0,.723,.207,.221,casco),
-             (-.042,0,.761,.123,.149,casco)],12)
-    for k in (-1,1):
-        piel=cafe if k==1 else otro
-        # Orejas en volumen con un segundo triángulo interno.
-        pts=p.puntos([(.156,k*.082,.663),(.129,k*.239,.638),(.065,k*.215,.853),
-                      (-.066,k*.119,.692),(-.047,k*.226,.657)])
-        for ff in [(0,1,2),(2,1,4),(2,4,3),(2,3,0),(0,3,4,1)]:
-            p.cara([pts[i] for i in ff],piel)
-        q=[(.146,k*.127,.692),(.133,k*.214,.675),(.09,k*.204,.81)]
-        p.cara(p.puntos(q if k>0 else q[::-1]),'F59B92')
-        p.eje((-.014,k*.206,.532),(-.014,k*.271,.532),.087,borde,6)
-        p.eje((-.014,k*.27,.532),(-.014,k*.293,.532),.069,casco,6)
-        # Ojos grandes con iris y puntos de luz, no dependen de texturas.
-        y=k*.105
-        disco(.222,y,.532,.055,.062,TINTA,12,k*.38)
-        disco(.224,y,.528,.047,.054,iris,12,k*.38)
-        disco(.226,y,.539,.029,.048,'090E17',8,k*.38)
-        disco(.233,y-.012,.561,.012,.013,'FFFFFF',7,k*.38)
-        disco(.234,y+.016,.519,.005,.005,NIEVE,5,k*.38)
-        # Constelación de tres pecas en cada sien de los felinos de Talos.
-        for u,v,r in [(.171,.532,.009),(.186,.548,.006),(.19,.523,.005)]:
-            disco(.193-(u-.171)*.85,k*u,v,r,r,'76FFE7' if claro else 'FFDA75',5,k*.85)
-        # Mejillas, bigotes y boca.
-        disco(.216,k*.123,.461,.024,.01,'FFB9A1',7,k*.52)
+        # Ojo almendrado, pupila vertical y ceño bajo.
+        def detalle(y,z,pts,color,d=.005):
+            q=[(x(s*(y+u),z+v)+d,s*(y+u),z+v) for u,v in pts]
+            p.cara(p.puntos(q if s>0 else q[::-1]),color)
+        y,z=.079,.747
+        detalle(y,z,[(-.043,0),(-.019,-.026),(.014,-.029),(.043,-.004),(.049,.028),(.002,.024)],'0B1722',.009)
+        disco(x(y,z)+.013,s*y,z,.026,.023,iris,10,s*.32)
+        disco(x(y,z)+.015,s*y,z,.008,.024,'09121E',6,s*.32)
+        disco(x(y,z)+.018,s*y-.008,z+.01,.0045,.0045,'FAFFFF',5,s*.32)
+        detalle(y,z,[(-.047,.001),(.044,.022),(.056,.041),(.02,.04),(-.044,.012)],'272A32',.018)
+        for u,v in [(.051,-.017),(.058,-.004),(.042,-.03)]:
+            disco(x(y+u,z+v)+.007,s*(y+u),z+v,.004,.004,'62DAD4' if claro else 'FFC459',5,s*.5)
+        trazo(.253,0,.683,s*.031,-.004,.003,'312B30',s*.06)
         for j in range(2):
-            trazo(.216,k*.125,.478-j*.018,.123*k,.012-j*.028,.0035,'463638',k*.36)
-        trazo(.231,0,.453,.019*k,-.011,.0037,'482F2D')
-        trazo(.231,.019*k,.442,.017*k,.013,.0037,'482F2D')
-    placa(.233,0,.47,[(-.021,.009),(0,-.01),(.021,.009),(0,.015)],'A64F49')
-    trazo(.235,-.009,.478,.012,0,.0028,NARIZ)
-    trazo(.233,0,.462,0,-.009,.0036,'482F2D')
-    # Placa de rango en el frontal y micrófono de radio.
-    p.caja(.204,0,.677,.053,.113,.072,borde)
-    placa(.232,0,.68,[(-.037,.005),(0,-.016),(.037,.005),(.037,.019),(0,-.002),(-.037,.019)],'FFCF77')
-    p.eje((.033,-.266,.519),(.16,-.219,.419),.009,TINTA,5)
-    p.eje((.16,-.219,.419),(.215,-.112,.425),.009,TINTA,5)
-    p.eje((.215,-.128,.425),(.215,-.084,.425),.021,borde,6)
+            detalle(.068,.693-j*.012,[(0,0),(.057,.009-j*.015),(.055,.014-j*.015),(0,.004)],'40383D',.007)
+        # Reflejos fríos en los bordes del cristal.
+        detalle(0,0,[(.153,.768),(.159,.797),(.124,.842),(.091,.858),(.12,.859),(.154,.832),(.17,.79)],'73B4C6',.018)
+        detalle(0,0,[(.154,.703),(.163,.717),(.169,.732),(.165,.703)],'407995',.018)
+    placa(.256,0,.706,[(-.022,.008),(0,-.012),(.022,.008),(0,.013)],'49343C')
+    trazo(.255,0,.697,0,-.015,.0026,'322831')
+    # Cierre frontal y banda de identificación.
+    placa(.242,0,.591,[(-.07,.008),(-.05,-.023),(.05,-.023),(.07,.008)],GOMA)
+    for j in (-1,0,1):
+        trazo(.244,j*.029-.009,.585,.018,0,.003,ACERO)
+    trazo(.239,-.048,.899,.096,0,.009,marca)
+
+
+def gato(claro):
+    traje='B0976C' if claro else '576849'
+    casco='DFCFAB' if claro else '859070'
+    tela='6E5B45' if claro else '38483D'
+    marca='1BAAAB' if claro else 'E75335'
+    # Cuerpo, cinturón, mochila de oxígeno y collar estanco.
+    anillos([(0,0,.192,.086,.117,tela),(0,0,.28,.112,.148,tela),
+             (0,0,.32,.115,.149,GOMA),(0,0,.454,.136,.181,traje),
+             (0,0,.504,.099,.131,traje)])
+    p.caja(-.144,0,.394,.153,.283,.307,GOMA)
+    p.caja(-.21,0,.407,.085,.244,.268,traje)
+    anillos([(0,0,.484,.133,.146,GOMA),(0,0,.521,.169,.18,GOMA),
+             (0,0,.548,.168,.182,ACERO),(0,0,.573,.149,.158,GOMA)])
+    for s in (-1,1):
+        anillos([(0,s*.088,.073,.068,.066,traje),(0,s*.088,.134,.079,.077,traje),
+                 (0,s*.085,.172,.07,.07,GOMA),(0,s*.082,.245,.087,.08,traje)],6)
+        anillos([(.036,s*.088,0,.117,.081,GOMA),(.036,s*.088,.043,.115,.079,GOMA),
+                 (.029,s*.088,.087,.105,.076,tela),(0,s*.088,.113,.067,.067,tela)],8,pi/8)
+        trazo(.086,s*.089-.039,.174,.078,0,.029,casco)
+        trazo(.09,s*.089-.029,.18,.058,0,.004,tela)
+        anillos([(.047,s*.223,.202,.045,.043,GOMA),(.063,s*.224,.249,.075,.061,GOMA),
+                 (.043,s*.222,.289,.067,.06,GOMA),(.034,s*.216,.315,.073,.066,ACERO),
+                 (.02,s*.208,.377,.073,.067,traje),(.01,s*.196,.409,.068,.061,tela),
+                 (0,s*.19,.458,.084,.08,casco),(0,s*.164,.503,.051,.056,casco)],6)
+        trazo(.089,s*.175,.46,s*.056,-.021,.01,marca,s*.11)
+        trazo(.136,s*.083,.331,s*.041,.146,.018,GOMA)
+        trazo(.138,s*.1,.406,s*.01,.034,.014,ACERO)
+        disco(.133,s*.072,.297,.029,.029,ACERO,6)
+        disco(.136,s*.072,.297,.019,.019,GOMA,6)
+        disco(.138,s*.072,.297,.011,.011,marca,6)
+    # Consola pectoral e indicadores de presión.
+    p.caja(.137,0,.404,.058,.151,.117,GOMA)
+    trazo(.168,-.064,.42,.128,0,.022,VIDRIO)
+    trazo(.17,-.053,.421,.065,0,.005,'7BE5DE')
+    for j in range(4):
+        trazo(.17,-.059+j*.032,.374,.021,0,.008,marca if j==0 else ACERO)
+    # Casco, orejeras blindadas y conectores laterales.
+    anillos([(-.018,0,.532,.132,.154,tela),(-.03,0,.592,.19,.207,casco),
+             (-.042,0,.733,.219,.239,casco),(-.024,0,.85,.209,.226,casco),
+             (-.013,0,.927,.163,.179,casco),(0,0,.965,.092,.097,casco)],10)
+    for k in (-1,1):
+        pts=p.puntos([(.123,k*.08,.897),(.098,k*.214,.853),(.042,k*.192,1.043),
+                      (-.118,k*.105,.884),(-.103,k*.211,.853)])
+        for ff in [(0,1,2),(2,1,4),(2,4,3),(2,3,0),(0,3,4,1)]:
+            p.cara([pts[i] for i in ff],casco)
+        q=[(.113,k*.122,.909),(.103,k*.193,.886),(.067,k*.183,1.001)]
+        p.cara(p.puntos(q if k>0 else q[::-1]),tela)
+        trazo(.104,k*.153,.916,k*.03,-.008,.005,marca)
+        p.eje((-.014,k*.201,.712),(-.014,k*.254,.712),.094,GOMA,6)
+        p.eje((-.014,k*.253,.712),(-.014,k*.269,.712),.071,ACERO,6)
+    visor(claro,casco,marca)
