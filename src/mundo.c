@@ -41,7 +41,7 @@ static float crateres(V3 n, double f, int sem)
     V3 p = mul(n, f); int X = (int)floor(p.x), Y = (int)floor(p.y), Z = (int)floor(p.z); float s = 0;
     for (int k = 0; k < 27; k++) {
         int x = X + k % 3 - 1, y = Y + k / 3 % 3 - 1, z = Z + k / 9 - 1;
-        u32 h = (u32)(x * 73856093) ^ (u32)(y * 19349663) ^ (u32)(z * 83492791) ^ (u32)(sem * 2654435761u);
+        u32 h = (u32)x * 73856093u ^ (u32)y * 19349663u ^ (u32)z * 83492791u ^ (u32)sem * 2654435761u;
         h = (h ^ h >> 13) * 1274126177u; h ^= h >> 16;
         if (h & 1) continue;
         V3 c = v3(x + (h >> 1 & 255) / 255.0, y + (h >> 9 & 255) / 255.0, z + (h >> 17 & 255) / 255.0);
