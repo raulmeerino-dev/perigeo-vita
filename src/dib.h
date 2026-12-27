@@ -28,6 +28,7 @@ float *ordena_tris(const float *pos, int paso, u16 *idx, int ni);
 int tris_visibles(const float *lado, int ni, float min);          /* índices con triángulos de lado >= min */
 void lote_dib(const M4 *w, const Cam *c, const Luz *l);
 void modelo_luz(const Modelo *m, const float *sol, const float *medio, const Luz *l, u32 *color); /* un color por cada m->nc */
+void malla_dib(const Modelo *m, const M4 *mundo, const Cam *c, const Luz *l);
 void dib_iniciar(void);
 void d2_fin(void);                                               /* vacía lo pendiente */
 void rect(float x, float y, float w, float h, u32 c);

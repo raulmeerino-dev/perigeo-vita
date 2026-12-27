@@ -50,6 +50,7 @@ void aire_dib(const Cam *k, int c, V3 P, V3 sol, float disco, int fino)
     if (disco > 0) {
         int n = fino ? 15 : 8; double ph = acos(R / D);
         for (int j = 0; j <= n; j++) { double p = ph * (1 - pow(1 - (double)j / n, 1.8)), x = D - R * cos(p), y = R * sin(p), s = sqrt(x * x + y * y); th[nr] = atan2(y, x); el0[nr] = cos(p); el1[nr] = sin(p); float t = fu > 0 ? bruma(rayo(c, D, th[nr], s, &md)) * fu : 0; color_bruma(be, t, E[nr++]); }
+        th[nr - 1] *= 1 + .8f / (NA * (float)NA) * 8; /* cubre también las esquinas de la esfera */
     } else {
         int dentro = alt < b->atm, nl = !dentro ? (fino ? 13 : 6) : alt > 300 ? 10 : 1, ns = dentro ? 9 : 0; double tope = dentro ? alt : b->atm * .9;
         th[nr++] = thh - fmin(.16, thh * .05);

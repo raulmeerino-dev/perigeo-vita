@@ -2,6 +2,26 @@
 
 Lo más reciente, arriba. Formato: quién, hecho, siguiente, necesito.
 
+## 2026-12-27 · Astra · Felinos de Talos a bordo
+
+- **Hecho.** Las partidas nuevas empiezan con Kiro (tricolor, oliva) y Nara
+  (blanco y marrón claro, arena). Los nombres son provisionales. La agencia
+  recluta automáticamente según las plazas de vuelo. Conserva hasta 12
+  expedientes simultáneos y reutiliza las bajas si se agotan las plazas.
+  No cambia el formato de guardado. Dos mallas originales de Blender
+  (`piloto` y `piloto_arena`, 1154 y 1150 vértices) dan 12 variantes de
+  color por plaza. En vuelo aparecen los ocupantes de la nave activa.
+- **Pruebas.** 56 de 56 modelos válidos y cero provisionales. VitaSDK
+  compila el VPK. En PC pasan `host/prueba_tripulacion.c` y la prueba
+  del hangar de Claude tras integrar su corrección de cámara en `mini`.
+  La prueba de tripulación guarda en un directorio temporal independiente.
+  Queda pendiente comprobarlo en la consola física.
+- **Siguiente.** Revisar legibilidad y coste en Vita con toda la interfaz.
+- **Para Claude.** Reservé la esquina inferior derecha de `escena_vuelo`
+  para los retratos. Puedes mover el bloque a tu HUD cuando conectes vuelo.
+  `piloto_dib(id, x, y, tam, giro)` recibe el ID desde 1 de `Barco.piloto`.
+  En la ficha de agencia podría mostrarse también el historial de vuelos.
+
 ## 2026-12-27 · Astra · En curso, tripulación de Talos
 
 - **Aviso para Claude.** Paso de las aves a gatos alienígenas con casco.

@@ -21,7 +21,8 @@ int textura_jpg(const char *nombre, int alfa, int repetir)
 static int uc(const char **s)
 {
     const u8 *p = (const u8 *)*s; int c = *p++;
-    if (c >= 0xf0) { p += 3; c = '?'; } else if (c >= 0xe0) { c = (c & 15) << 12 | (p[0] & 63) << 6 | (p[1] & 63); p += 2; } else if (c >= 0xc0) { c = (c & 31) << 6 | (p[0] & 63); p++; }
+    int k = c >= 0xf0 ? 3 : c >= 0xe0 ? 2 : c >= 0xc0 ? 1 : 0; if (k) c &= 63 >> k;
+    for (; k > 0; k--, p++) { if ((*p & 0xc0) != 0x80) { c = '?'; break; } c = c << 6 | (*p & 63); } /* un texto recortado puede partir una letra */
     *s = (const char *)p; return c;
 }
 static int hueco(int c) { return c < 256 ? c : c == 0x2013 ? 128 : c == 0x2026 ? 129 : c == 0x2192 ? 130 : c == 0x2190 ? 131 : 0; }
@@ -145,6 +146,19 @@ void lote_dib(const M4 *w, const Cam *c, const Luz *l)
         plat_color(&t, v, x, ni);
     }
     npl = 0;
+}
+/* Para mallas con colores propios (retratos): misma luz, pero vértice a vértice. */
+void malla_dib(const Modelo *m, const M4 *w, const Cam *c, const Luz *l)
+{
+    const float *W = w->m; if (!cam_ve(c, W[12], W[13], W[14], (m->radio + m->alto + 1) * sqrtf(W[0] * W[0] + W[1] * W[1] + W[2] * W[2]), 1)) return;
+    VC *v = plat_cuadro(m->nv * sizeof(VC)); if (!v) return; float L[3], H[3]; ejes_luz(W, c, l, L, H);
+    float am = l->amb, lu = l->luz, k = 1 - l->niebla, em = l->emite * 255, n0 = l->nc[0] * l->niebla * 255 + em, n1 = l->nc[1] * l->niebla * 255 + em * .3f, n2 = l->nc[2] * l->niebla * 255 + em * .08f; const float g = 1 / 127.f;
+    for (int j = 0; j < m->nv; j++) {
+        const float *p = m->pos + j * 3; const s8 *n = m->nor + j * 4; const u8 *a = m->alb + j * 4; float d = (n[0] * L[0] + n[1] * L[1] + n[2] * L[2]) * g, s = (n[0] * H[0] + n[1] * H[1] + n[2] * H[2]) * g, e = 0; if (d > 0 && s > .75f) { s = (s - .75f) * 4; s *= s; e = s * s * (u8)n[3] * lu * .8f; }
+        float q = (am * (.82f + .18f * n[2] * g) + (d > 0 ? d * lu : 0)) * k, R = a[0] * q + e + n0, G = a[1] * q + e + n1, B = a[2] * q + e + n2;
+        VC z = {p[0], p[1], p[2], (u32)(R > 255 ? 255 : R) | (u32)(G > 255 ? 255 : G) << 8 | (u32)(B > 255 ? 255 : B) << 16 | 0xff000000u}; v[j] = z;
+    }
+    M4 t = m4mul(*w, c->vp); plat_color(&t, v, m->idx, m->ni);
 }
 void modelo_dib(int i, const M4 *w, const Cam *c, const Luz *l) { if (i < 0) return; lote_pieza(i, 0, 0, 0, 0, l->emite, 0, 0); lote_dib(w, c, l); }
 

@@ -4,7 +4,7 @@ Simulador espacial 3D original para PS Vita. Construyes cohetes, los pilotas con
 física orbital y amplías tu programa espacial investigando.
 
 Es un juego propio: el género es el de los simuladores espaciales, pero el sistema
-solar, las piezas, los pilotos (pájaros con casco), los textos, la música y el
+solar, las piezas, los pilotos (gatos alienígenas con casco táctico), los textos, la música y el
 aspecto son originales. No se copian nombres, modelos ni diseños de otros juegos.
 
 ## Quién lo hace
