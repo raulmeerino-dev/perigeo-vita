@@ -4,7 +4,7 @@ const char *categorias[NCATS] = {"Mando", "Tanques", "Motores", "Estructura", "L
 const char *nombre_sas[NSAS] = {"Manual", "Estable", "Progrado", "Retrógrado", "Normal", "Antinormal", "Radial fuera", "Radial dentro", "Maniobra"};
 const Pieza piezas[NPIEZAS] = {
  {"cap_gorrion","Cápsula Gorrión","Un piloto, sin lujos. Aguanta caídas suaves.",C_MANDO,0,1.25f,0.625f,1.05f,0.85f,0,0,0,0,600,0,0,60,1,0},
- {"cap_albatros","Cápsula Albatros","Tres pilotos y sitio para estirar las alas.",C_MANDO,0,2.5f,1.25f,1.75f,2.7f,0,0,0,0,3800,11,0,200,3,0},
+ {"cap_albatros","Cápsula Albatros","Tres pilotos y sitio para estirar las patas.",C_MANDO,0,2.5f,1.25f,1.75f,2.7f,0,0,0,0,3800,11,0,200,3,0},
  {"cab_garza","Cabina Garza","Cabina ligera para posarse donde no hay aire.",C_MANDO,0,1.25f,1.25f,1.3f,0.9f,0,0,0,0,2600,8,0,90,2,0},
  {"sonda_mirlo","Sonda Mirlo","Vuela sola mientras tenga energía.",C_MANDO,0,1.25f,1.25f,0.35f,0.12f,0,0,0,0,650,7,0,40,0,0},
  {"para_punta","Paracaídas","Va en la punta. Ábrelo por debajo de 300 m/s.",C_ESTRUC,0,0.625f,0.3f,0.45f,0.1f,0,0,0,0,420,0,F_PARA|F_PUNTA,560,0,0},

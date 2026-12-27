@@ -543,34 +543,14 @@ def roca():
 
 @modelo
 def piloto():
-    # Ave de Talos, pico de dos tonos y casco presurizado. La cara mira a +X.
-    perfil(10,[(.095,.108,OSC),(.144,.151,CREMA),(.27,.183,CREMA),
-               (.363,.186,OLIVA),(.422,.147,GRAF),(.449,.143,META)])
-    caja(-.164,0,.273,.098,.244,.268,OSC)
-    caja(-.223,0,.301,.029,.181,.207,ARENA)
-    perfil(14,[(.413,.134,NEG),(.456,.197,TUR),(.491,.226,CREMA),(.636,.252,CREMA),
-               (.727,.211,CREMA),(.805,.121,GRIS),(.82,.071,GRIS)])
-    # Contorno interior del visor y plumaje oscuro.
-    for d,w,c in [(.171,.208,GRAF),(.203,.189,'263A4E')]:
-        eje((d-.039,0,.606),(d+.041,0,.606),w,c,12,w*.947)
-    for s in (-1,1):
-        eje((.231,.081*s,.631),(.259,.081*s,.631),.056,CREMA,8)
-        eje((.258,.076*s,.629),(.269,.076*s,.629),.031,NEG,8)
-        caja(.271,.073*s,.642,.006,.016,.013,REF)
-        eje((0,.199*s,.598),(0,.265*s,.598),.086,META,6)
-        eje((0,.264*s,.598),(0,.282*s,.598),.054,ROJO,6)
-        eje((0,.155*s,.354),(.078,.249*s,.201),.074,CREMA,7,.051)
-        eje((.078,.249*s,.217),(.102,.25*s,.164),.059,OLIVA,6)
-        caja(.007,s*.087,.104,.124,.116,.143,CREMA)
-        caja(.034,s*.087,.043,.19,.139,.086,GRAF)
-    caja(.176,0,.282,.043,.185,.126,OSC)
-    caja(.203,0,.314,.014,.124,.037,REF)
-    caja(.203,-.034,.261,.014,.033,.027,ROJO)
-    prisma([(.234,-.07,.561),(.339,0,.537),(.234,.07,.561)],
-           [(.234,-.071,.568),(.34,0,.542),(.234,.071,.568)],COBRE)
-    pts=p.puntos([(.232,-.083,.571),(.345,0,.548),(.232,.083,.571),(.248,0,.624)])
-    for a,b,c in [(0,2,1),(0,1,3),(1,2,3),(2,0,3)]:
-        p.cara([pts[a],pts[b],pts[c]],ORO)
+    from tripulacion import gato
+    gato(False)
+
+
+@modelo
+def piloto_arena():
+    from tripulacion import gato
+    gato(True)
 
 
 if __name__=="__main__":
