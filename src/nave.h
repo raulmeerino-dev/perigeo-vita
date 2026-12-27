@@ -26,6 +26,8 @@ typedef struct { u8 p, lat[2], nlat[2], est, sep; float comb, lcomb, temp, abla;
 typedef struct { int n; Hueco h[MAXP]; } Nave;                                      /* de arriba abajo */
 typedef struct { char nombre[24]; int n; struct { u8 p, lat[2], nlat[2], sep; } h[MAXP]; } Plano;
 
+double sep_impulso(const Nave *v, int i);                          /* kN·s del desacoplador i con su ajuste */
+double sep_velocidad(const Nave *v, int i);                        /* m/s con los que se alejan las dos partes */
 void nave_de_plano(Nave *v, const Plano *p);
 int plano_precio(const Plano *p);
 float nave_masa(const Nave *v, float *com, float *it, float *ia); /* t; centro desde la base; inercias t·m² */

@@ -116,19 +116,24 @@ int etapas(const Nave *v0, double g, Etapa *e, int max)
     Nave v = *v0; int n = 0;
     while (v.n > 0 && n < max) {
         int a = seg_inicio(&v), b = v.n - 1;
+        const Pieza *m = es_motor_activo(&v, b) ? PZ(v.h[b]) : NULL; int sol = m && m->marcas & F_SOLIDO; float fm = m ? m->empuje / (m->isp * G0) : 0; /* t/s */
         for (int fase = 0; fase < 2 && n < max; fase++) {
-            const Pieza *m = es_motor_activo(&v, b) ? PZ(v.h[b]) : NULL; int sol = m && m->marcas & F_SOLIDO;
-            float comb = m ? (sol ? v.h[b].comb : comb_seg(&v, a)) : 0, fm = m ? m->empuje / (m->isp * G0) : 0;   /* t/s */
-            float fl = 0, tl = 0, el = 0, elm = 0; for (int i = a; i <= b; i++) { const Pieza *l = lat(&v.h[i], 0); if (l && l->empuje > 0 && v.h[i].lcomb > 0) { float f = l->empuje / (l->isp * G0); fl += f * v.h[i].nlat[0]; tl = fmaxf(tl, v.h[i].lcomb / f); el += l->empuje * v.h[i].nlat[0]; elm += l->empuje * l->isp0 / l->isp * v.h[i].nlat[0]; } }
-            float em = m && comb > 0 ? m->empuje : 0, t = em > 0 ? comb / fm : 0; if (tl > 0) t = tl; else if (fase == 0 && 0) break;
-            if (em > 0 && tl > 0 && comb / fm < tl) t = tl;
-            if (t <= 0) { if (fase == 0 && tl == 0) break; break; }
-            float usado = em > 0 ? fminf(comb, fm * t) : 0, masa = nave_masa(&v, NULL, NULL, NULL), gast = usado + fl * t;
-            float ve = (em * (usado / (fm > 0 ? fm * t : 1)) + el) / (gast / t);
-            e[n].masa = masa; e[n].dv = ve * logf(masa / (masa - gast)); e[n].twr = (em * (m ? m->isp0 / m->isp : 0) + elm) / (masa * g);
-            e[n].dv0 = (em * (m ? m->isp0 / m->isp : 0) * (usado / (fm > 0 ? fm * t : 1)) + elm) / (gast / t) * logf(masa / (masa - gast)); e[n].t = t; e[n].desde = a; n++;
-            if (sol) v.h[b].comb -= usado; else { float q = comb > 0 ? 1 - usado / comb : 0; for (int i = a; i <= b; i++) v.h[i].comb *= q; }
-            if (tl <= 0) break;
+            /* De apagado en apagado: cada motor dura lo suyo. Los laterales se sueltan todos a la vez, al gastarse el último. */
+            float masa = nave_masa(&v, NULL, NULL, NULL), M = masa, comb = m ? (sol ? v.h[b].comb : comb_seg(&v, a)) : 0, c0 = comb, t = 0, dv = 0, dv0 = 0, twr = 0; int con_lat = 0;
+            for (int k = 0; k < 2 * MAXP; k++) {
+                float fl = 0, E = 0, E0 = 0, dt = 1e30f; int lats = 0;
+                if (comb > 1e-6f) { fl = fm; E = m->empuje; E0 = E * m->isp0 / m->isp; dt = comb / fm; }
+                for (int i = a; i <= b; i++) { const Pieza *l = lat(&v.h[i], 0); if (l && l->empuje > 0 && v.h[i].lcomb > 1e-6f) { float f = l->empuje / (l->isp * G0), q = v.h[i].nlat[0]; lats = 1; fl += f * q; E += l->empuje * q; E0 += l->empuje * l->isp0 / l->isp * q; dt = fminf(dt, v.h[i].lcomb / f); } }
+                if (!k) { con_lat = lats; twr = E0 / (masa * g); }
+                if (fl <= 0 || (con_lat && !lats)) break;
+                float r = logf(M / (M - fl * dt)) / fl; dv += E * r; dv0 += E0 * r; M -= fl * dt; t += dt;
+                if (comb > 1e-6f) comb = fmaxf(0, comb - fm * dt);
+                for (int i = a; i <= b; i++) { const Pieza *l = lat(&v.h[i], 0); if (l && l->empuje > 0 && v.h[i].lcomb > 0) v.h[i].lcomb = fmaxf(0, v.h[i].lcomb - l->empuje / (l->isp * G0) * dt); }
+            }
+            if (t <= 0) break;
+            e[n].masa = masa; e[n].dv = dv; e[n].dv0 = dv0; e[n].twr = twr; e[n].t = t; e[n].desde = a; n++;
+            if (sol) v.h[b].comb = comb; else if (c0 > 0) for (int i = a; i <= b; i++) if (!(PZ(v.h[i])->marcas & F_SOLIDO)) v.h[i].comb *= comb / c0;
+            if (!con_lat) break;
             quitar_laterales(&v, a);
         }
         if (!(PZ(v.h[a])->marcas & F_SEP)) break;
@@ -207,6 +212,13 @@ double empuje_disponible(const Barco *b)
     for (int i = a; i < v->n; i++) { const Pieza *l = lat(&v->h[i], 0); if (l && l->empuje > 0 && v->h[i].est & E_LENC && v->h[i].lcomb > 0) s += v->h[i].nlat[0] * l->empuje * (l->isp + (l->isp0 - l->isp) * p) / l->isp; }
     return s;
 }
+/* Impulso del desacoplador i en kN·s (masas en toneladas): hasta 2,4 el S y 9,6 el M. Calibración de juego. */
+double sep_impulso(const Nave *v, int i) { return i > 0 && i < v->n && PZ(v->h[i])->marcas & F_SEP ? (v->h[i].p == P_SEPM ? 9.6 : 2.4) * sep_porcentaje(v->h[i].sep) / 100 : 0; }
+double sep_velocidad(const Nave *v, int i)
+{
+    double im = sep_impulso(v, i); if (im <= 0) return 0;
+    Nave a = *v; double m = nave_masa(v, NULL, NULL, NULL); a.n = i; double m1 = nave_masa(&a, NULL, NULL, NULL); return im / m1 + im / (m - m1);
+}
 /* Todo desde el hueco i hacia abajo se va; impulso en kN·s, igual y opuesto en las dos partes. */
 static void soltar(Barco *b, int i, int tipo, double impulso)
 {
@@ -227,9 +239,7 @@ static void soltar(Barco *b, int i, int tipo, double impulso)
 }
 void barco_separar(Barco *b, int i, int explota)
 {
-    /* Solo el desacoplador empuja: 0,9 kN·s el S y 3,6 kN·s el M, según su ajuste. Calibración de juego. */
-    double im = 0; if (!explota && i > 0 && i < b->v.n && PZ(b->v.h[i])->marcas & F_SEP) im = (b->v.h[i].p == P_SEPM ? 3.6 : .9) * sep_porcentaje(b->v.h[i].sep) / 100.;
-    soltar(b, i, explota ? EV_EXPLOTA : EV_SEPARA, im);
+    soltar(b, i, explota ? EV_EXPLOTA : EV_SEPARA, explota ? 0 : sep_impulso(&b->v, i)); /* una rotura no dispara el muelle */
 }
 void barco_etapa(Barco *b, double t)
 {

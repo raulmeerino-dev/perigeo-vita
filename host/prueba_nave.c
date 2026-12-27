@@ -73,15 +73,18 @@ static void piezas_sueltas(void)
 static void propulsion(void)
 {
     /* el dv integrado coincide con el que promete el hangar, también con laterales y nuclear */
-    const struct { const char *n; Plano p; } c[] = {{"Yunque", PILA(P_GARZA, P_S3, P_YUNQUE)}, {"nuclear", PILA(P_GARZA, P_S3, P_S3, P_ATOMO)}, {"sólido", PILA(P_GARZA, P_TRUENO)}, {"laterales sólidos", PILA(P_GARZA, P_S3, P_YUNQUE)}, {"laterales líquidos", PILA(P_GARZA, P_S3, P_YUNQUE)}}; char s[90];
+    const struct { const char *n; Plano p; } c[] = {{"Yunque", PILA(P_GARZA, P_S3, P_YUNQUE)}, {"nuclear", PILA(P_GARZA, P_S3, P_S3, P_ATOMO)}, {"sólido", PILA(P_GARZA, P_TRUENO)}, {"laterales sólidos", PILA(P_GARZA, P_S3, P_YUNQUE)}, {"laterales líquidos", PILA(P_GARZA, P_S3, P_YUNQUE)}, {"laterales de distinta duración", PILA(P_GARZA, P_S3, P_S3, P_YUNQUE)}, {"laterales que duran más que el centro", PILA(P_GARZA, P_S1, P_S1, P_YUNQUE)}}; char s[90];
     for (int k = 0; k < LEN(c); k++) {
-        Plano p = c[k].p; if (k >= 3) { p.h[1].lat[0] = (k == 3 ? P_LTRU : P_LGEM) + 1; p.h[1].nlat[0] = 2; } Nave v; nave_de_plano(&v, &p); Etapa e[4]; int n = etapas(&v, 9.81, e, 4); double prom = 0, dv = 0; for (int i = 0; i < n; i++) prom += e[i].dv;
+        Plano p = c[k].p; if (k >= 5) { p.h[1].lat[0] = P_LPET + 1; p.h[1].nlat[0] = 3; p.h[2].lat[0] = (k == 5 ? P_LTRU : P_LGEM) + 1; p.h[2].nlat[0] = 2; } else if (k >= 3) { p.h[1].lat[0] = (k == 3 ? P_LTRU : P_LGEM) + 1; p.h[1].nlat[0] = 2; } Nave v; nave_de_plano(&v, &p); Etapa e[4]; int n = etapas(&v, 9.81, e, 4); double prom = 0, dv = 0; for (int i = 0; i < n; i++) prom += e[i].dv;
         T = 0; orbita_en(&b, &p, LUMBRE, v3(3e10, 0, 0), v3(0, 5000, 0)); mira(&b, v3(0, 0, 1)); b.gas = 1; barco_etapa(&b, T); float m0 = nave_masa(&b.v, NULL, NULL, NULL);
-        for (int i = 0; i < 60 * 1500; i++) { V3 a = b.vel; if (siguiente_accion(&b.v) == ACC_LATERALES && b.v.h[1].lcomb <= 0) barco_etapa(&b, T); barco_paso(&b, T, 1 / 60., CERO); T += 1 / 60.; dv += dot(sub(b.vel, a), eje(&b)); if (b.empuje <= 0) break; }
+        for (int i = 0; i < 60 * 1500; i++) { V3 a = b.vel; if (siguiente_accion(&b.v) == ACC_LATERALES && b.v.h[1].lcomb <= 0 && (k < 5 || b.v.h[2].lcomb <= 0)) barco_etapa(&b, T); barco_paso(&b, T, 1 / 60., CERO); T += 1 / 60.; dv += dot(sub(b.vel, a), eje(&b)); if (b.empuje <= 0) break; }
         snprintf(s, sizeof s, "dv de %s frente a etapas(): error relativo", c[k].n); ver(fabs(dv - prom) / prom < 0.01 && nave_masa(&b.v, NULL, NULL, NULL) < m0, s, dv / prom - 1);
         if (k == 1) ver(prom > 4000, "   dv del nuclear con ocho toneladas (m/s)", prom);
         int neg = 0; for (int i = 0; i < b.v.n; i++) neg |= b.v.h[i].comb < 0 || b.v.h[i].lcomb < 0; ver(!neg, "   ningún depósito negativo", neg);
     }
+    /* el ajuste del desacoplador se nota */
+    Plano j = PILA(P_PARA, P_GORRION, P_S2, P_S1, P_CHISPA, P_SEPS, P_S3, P_S3, P_YUNQUE); double vr[3]; for (int k = 0; k < 3; k++) { j.h[5].sep = sep_ajuste(k * 50); orbita_en(&b, &j, BRISA, v3(5e5, 0, 0), v3(0, 1700, 0)); double pr = sep_velocidad(&b.v, 5); V3 v0 = b.vel; barco_separar(&b, 5, 0); vr[k] = len(sub(b.vel, eventos[0].vel)); if (fabs(vr[k] - pr) > 1e-6 || (!k && len(sub(v0, b.vel)) > 1e-9)) vr[k] = -1; }
+    ver(vr[0] == 0 && vr[1] > 0.3 && fabs(vr[2] - 2 * vr[1]) < 1e-6, "desacoplador al 0, 50 y 100 % en 15 t: m/s al 100 %", vr[2]);
     Plano a = PILA(P_GORRION, P_S1, P_CHISPA); Nave v; Etapa e[2]; nave_de_plano(&v, &a); etapas(&v, 9.81, e, 2); ver(fabs(e[0].dv0 / e[0].dv - 90 / 345.) < 1e-3, "dv a nivel del mar del Chispa: 90/345", e[0].dv0 / e[0].dv);
 }
 

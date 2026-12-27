@@ -86,6 +86,7 @@ static int captura(double alt) { if (!periapsis(radio() + alt)) return 0; Orbita
 static int desciende(void)
 {
     Orbita o = orb(); V3 r, v; kepler(mu(), b.r, b.vel, 200, &r, &v); double rp = radio() - 0.1 * radio(), va = sqrt(2 * mu() * (1 / len(r) - 1 / (len(r) + rp))); (void)o; if (!quema(T + 200, mul(norm(v), va - len(v)))) return 0;
+    for (int k = 0; k < 3; k++) { int pata = 0; for (int i = seg_inicio(&b.v); i < b.v.n; i++) pata |= b.v.h[i].lat[0] == P_PATA + 1; if (!pata) barco_etapa(&b, T); } /* se posa la etapa con patas */
     b.sas = SAS_RETRO; b.patas = 1; double i0 = T; int on = 0;
     while (b.estado == S_VUELO && T - i0 < 6000) {
         if (barco_en_railes(&b)) { neventos = 0; T += barco_railes(&b, T, 0.5); continue; }
@@ -93,7 +94,7 @@ static int desciende(void)
         b.sas = SAS_RETRO; double al = barco_altura(&b, T) - 4, vm = len(barco_vsup(&b)), g = mu() / dot(b.r, b.r), am = empuje_disponible(&b) / masa(), up = -dot(barco_vsup(&b), norm(b.r)); if (am <= 0) { if (!reaviva()) return 0; paso(1 / 60.); continue; }
         if (!(b.v.h[b.v.n - 1].est & E_ENC)) barco_etapa(&b, T);
         double c = fmax(0.2, up / fmax(vm, 0.1)), nec = vm * vm * c / (2 * fmax(al - 3 * vm, 1)) + g * c; /* aceleración para parar a ras */
-        if (al > 25) { if (nec > 0.75 * am) on = 1; if (nec < 0.45 * am) on = 0; b.gas = on ? clampd(nec / am * 1.05, 0, 1) : 0; }
+        if (al > 25) { if (nec > 0.65 * am) on = 1; if (nec < 0.4 * am) on = 0; b.gas = on ? clampd(nec / am * 1.05, 0, 1) : 0; }
         else { double q = 1.5 + 0.25 * fmax(al, 0); b.gas = clampd((vm - q) * 1.5 + g / am, 0, 1); if (up < 0.5) b.gas = clampd(0.6 * g / am, 0, 1); if (al < -3.6) b.gas = 0; }
         paso(1 / 60.);
     }
@@ -120,7 +121,7 @@ static void nuevo(Plano *p, const char *n) { memset(p, 0, sizeof *p); snprintf(p
 #define CASA (dv_queda())
 static Plano golondrina(void) { Plano p; nuevo(&p, "Golondrina"); P0(P_PARA); pon(&p, P_GORRION, 0, 0, P_TERMO, 1); P0(P_ESCS); P0(P_SEPS); P0(P_S2); P0(P_S1); P0(P_CHISPA); P0(P_SEPS); P0(P_S3); pon(&p, P_S3, P_ALETA, 4, 0, 0); P0(P_YUNQUE); return p; }
 static Plano ciguena(void) { Plano p; nuevo(&p, "Cigüeña"); P0(P_PARA); pon(&p, P_GORRION, 0, 0, P_TERMO, 1); P0(P_ESCS); P0(P_SEPS); pon(&p, P_S3, P_PATA, 4, P_SOLAR, 2); P0(P_CHISPA); P0(P_SEPS); P0(P_S3); P0(P_CHISPA); P0(P_SEPS); P0(P_S3); pon(&p, P_S3, P_LTRU, 2, 0, 0); pon(&p, P_S2, P_ALETAM, 4, 0, 0); P0(P_YUNQUE); return p; }
-static Plano travesia(void) { Plano p; nuevo(&p, "Travesía"); P0(P_PARA); pon(&p, P_GORRION, 0, 0, P_TERMO, 1); P0(P_ESCS); P0(P_SEPS); pon(&p, P_S3, 0, 0, P_SOLAR, 2); pon(&p, P_S3, P_PATA, 4, P_ANT, 1); P0(P_CHISPA); P0(P_SEPS); P0(P_ADAPT); P0(P_M1); P0(P_COMETA); P0(P_SEPM); P0(P_M2); pon(&p, P_M3, P_ALETAM, 4, 0, 0); P0(P_TITAN); return p; }
+static Plano travesia(void) { Plano p; nuevo(&p, "Travesía"); P0(P_PARA); pon(&p, P_GORRION, 0, 0, P_TERMO, 1); P0(P_ESCS); P0(P_SEPS); pon(&p, P_S2, 0, 0, P_SOLAR, 2); pon(&p, P_S3, P_PATA, 4, P_ANT, 1); P0(P_CHISPA); P0(P_SEPS); P0(P_ADAPT); P0(P_M1); P0(P_COMETA); P0(P_SEPM); P0(P_M2); pon(&p, P_M3, P_ALETAM, 4, 0, 0); P0(P_TITAN); return p; }
 static int despega(void) { return sube(75000, 300, 42000, 0.52); }
 
 static void espacio(void)
