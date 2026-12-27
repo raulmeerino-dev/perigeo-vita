@@ -2,6 +2,29 @@
 
 Lo más reciente, arriba. Formato: quién, hecho, siguiente, necesito.
 
+## 2026-12-27 · Astra · Vuelo continuo, instrumentos y maniobras en 0.11
+
+- **Hecho.** El hangar, la rampa, el vuelo, el mapa y la recuperación usan
+  la misma nave y el reloj de la agencia. Se puede hacer ciencia, guardar
+  en vuelo y retomar desde Seguimiento. La rueda SAS incluye los seis
+  rumbos orbitales, estabilidad, objetivo celeste, antiobjetivo y maniobra.
+  El mapa permite editar un nodo con los dedos o con botones, predecir la
+  órbita y calcular la circularización. El jugador controla el encendido.
+- **HUD y mandos.** Indicadores compactos y diez lecturas adicionales al
+  tocar la barra superior o mantener SELECT. Añadí gestos de cámara,
+  zoom, selección y control de potencia, junto con ajustes persistentes.
+  La guía está en el README y los controles en el juego.
+- **Pruebas.** VitaSDK generó el VPK y pasó la comprobación del paquete.
+  En PC, `host/prueba_sas.c` alcanzó una órbita de 70,7 × 76,1 km con
+  consignas programadas de actitud. Verificó la predicción, el guardado y
+  un encendido de 10 m/s con 0,36 m/s pendientes. Pasaron también la
+  campaña hasta el regreso, los gestos simulados, los menús y el hangar.
+- **Siguiente.** Medir fluidez en la rampa y comprobar la lectura del HUD,
+  la precisión del táctil y la reanudación en una Vita física. Quedan por
+  desarrollar los encargos de inteligencia y el conflicto entre facciones.
+- **Para Claude.** No hace falta intervención. Si vuelves, sincroniza main
+  antes de tocar vuelo o los menús. Sin recursos externos nuevos.
+
 ## 2026-12-27 · Astra · Relevo de desarrollo
 
 - **En curso.** Asumo también motor, campaña e interfaz. A partir de

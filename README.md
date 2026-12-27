@@ -31,8 +31,8 @@ quieres conservarlas a salvo.
 
 ## Controles
 
-X acepta y O vuelve. Todo se maneja con botones; la pantalla táctil es un extra. La lista completa
-está dentro del juego, en «Controles y guía».
+X acepta y O vuelve. Abre «Ajustes y controles» desde el título, la base o la pausa.
+Puedes cambiar de pestaña con L y R o tocar su nombre.
 
 | Botón | En vuelo | En el mapa | En el hangar |
 |---|---|---|---|
@@ -44,8 +44,27 @@ está dentro del juego, en «Controles y guía».
 | △ | Mapa | Volver a la nave | Opciones y planos |
 | O | Acciones: ciencia, patas, paneles… | Volver a la nave | Salir |
 | L y R | Menos y más potencia | Cambiar el centro | Deshacer y rehacer |
-| SELECT | Zoom | Circularizar en el editor | Zoom |
+| SELECT | Zoom corto, mantener para telemetría | Circularizar en el editor | Zoom |
 | START | Pausa | Pausa | Lanzar |
+
+### Instrumentos y pantalla táctil
+
+La barra superior muestra altitud, velocidad de superficie u orbital, velocidad vertical
+y las alturas máxima (Ap) y mínima (Pe) de la órbita. Cerca de tierra también aparece la
+distancia al suelo. El combustible corresponde a la etapa activa.
+
+- Toca la barra de datos o mantén SELECT medio segundo para mostrar u ocultar masa,
+  delta-v, empuje, carga en g, presión dinámica, temperatura máxima de las piezas,
+  energía, inclinación, periodo y registros científicos a bordo.
+- Arrastra un dedo por la vista 3D para girar y separa dos dedos para acercar la cámara.
+  También funciona en el hangar, el mapa y Seguimiento.
+- Toca la esfera de actitud o el indicador de SAS para abrir la rueda y elige una dirección.
+  El centro activa o desactiva la estabilización. Desliza sobre «Potencia» para regular el motor.
+- Para pasar de etapa, toca y suelta el botón inferior derecho. También puedes tocar
+  Mapa, Acciones, las flechas de velocidad del tiempo y la pausa.
+- La pestaña «Ajustes» permite regular sensibilidades, zona muerta e inversión vertical,
+  ocultar los retratos y empezar los vuelos con la telemetría abierta. Se guarda en
+  `mandos.sav` por separado de las partidas. En esa pestaña △ restaura los valores iniciales.
 
 ### Orientar la nave y planificar el encendido
 
