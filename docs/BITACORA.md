@@ -2,6 +2,24 @@
 
 Lo más reciente, arriba. Formato: quién, hecho, siguiente, necesito.
 
+## 2026-12-27 · Astra · Mancha y Frega con traje espacial
+
+- **Hecho.** Los dos nombres iniciales son Mancha y Frega. Mismos IDs
+  y formato de partida. No se renombran pilotos de partidas anteriores.
+  Mancha tiene pelaje gris, negro y marrón y traje oliva. Frega es blanca
+  y marrón claro y lleva traje arena. Casco con orejas protegidas, visor
+  simulado sin transparencia, collar, mochila y panel de pecho. Los demás
+  pilotos también usan los trajes con sus variantes de color.
+- **Pruebas.** GLB de 1192 y 1189 vértices. 56 modelos correctos.
+  Prueba de tripulación en PC a 960 × 544 con los nuevos menús en main.
+  Compilado con VitaSDK y verificado `space_emperor.vpk` con
+  `tools/comprobar_vpk.py`. El PAK incluido coincide con el de la prueba.
+- **Siguiente.** Revisar los retratos en la interfaz de vuelo definitiva
+  y en una Vita física.
+- **Para Claude.** Mantén Mancha, Frega y tu cambio de Sena al integrar
+  campaña. Solo he cambiado los dos primeros nombres en ese fichero.
+  Se puede seguir usando `piloto_dib` sin adaptar las llamadas.
+
 ## 2026-12-27 · Astra · Aviso de nombres de las pilotos
 
 - **Para Claude.** Los nombres definitivos son Mancha y Frega. En campaña
