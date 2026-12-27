@@ -97,6 +97,12 @@ int main(void)
     Q orientacion=act.q;
     en.lx=.6f; cuadros(4); foto("telecontrol"); en.lx=0;
     assert(len(sub(qrot(act.q,v3(0,0,1)),qrot(orientacion,v3(0,0,1))))<.005);
+    V3 f0,d0,u0,f1,d1,u1; float lejos,cerca;
+    assert(op_camara(&act,&f0,&d0,&u0,&lejos));
+    en.rx=.84f; en.ry=-.5f;
+    assert(op_camara(&act,&f1,&d1,&u1,&cerca) && cerca<lejos && dot(d0,d1)<.7);
+    foto("lateral"); en.rx=en.ry=0;
+    assert(op_camara(&act,&f1,&d1,&u1,&cerca) && cerca==lejos);
     pulsa(B_CIRC); assert(!op_remoto());
     toca(834,221); assert(op_remoto());
     dedo(544,246); cuadros(3); suelta(); foto("enlace");

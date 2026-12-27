@@ -379,8 +379,12 @@ int op_camara(const Barco *b,V3 *foco,V3 *mira,V3 *vertical,float *dist)
         V3 frente=norm(sub(r,carga.r));
         V3 lado=derecha(frente,norm(carga.r));
         *vertical=norm(cross(lado,frente));
-        *mira=norm(mad(frente,*vertical,-.11));
-        *dist=tierra?12:6.5f;
+        /* El stick derecho solo desplaza la cámara. Al soltarlo se
+           recupera la vista trasera y la distancia de seguimiento. */
+        double ang=en.rx*1.35;
+        V3 vista=mad(mul(frente,cos(ang)),lado,sin(ang));
+        *mira=norm(mad(vista,*vertical,-.11));
+        *dist=(tierra?12:6.5f)*(1+en.ry*(en.ry<0?.36f:1.6f));
         *foco=mad(*foco,*vertical,.19*(*dist));
     }
     return 1;
@@ -389,21 +393,23 @@ void op_pantalla(void)
 {
     int id=silo>=0?silo:curso.id;
     V3 r,v; op_contacto(id,pa.t,&r,&v);
-    if (silo<0 && !op_en_curso()) {
-        panel(318,12,324,45);
-        texto(T_NOR,480,20,TURQ_,CEN,"Enlace finalizado");
-        return;
-    }
+    if (silo<0 && !op_en_curso()) return;
     if (silo<0) {
         panel(16,16,270,74);
         texto(T_NOR,30,23,TURQ_,IZQ,"AZOR    /    ENLACE");
         texto(T_PEQ,30,55,CREMA_,IZQ,"%s   ·   %.1f km",orden[id].nombre,len(sub(r,carga.r))*.001);
     }
+    if (fabsf(en.rx)>.1f) {
+        panel(248,470,464,48);
+        texto(T_NOR,480,480,CREMA_,CEN,"Vista lateral    ·    Suelta el stick derecho");
+        return;
+    }
     float dx=carga.mando_x*56,dy=-carga.mando_y*56;
     arco(480,215,19,21,0,2*M_PI,0x809edfcau);
     linea(467+dx,215+dy,493+dx,215+dy,2,ORO_);
     linea(480+dx,202+dy,480+dx,228+dy,2,ORO_);
-    rect(185,474,590,46,PANEL);
+    rect(185,456,590,71,PANEL);
+    texto(T_PEQ,480,461,TURQ_,CEN,"Stick derecho   ·   Girar y acercar la cámara");
     texto(T_NOR,480,484,CREMA_,CEN,silo>=0?"Stick o táctil   ·   Suelta para asistencia":"Stick o táctil    ·    Suelta para asistencia    {O} Nave");
 }
 static void lanzar_silo(int id)
@@ -464,22 +470,16 @@ static void vuelo_silo(float dt)
         if (fin_silo!=reloj) escena_simular(&misil,pa.t,dt);
     }
     escena_vuelo(&misil,pa.t,&vi,t<.09f);
-    panel(20,20,280,86);
-    texto(T_NOR,34,32,CREMA_,IZQ,"SILO    /    TALOS");
-    texto(T_PEQ,34,68,ORO_,IZQ,"%s   ·   T + %.1f s",orden[silo].nombre,t);
-    panel(720,20,220,200);
-    if (resultado<=0) miniatura(orden+silo,748,26,164);
-    else {
-        float u=clampf(reloj-fin_silo,0,1);
-        for (int i=0;i<36;i++) {
-            float a=i*2.4f, r=u*(36+i%8*6);
-            disco(830+cosf(a)*r,108+sinf(a)*r,(1-u)*(i%11+4)+1,i%2?ORO_:CORAL_);
-        }
+    if (!resultado) {
+        panel(20,20,280,86);
+        texto(T_NOR,34,32,CREMA_,IZQ,"SILO    /    TALOS");
+        texto(T_PEQ,34,68,ORO_,IZQ,"%s   ·   T + %.1f s",orden[silo].nombre,t);
+        panel(720,20,220,200);
+        miniatura(orden+silo,748,26,164);
+        V3 blanco,v;
+        op_contacto(silo,pa.t,&blanco,&v);
+        texto(T_PEQ,830,188,ORO_,CEN,"%.1f km   ·   %.0f m/s",len(sub(blanco,carga.r))*.001,len(barco_vsup(&misil)));
     }
-    V3 blanco,v;
-    op_contacto(silo,pa.t,&blanco,&v);
-    if (resultado) texto(T_PEQ,830,188,resultado>0?TURQ_:CORAL_,CEN,resultado>0?"Objetivo destruido":"Sin impacto");
-    else texto(T_PEQ,830,188,ORO_,CEN,"%.1f km   ·   %.0f m/s",len(sub(blanco,carga.r))*.001,len(barco_vsup(&misil)));
     if (!resultado && t>=10) op_pantalla();
     if (resultado && reloj-fin_silo>=1.55) { silo=-1; escena_reiniciar(); }
 }
@@ -635,10 +635,23 @@ void op_escena(const Barco *b,double t,const Cam *cam,V3 pos,Luz luz)
         if (!o->alt) {
             M4 m=m4ejes(x,y,z,sub(mad(r,z,-3),pos));
             if (movil(id)) {
+                /* El morro del Tejón está en +X. Girar en los extremos
+                   del recorrido y seguir el relieve bajo cada vehículo. */
+                int c=o->astro;
+                double giro=cos(t*(c==BRISA?.006:.004));
+                double a=M_PI*.5*(1-clampd(giro/.025,-1,1));
+                V3 frente=mad(mul(x,cos(a)),y,sin(a)),lado=cross(z,frente);
                 for (int i=-1;i<=1;i++) {
-                    V3 punto=mad(r,x,i*8);
-                    punto=mul(norm(punto),cuerpos[o->astro].radio+suelo(o->astro,a_fijo(o->astro,norm(punto),t)));
-                    M4 coche=m4ejes(y,mul(x,-1),z,sub(punto,pos));
+                    V3 u=norm(mad(r,x,i*8));
+                    double h=suelo(c,a_fijo(c,u,t)),radio=cuerpos[c].radio+h;
+                    V3 punto=mul(u,radio),f=frente,l=lado;
+                    if (len(sub(punto,pos))<350) {
+                        double df=suelo(c,a_fijo(c,norm(add(punto,f)),t))-h;
+                        double dl=suelo(c,a_fijo(c,norm(add(punto,l)),t))-h;
+                        f=norm(mad(f,u,df));
+                        l=norm(cross(cross(f,mad(l,u,dl)),f));
+                    }
+                    M4 coche=m4ejes(f,l,cross(f,l),sub(punto,pos));
                     modelo_dib(modelo("rover_tejon"),&coche,cam,&luz);
                 }
             } else modelo_dib(modelo("puesto_nimbo"),&m,cam,&luz);

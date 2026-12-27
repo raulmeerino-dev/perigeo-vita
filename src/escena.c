@@ -9,7 +9,8 @@ static VC *estrellas; static int nestrellas; static u32 cuadro; static u32 sem =
 float sacudida;
 static void tic(void) { cuadro++; terreno_tic(); lote_cuadro(); }
 typedef struct { V3 p, v; float edad, vida, t0, t1; u8 c0[4], c1[4]; int suma; } Part;
-static Part part[260]; static int npart;
+enum { FRAGMENTO=2 };
+static Part part[260]; static unsigned npart;
 typedef struct { int usado, cuerpo; Nave n; float masa, area, punta; V3 p, v, w; Q q; float edad; } Resto; static Resto restos[20]; /* trozos enteros de nave */
 
 void escena_iniciar(void)
@@ -208,7 +209,7 @@ static void explosion(V3 p, V3 v, float e) { for (int i = 0; i < 16; i++) nueva(
 void escena_impacto(int cuerpo,V3 p,V3 v,float e,int cerca)
 {
     double h=len(p)-cuerpos[cuerpo].radio;
-    int tierra=h<12000;
+    int tierra=h<12000 && h-suelo(cuerpo,a_fijo(cuerpo,norm(p),pa.t))<8*e;
     int aire=densidad(cuerpo,h)>.0001;
     V3 z=norm(p),x=norm(cross(v3(0,0,1),z)),y=cross(z,x);
     nueva(p,v,.24f,e*1.5f,e*8,0xffffffffu,0x0053baffu,1);
@@ -222,6 +223,13 @@ void escena_impacto(int cuerpo,V3 p,V3 v,float e,int cerca)
         for (int j=0;j<3;j++)
             nueva(p,mad(v,d,empuje*(1-j*.07)),vida*1.6f,e*(.35f-.08f*j),e*.04f,
                 j?0xfe3da3ffu:0xffd0ffffu,0x00105fffu,1);
+    }
+    /* Chapas desprendidas. La misma reserva que el polvo, sin colisiones. */
+    for (int i=0;i<18;i++) {
+        V3 d=norm(azv(1));
+        if (tierra) d=norm(mad(d,z,.3+fabs(dot(d,z))));
+        nueva(mad(p,d,e*.6),mad(v,d,e*(6+azarf(&sem)*9)),1.6f+azarf(&sem),
+              e*(.13f+azarf(&sem)*.21f),6+azarf(&sem)*10,0,0,FRAGMENTO);
     }
     if (tierra) for (int i=0;i<30;i++) {
         float a=2*M_PI*i/30;
@@ -247,7 +255,9 @@ void escena_eventos(const Barco *b, double t)
 void escena_simular(const Barco *b, double t, float dt)
 {
     int c = b->cuerpo; double mu = cuerpos[c].mu; sacudida = fmaxf(0, sacudida - dt * 1.4f);
-    for (int i = 0; i < LEN(part); i++) { Part *p = &part[i]; if (p->vida <= 0) continue; p->edad += dt; if (p->edad > p->vida) { p->vida = 0; continue; } p->p = mad(p->p, p->v, dt); double rho = densidad(c, len(p->p) - cuerpos[c].radio); if (rho > 0) p->v = lerp3(p->v, aire_v(c, p->p), clampd(rho * 2.2 * dt, 0, 1)); else p->v = mad(p->v, norm(p->p), -mu / dot(p->p, p->p) * dt); }
+    for (int i = 0; i < LEN(part); i++) { Part *p = &part[i]; if (p->vida <= 0) continue; p->edad += dt; if (p->edad > p->vida) { p->vida = 0; continue; } p->p = mad(p->p, p->v, dt); double rho = densidad(c, len(p->p) - cuerpos[c].radio); if (rho > 0) p->v = lerp3(p->v, aire_v(c, p->p), clampd(rho * (p->suma==FRAGMENTO?.45:2.2) * dt, 0, 1));
+        if (rho<=0 || p->suma==FRAGMENTO) p->v = mad(p->v, norm(p->p), -mu / dot(p->p, p->p) * dt);
+    }
     for (int i = 0; i < LEN(restos); i++) { Resto *r = &restos[i]; if (!r->usado) continue; r->edad += dt; if (r->cuerpo != c || r->edad > 90 || len(sub(r->p, b->r)) > 6000) { r->usado = 0; continue; }
         double R = len(r->p), rho = densidad(c, R - cuerpos[c].radio); V3 va = sub(r->v, aire_v(c, r->p)); double m = r->masa + .02, de_lado = len(cross(qrot(r->q, v3(0, 0, 1)), norm(va))); r->v = mad(r->v, r->p, -mu / (R * R * R) * dt); r->v = mad(r->v, va, -fmin(.5 * rho * len(va) * (r->punta + (r->area - r->punta) * de_lado) / m / 1000 * dt, .5)); r->p = mad(r->p, r->v, dt); Q d = {0, r->w.x * dt / 2, r->w.y * dt / 2, r->w.z * dt / 2}; d = qmul(r->q, d); r->q.w += d.w; r->q.x += d.x; r->q.y += d.y; r->q.z += d.z; r->q = qnorm(r->q);
         if (R - cuerpos[c].radio < 9000 && R < cuerpos[c].radio + suelo(c, a_fijo(c, norm(r->p), t))) { explosion(r->p, aire_v(c, r->p), clampf(nave_ancho(&r->n), .6f, 3)); r->usado = 0; } }
@@ -261,6 +271,36 @@ void escena_simular(const Barco *b, double t, float dt)
         static float pol; if (agl < 45 && agl > -5) { V3 up = norm(b->r); pol += dt * 45; while (pol > 1) { pol -= 1; V3 d = azv(2); d = norm(sub(d, mul(up, dot(d, up)))); V3 s = mul(up, cuerpos[c].radio + alt - agl + .8); nueva(add(s, mul(d, 2 + 3 * azarf(&sem))), add(add(aire_v(c, b->r), mul(d, 16 + 16 * azarf(&sem))), mul(up, 2 + 2 * azarf(&sem))), rho > 0 ? 3.0f : 1.6f, 1.2f * e, 6 * e, rho > .3 ? 0xa8d4dce4u : 0x9080909cu, 0x00c0c8d0u, 0); } } }
     /* estela de reentrada */
     double vs = len(barco_vsup(b)); if (rho > 1e-5 && vs > 1100 && b->estado == S_VUELO) { float k = clampf(sqrt(rho) * pow(vs / 1000, 3) * .32, 0, 1); static float ar; ar += dt * 60 * k; V3 d = norm(barco_vsup(b)); while (ar > 1) { ar -= 1; nueva(add(mad(b->r, d, 1.2), azv(1.8f)), add(mad(b->vel, d, -90), azv(12)), .24f, .5f, .15f, rgbaf(1, .62f, .30f, .55f * k), rgbaf(1, .25f, .15f, 0), 1); } }
+}
+/* Hasta 48 fragmentos a la vez. Una sola llamada de dibujo y 9 KiB
+   temporales como máximo. Cada cara gira en el espacio de la escena. */
+static void fragmentos(const Cam *cam, V3 pos, V3 sol)
+{
+    enum { MAX_CHAPAS=48 };
+    VC *v=NULL; int n=0;
+    for (int i=0;i<LEN(part) && n<MAX_CHAPAS*12;i++) {
+        const Part *p=part+i;
+        if (p->suma!=FRAGMENTO || p->vida<=0) continue;
+        V3 r=sub(p->p,pos);
+        if (dot(r,cam->at)>0 || dot(r,r)>600*600) continue;
+        if (!v && !(v=plat_cuadro(MAX_CHAPAS*12*sizeof *v))) return;
+        float escala=p->t0*clampf((p->vida-p->edad)*4,0,1);
+        Q q=qmul(qaxis(v3(0,0,1),i*2.4),qaxis(v3(.6,0,.8),p->t1*p->edad+i));
+        V3 x=qrot(q,v3(escala,0,0)), y=qrot(q,v3(0,escala*.52,0)), z=qrot(q,v3(0,0,escala*.42));
+        V3 a[4]={sub(r,x),add(r,x),add(r,y),add(sub(r,y),z)};
+        static const int cara[4][3]={{0,2,1},{0,1,3},{1,2,3},{2,0,3}};
+        float calor=clampf(1-p->edad*1.35f,0,1);
+        for (int j=0;j<4;j++) {
+            const int *f=cara[j];
+            V3 normal=norm(cross(sub(a[f[1]],a[f[0]]),sub(a[f[2]],a[f[0]])));
+            float l=.14f+.61f*fmax(0,dot(normal,sol));
+            u32 color=rgbaf(fminf(1,l+calor),l*.92f+calor*.23f,l*.85f,1);
+            for (int k=0;k<3;k++) {
+                V3 b=a[f[k]]; v[n++]=(VC){b.x,b.y,b.z,color};
+            }
+        }
+    }
+    if (n) { plat_estado(1,1,0); plat_color(&cam->vp,v,NULL,n); }
 }
 static void particulas(const Cam *c, V3 pos, float dia)
 {
@@ -435,6 +475,7 @@ void escena_vuelo(const Barco *b, double t, Vista *vi, int precarga)
     }
     eva_dib(b,&cer,pos,l,t);
     if ((en_vuelo && b==&act) || enlace) op_escena(b,t,&cer,pos,l);
+    fragmentos(&cer,pos,sol);
     particulas(&cer, pos, clampf(l.luz + l.amb, 0, 1)); plat_estado(0, 0, 0);
 }
 void escena_base(double t, float fase, int foco)

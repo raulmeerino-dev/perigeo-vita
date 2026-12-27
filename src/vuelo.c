@@ -1499,7 +1499,7 @@ void vuelo_cuadro(float dt)
     int mandos = act.estado != S_PERDIDA && !eva_activa();
     if (menu==M_NO || menu==M_ACCIONES) {
         if (act.t0>=0) recordar(NULL);
-        if (!eva_activa()) {
+        if (!eva_activa() && !op_remoto()) {
         float *g = mapa ? &vmapa.giro : &vista.giro, *z = mapa ? &vmapa.alza : &vista.alza; *g += en.rx * dt * (mapa ? 2.2f : -2.4f); if (fabsf(*g) > 6.2832f) *g -= copysignf(6.2832f, *g); *z = clampf(*z + en.ry * dt * (mapa ? -1.6f : 1.6f), mapa ? -1.5f : -1.3f, 1.5f);
         }
         if (mandos && !mapa && menu==M_NO && (op_mando() || op_remoto())) {
