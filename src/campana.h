@@ -1,0 +1,46 @@
+/* Agencia persistente: investigación, ciencia, contratos, pilotos y flota. */
+#ifndef CAMPANA_H
+#define CAMPANA_H
+#include "nave.h"
+enum { NTEC = 16, NEXP = 8, NSIT = 5, NFLOTA = 16, NPILOTOS = 12, NCON = 12, NPLANOS = 12 };
+typedef struct { const char *nombre, *desc; int coste, req[2]; float x, y; } Tec;
+extern const Tec tecs[NTEC];
+typedef struct { const char *nombre; float base; int tripu; u8 sit; const char *nota; } Experimento; /* sit: bits válidos */
+extern const Experimento exps[NEXP];
+extern const char *situaciones[NSIT];
+enum { CT_ALTURA, CT_ESPACIO, CT_ORBITA, CT_VOLVER, CT_PASAR, CT_POSAR, CT_SATELITE, CT_CIENCIA, CT_VELOCIDAD, CT_REGRESAR };
+typedef struct { u8 activo, tipo, cuerpo, hito; float a, b; int pago, cien, rep; u32 barco; } Contrato; /* hito + 1 si es de la historia */
+typedef struct { char nombre[14]; u8 estado; u16 vuelos; } Piloto;                                    /* 0 vacío, 1 libre, 2 volando, 3 perdido */
+typedef struct {
+    u32 firma; int libre; double t; double fondos; float ciencia; int fama;
+    u8 tec[NTEC], hechos[32]; u8 hecho[NEXP][NCUERPOS][NSIT][NZONAS];
+    Contrato con[NCON]; Piloto pil[NPILOTOS]; Barco flota[NFLOTA]; Plano planos[NPLANOS]; int nplanos;
+    u32 azar; int vuelos; Plano actual; int fase_ayuda; float volumen;
+} Partida;
+extern Partida pa;
+typedef struct { char linea[12][72]; int n; double fondos; float ciencia; int fama; } Informe;
+extern Informe informe;
+void partida_nueva(int libre);
+int partida_guardar(void);
+int partida_cargar(int libre);
+int partida_hay(int libre);
+int pieza_libre(int p);
+int tec_disponible(int t);                 /* 0 falta requisito, 1 se puede, 2 hecha */
+int investigar(int t);
+int situacion(const Barco *b);
+/* Valor que daría ahora el experimento; <0 si no se puede (motivo en *porque). */
+float ciencia_valor(const Barco *b, double t, int exp, const char **porque);
+int barco_tiene_exp(const Barco *b, int exp);
+int experimentar(Barco *b, double t, int exp, char *msg, int n);
+float transmitir(Barco *b, char *msg, int n);
+const char *contrato_texto(const Contrato *c, char *s, int n);
+void contratos_reponer(void);
+/* Revisa los contratos en vuelo; escribe en msg y devuelve 1 al cumplir alguno. */
+int contratos_revisar(Barco *b, double t, char *msg, int n);
+void recuperar(Barco *b, double t);        /* rellena informe y libera el barco */
+void perder(Barco *b);
+int barco_guardar_flota(const Barco *b);   /* índice o -1 */
+int embarcar(Barco *b);
+int pilotos_libres(void);
+void planos_base(void);
+#endif
