@@ -4,7 +4,7 @@ Simulador espacial 3D para PS Vita. Construyes cohetes pieza a pieza, los pilota
 orbital y haces crecer tu programa espacial con contratos, ciencia y pilotos.
 
 Es un juego propio: el género es el de los simuladores espaciales, pero el sistema solar, las
-piezas, los pilotos (pájaros con casco), los textos, la música y el aspecto son originales.
+piezas, los pilotos (gatos alienígenas con casco), los textos, la música y el aspecto son originales.
 
 El repositorio y la carpeta de partidas conservan el nombre antiguo, `perigeo`.
 
