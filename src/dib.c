@@ -96,7 +96,7 @@ void disco(float x, float y, float r, u32 c) { int n = 8 + (int)(r * 0.5f); if (
 /* Iconos de botón dentro del texto: {X} {O} {C} {T} {L} {R} {S} {E} {+} {A} {B} */
 static float icono(int f, float x, float y, char k, int dib)
 {
-    float h = alto_f[f] * 0.82f, r = h * 0.5f; int letra = k == 'L' || k == 'R' || k == 'S' || k == 'E' || k == 'A' || k == 'B'; float w = letra ? h * (k == 'S' || k == 'E' ? 2.6f : 1.35f) : h;
+    float h = alto_f[f] * 0.82f, r = h * 0.5f; int letra = k == 'L' || k == 'R' || k == 'S' || k == 'E' || k == 'A' || k == 'B'; float w = letra ? h * (k == 'E' ? 3.3f : k == 'S' ? 2.9f : 1.35f) : h;
     if (!dib) return w + 3;
     float cx = x + w / 2, cy = y + alto_f[f] * 0.5f, q = r * 0.46f, g = fmaxf(1.8f, h * 0.1f); u32 b = 0xff3a2a20u;
     if (letra) { rect(x, cy - r * 0.85f, w, r * 1.7f, b); marco(x, cy - r * 0.85f, w, r * 1.7f, 1, GRIS_); }

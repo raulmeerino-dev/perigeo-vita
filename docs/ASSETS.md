@@ -41,6 +41,36 @@ python3 tools/comprobar_modelos.py            # todo lo entregado
 python3 tools/comprobar_modelos.py cap_gorrion
 ```
 
+## Regeneración del catálogo de Space Emperor
+
+Los 55 originales se pueden abrir directamente en Blender. El juego compila
+los GLB en un solo archivo `data/modelos.pak` dentro del VPK. El hangar, la
+base y el vuelo usan los mismos identificadores del catálogo.
+
+Para modificar una pieza a mano, editar su archivo en `assets/blend/` y
+exportar el GLB correspondiente. Conservar los dos cambios en Git. Los
+generadores reconstruyen la versión programática y sobrescriben los originales
+de su grupo, así que conviene guardar cualquier edición manual antes de usarlos.
+
+| Generador de Blender 4.5 | Piezas |
+|---|---|
+| `tools/piezas.py` | Las 11 de prioridad 1 |
+| `tools/reconocimiento.py` | Mirlo, Lince, Azor, Nimbo, panel abierto y Petardo lateral |
+| `tools/catalogo.py` | Los 38 modelos restantes |
+
+Ejemplo para regenerar solo el motor Chispa y el hangar desde la raíz del proyecto
+y comprobar el resultado con las herramientas del juego.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P tools/catalogo.py -- motor_chispa hangar
+python3 tools/comprobar_modelos.py
+python3 tools/convertir_modelos.py build/data/modelos.pak
+```
+
+La plataforma se ancla al suelo. Su superficie de apoyo central queda a
+1,20 m, en correspondencia con `barco_en_rampa`. La puerta grande del hangar
+mira a +X. El piloto mira a +X y apoya las botas en Z = 0.
+
 ## Audio
 
 OGG Vorbis, 48 kHz, en `assets/audio/`. Sonidos en mono y música en estéreo.
