@@ -361,6 +361,160 @@ def solido_trueno():
     pluma(3.13,.606,.399)
 
 
+@modelo
+def aleta_mando():
+    caja(.035,0,0,.07,.131,1.2,OSC)
+    caja(.083,0,.024,.051,.157,1.065,META)
+    def tramo(x,r,b,t):
+        return [(x,-r,b),(x,r,b),(x,r,t),(x,-r,t)]
+    prisma(tramo(.097,.05,-.255,.544),tramo(.715,.017,-.255,-.051),OLIVA)
+    prisma(tramo(.716,.017,-.255,-.054),tramo(.858,.011,-.255,-.188),ARENA)
+    prisma(tramo(.112,.034,-.563,-.296),tramo(.855,.012,-.459,-.296),CREMA)
+    eje((.118,0,-.274),(.819,0,-.274),.032,GRAF,6)
+    for k in (-1,1):
+        caja(.232,k*.046,.081,.101,.017,.19,ORO)
+
+
+def lateral(h,liquido):
+    z0=-h/2
+    z1=h/2
+    x=.73
+    inicio=len(p.vertices)
+    campana(.492,.83 if liquido else .506,14,x)
+    for i in range(inicio,len(p.vertices)):
+        u,v,w=p.vertices[i]
+        p.vertices[i]=(u,v,w+z0)
+    z=z0+(.769 if liquido else .47)
+    perfil(16,[(z,.247,OSC),(z+.18,.432,GRIS),(z+.321,.612,OLIVA),(z+.511,.612,ARENA),
+               (z+.68,.613,CREMA),(z1-1.446,.611,TUR if liquido else ROJO),
+               (z1-1.249,.612,GRAF),(z1-1.163,.601,OLIVA),
+               (z1-.68,.474,META),(z1-.13,.149,OSC),(z1,.034,NEG)],x=x)
+    for alt in (z+.98,z1-1.73):
+        caja(.103,0,alt,.206,.46,.437,GRAF)
+        caja(.082,0,alt,.163,.496,.158,ORO)
+    for s in (-1,1):
+        caja(x,.61*s,.024,.173,.07,h-2.17,META)
+        caja(x,.644*s,.024,.052,.04,h-2.26,OSC)
+        if liquido:
+            eje((x,.34*s,z-.19),(x,.34*s,z+.321),.113,COBRE,8)
+    if liquido:
+        eje((1.358,0,-2.62),(1.358,0,2.52),.067,TUR)
+        for t in [-2.51,-.14,2.41]:
+            caja(1.364,0,t,.168,.206,.103,OSC)
+
+
+@modelo
+def lat_trueno():
+    lateral(6.5,False)
+
+
+@modelo
+def lat_gemelo():
+    lateral(8,True)
+
+
+def tren(abierto):
+    caja(.056,0,.227,.112,.206,.746,OSC)
+    caja(.091,0,.436,.165,.247,.179,GRIS)
+    eje((.144,-.149,.429),(.144,.149,.429),.064,ORO,8)
+    centro=(.584,0,-.489) if abierto else (.181,0,-.147)
+    pie=(.939,0,-1.075) if abierto else (.214,0,-.539)
+    eje((.134,0,.422),centro,.069,META,8)
+    eje(centro,pie,.048,CREMA,8)
+    eje((.083,0,-.076),centro,.034,COBRE,6)
+    eje((centro[0],-.092,centro[2]),(centro[0],.092,centro[2]),.052,NEG,8)
+    z=pie[2]-.06
+    perfil(10,[(z,.174,GRAF),(z+.042,.174,ROJO),(z+.09,.115,META)],x=pie[0])
+
+
+@modelo
+def pata_plegada():
+    tren(False)
+
+
+@modelo
+def pata_abierta():
+    tren(True)
+
+
+@modelo
+def para_lateral():
+    caja(.034,0,0,.068,.299,.50,NEG)
+    caja(.132,0,.005,.193,.275,.427,CREMA)
+    caja(.237,0,.023,.049,.289,.294,ROJO)
+    for k in (-1,1):
+        caja(.149,k*.091,.004,.256,.039,.461,GRAF)
+        caja(.284,k*.091,.067,.028,.064,.115,META)
+
+
+@modelo
+def solar_plegado():
+    caja(.03,0,0,.06,.433,.6,NEG)
+    caja(.101,0,0,.123,.405,.553,ARENA)
+    caja(.159,0,0,.037,.368,.521,AZUL)
+    for z in [-.144,0,.144]:
+        caja(.181,0,z,.011,.366,.015,GRIS)
+    for y in [-.218,.218]:
+        eje((.111,y,-.248),(.111,y,.248),.038,META,6)
+
+
+@modelo
+def bateria():
+    caja(.027,0,0,.054,.4,.3,GRAF)
+    caja(.101,0,0,.111,.365,.255,OLIVA)
+    caja(.156,0,0,.028,.31,.152,NEG)
+    for j in range(4):
+        caja(.174,-.103+j*.068,0,.016,.047,.094,LUZ if j!=3 else META)
+    for s in [-1,1]:
+        caja(.082,s*.187,0,.11,.029,.225,ARENA)
+
+
+@modelo
+def antena():
+    caja(.046,0,-.273,.092,.218,.254,OSC)
+    eje((.062,0,-.284),(.252,0,-.284),.087,META,10)
+    eje((.242,0,-.294),(.464,0,.376),.019,GRIS,8)
+    eje((.232,0,-.326),(.29,0,-.146),.052,ROJO,8)
+    eje((.451,0,.351),(.473,0,.388),.025,ORO,8)
+    for j in range(3):
+        z=-.062+.134*j
+        x=.318+.044*j
+        t=.301-.062*j
+        eje((x,-t,z),(x,t,z),.01,META,5)
+
+
+@modelo
+def barometro():
+    caja(.021,0,0,.042,.212,.3,OSC)
+    caja(.059,0,0,.051,.193,.272,ARENA)
+    eje((.079,0,.021),(.103,0,.021),.086,GRAF,10)
+    eje((.102,0,.021),(.111,0,.021),.065,CREMA,10)
+    eje((.113,0,.02),(.113,-.031,.066),.008,TELA,4)
+    caja(.089,0,-.092,.014,.125,.027,NEG)
+
+
+@modelo
+def magnetometro():
+    caja(.044,0,-.355,.088,.173,.29,OLIVA)
+    eje((.073,0,-.379),(.527,0,.36),.033,META,8)
+    eje((.094,0,-.323),(.283,0,-.045),.054,NEG,8)
+    caja(.531,0,.382,.17,.153,.236,ARENA)
+    caja(.531,0,.419,.173,.157,.069,OSC)
+    for s in [-1,1]:
+        eje((.531,.069*s,.381),(.531,.13*s,.381),.047,TUR,8)
+
+
+@modelo
+def sismometro():
+    caja(.031,0,0,.062,.36,.4,OSC)
+    caja(.121,0,.011,.193,.331,.337,ARENA)
+    caja(.211,0,.052,.047,.257,.16,NEG)
+    for j in range(5):
+        caja(.238,-.097+.049*j,.052,.014,.018,[.037,.078,.147,.106,.043][j],LUZ)
+    for s in [-1,1]:
+        eje((.144,.111*s,-.193),(.144,.111*s,-.111),.046,GRAF,6)
+
+
 if __name__=="__main__":
     pedidos=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else list(serie)
     with (p.ROOT/'assets/lista.csv').open(encoding='utf-8',newline='') as h:
