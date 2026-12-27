@@ -105,7 +105,7 @@ void color_suelo(int c, V3 n, double h, float pend, float *o)
         float roca[3] = {0.40f, 0.36f, 0.33f}, nieve[3] = {0.93f, 0.95f, 0.97f}, arena[3] = {0.80f, 0.71f, 0.50f};
         float hum = fbm(v3(n.x, n.y + 5, n.z), 3.1, 3, 0.5f);
         memcpy(o, prado, 12); mzc(o, bosque, suave(-0.05f, 0.30f, hum + v * 0.35f));
-        double db = len(sub(n, base_dir)) * cuerpos[BRISA].radio; if (db < 2600) mzc(o, prado, 0.75f * (1 - suave(900, 2600, (float)db)));
+        double db = len(sub(n, base_dir)) * cuerpos[BRISA].radio; if (db < 6000) mzc(o, prado, 0.75f * (1 - suave(900, 6000, (float)db)));
         mzc(o, seco, suave(0.02f, 0.32f, -hum + 0.22f - fabsf(lat - 0.28f) * 1.4f));
         mzc(o, arena, 1 - suave(12, 45, (float)h + v * 15));
         mzc(o, roca, suave(0.35f, 0.75f, pend + v * 0.2f)); mzc(o, roca, suave(1500, 2400, (float)h + v * 500));

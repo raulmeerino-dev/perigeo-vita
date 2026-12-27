@@ -6,12 +6,12 @@ static Sol1 tsol[2][NSOL + 1];
 const Sol1 *sol_en(int c, float el) { return &tsol[cuerpos[c].atm > 0][(int)(clampf(el * .5f + .5f, 0, 1) * NSOL)]; }
 static void sol_tabla(void)
 {
-    static const float ama[3] = {.24f, .28f, .35f}, amn[3] = {.062f, .076f, .115f}, oc[3] = {1.0f, .50f, .24f};
+    static const float ama[3] = {.24f, .28f, .35f}, amn[3] = {.092f, .112f, .165f}, oc[3] = {1.0f, .50f, .24f};
     for (int m = 0; m < 2; m++) for (int i = 0; i <= NSOL; i++) {
         Sol1 *s = &tsol[m][i]; float el = 2.f * i / NSOL - 1, ex = powf(.36f + .64f * fmaxf(el, 0), -.62f);
         s->dia = m ? suave(-.20f, .14f, el) : suave(-.03f, .03f, el); s->cal = m ? expf(-(el + .02f) * (el + .02f) / .016f) : 0;
         float vis = m ? suave(-.06f, .06f, el) : suave(-.02f, .02f, el), w = m ? 1 - suave(0, .34f, el) : 0;
-        for (int j = 0; j < 3; j++) { s->s[j] = .84f * ex * vis * (1 + (oc[j] - 1) * w); s->a[j] = m ? amn[j] + ama[j] * s->dia * (.65f + .35f * ex) : .060f + .030f * s->dia; }
+        for (int j = 0; j < 3; j++) { s->s[j] = .84f * ex * vis * (1 + (oc[j] - 1) * w); s->a[j] = m ? amn[j] + ama[j] * s->dia * (.65f + .35f * ex) : .080f + .010f * s->dia; }
     }
 }
 
@@ -79,7 +79,7 @@ void aire_dib(const Cam *k, int c, V3 P, V3 sol, float disco, int fino)
 /* --- terreno ---
    Árbol por cara de un cubo. Las raíces de todos los cuerpos son fijas: siempre hay algo que dibujar. */
 enum { TN = 17, TB = 4 * (TN - 1), TV = TN * TN + TB, NTROZOS = 230, NPED = 48 };
-enum { MAX_TROZOS = 32, MAX_GRANO = 9 };
+enum { MAX_TROZOS = 30, MAX_GRANO = 10 };
 #define PX_CELDA 50.f
 #define PX_ERROR 3.5f
 typedef struct {
@@ -230,13 +230,13 @@ void terreno_dib(const Cam *k, int c, V3 pos, double t, V3 sol, int precarga, fl
     while (cupo-- > 0) { int m = -1; for (int i = 0; i < nlista; i++) if (di[i] > .004f && (m < 0 || di[i] > di[m])) m = i; if (m < 0) break; trozo_luz(&tz[lista[m]], &T); di[m] = 0; }
     plat_estado(1, 1, 0);
     for (int i = 0; i < nlista; i++) { Trozo *q = &tz[lista[i]]; V3 p = sub(q->centro, T.cam); M4 m = T.rot; m.m[12] = p.x * m.m[0] + p.y * m.m[4]; m.m[13] = p.x * m.m[1] + p.y * m.m[5]; m.m[14] = p.z; m = m4mul(m, k->vp); plat_color(&m, q->v, tidx, tidxn); }
-    /* grano sobre lo más cercano; se desvanece cuando el trozo está a punto de cambiar de nivel */
-    short ce[MAX_GRANO]; float cd[MAX_GRANO]; int n = 0;
-    for (int i = 0; i < nlista && opaco >= 1; i++) { Trozo *q = &tz[lista[i]]; if (c == BRISA && q->hmax <= 0) continue; float d = fmaxf(0, len(sub(q->centro, T.cam)) - q->radio); if (d > 2600 || (n == MAX_GRANO && d >= cd[n - 1])) continue; int j = n < MAX_GRANO ? n++ : n - 1; while (j > 0 && cd[j - 1] > d) { cd[j] = cd[j - 1]; ce[j] = ce[j - 1]; j--; } cd[j] = d; ce[j] = lista[i]; }
+    /* grano sobre lo más cercano; a ras de suelo se acorta porque de lado centellea */
+    float alc = clampf((float)(T.alt - suelo(c, T.n)) * 22, 420, 4200); short ce[MAX_GRANO]; float cd[MAX_GRANO]; int n = 0;
+    for (int i = 0; i < nlista && opaco >= 1; i++) { Trozo *q = &tz[lista[i]]; if (c == BRISA && q->hmax <= 0) continue; float d = fmaxf(0, len(sub(q->centro, T.cam)) - q->radio); if (d > alc || (n == MAX_GRANO && d >= cd[n - 1])) continue; int j = n < MAX_GRANO ? n++ : n - 1; while (j > 0 && cd[j - 1] > d) { cd[j] = cd[j - 1]; ce[j] = ce[j - 1]; j--; } cd[j] = d; ce[j] = lista[i]; }
     plat_estado(1, 0, 0);
-    for (int i = 0; i < n; i++) { Trozo *q = &tz[ce[i]]; float e = metrica(&T, q), a = suave(.38f, .62f, e) * (q->cel > 7 ? 1 - suave(.80f, 1, e) : 1) * (1 - suave(900, 2600, cd[i])); if (a < .03f) continue;
+    for (int i = 0; i < n; i++) { Trozo *q = &tz[ce[i]]; float a = 1 - suave(alc * .2f, alc, cd[i]); if (a < .03f) continue;
         const Sol1 *z = sol_en(c, dot(q->up, T.sol)); float l = fmaxf(dot(q->up, T.sol), 0); V3 p = mul(sub(q->centro, T.cam), .9995); M4 m = m4escala(T.rot, .9995f); m.m[12] = p.x * r.m[0] + p.y * r.m[4]; m.m[13] = p.x * r.m[1] + p.y * r.m[5]; m.m[14] = p.z; m = m4mul(m, k->vp);
-        plat_tex(&m, q->w, tidx, (TN - 1) * (TN - 1) * 6, tgrano, rgbaf((z->a[0] + z->s[0] * l) * .75f, (z->a[1] + z->s[1] * l) * .75f, (z->a[2] + z->s[2] * l) * .75f, a * .55f)); }
+        plat_tex(&m, q->w, tidx, (TN - 1) * (TN - 1) * 6, tgrano, rgbaf((z->a[0] + z->s[0] * l) * .75f, (z->a[1] + z->s[1] * l) * .75f, (z->a[2] + z->s[2] * l) * .75f, a * .42f)); }
     plat_estado(1, 1, 0);
     terreno_dibujados = nlista; esc = fminf(1, esc * (nlista < MAX_TROZOS - 9 ? 1.012f : 1));
 }

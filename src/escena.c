@@ -3,7 +3,7 @@
 static int tp[NCUERPOS], tnubes, tactitud; static VT *esf[2]; static u16 *esfi[2]; static int esfn[2], esfv[2]; static const int EU[2] = {28, 72}, EV[2] = {14, 36};
 static VC *estrellas; static int nestrellas; static u32 cuadro; static u32 sem = 12345;
 float sacudida;
-static void tic(void) { cuadro++; terreno_tic(); }
+static void tic(void) { cuadro++; terreno_tic(); lote_cuadro(); }
 typedef struct { V3 p, v; float edad, vida, t0, t1; u8 c0[4], c1[4]; int suma; } Part;
 static Part part[260]; static int npart;
 typedef struct { int usado, lat, cuerpo; Hueco h; V3 p, v, w; Q q; float edad; } Resto; static Resto restos[20];
@@ -148,15 +148,15 @@ static void llama(const Cam *cam, const M4 *w, float x, float y, float z, float 
 }
 static M4 mueve(const M4 *w, float x, float y, float z) { M4 r = *w; for (int i = 0; i < 3; i++) r.m[12 + i] += x * w->m[i] + y * w->m[4 + i] + z * w->m[8 + i]; return r; }
 static float cal(const Hueco *h) { return clampf((h->temp - 650) / 900, 0, 0.75f); }
-static void hueco_lote(const Hueco *h, float z, int patas, int solares, int solo_lat, float amb)
+static void hueco_lote(const Hueco *h, float z, int patas, int solares, int que, int suelto, float amb) /* que: 1 pila, 2 laterales */
 {
-    const Pieza *p = &piezas[h->p]; float e = cal(h); if (!solo_lat) lote_pieza(mod[h->p], 0, 0, 0, z, e, amb);
-    for (int k = 0; k < 2; k++) if (h->lat[k]) { int q = h->lat[k] - 1, m = q == P_PATA && patas ? mpata : q == P_SOLAR && solares ? msolar : mod[q]; float d = solo_lat ? 0 : (p->db + p->dt) / 4; for (int i = 0; i < h->nlat[k]; i++) { float a = 2 * M_PI * i / h->nlat[k] + (k ? 0.55f : 0); lote_pieza(m, a, d * cosf(a), d * sinf(a), solo_lat ? 0 : z + p->alto / 2, e, amb); } }
+    const Pieza *p = &piezas[h->p]; float e = cal(h); if (que & 1) lote_pieza(mod[h->p], 0, 0, 0, z, e, amb, 0);
+    if (que & 2) for (int k = 0; k < 2; k++) if (h->lat[k]) { int q = h->lat[k] - 1, m = q == P_PATA && patas ? mpata : q == P_SOLAR && solares ? msolar : mod[q]; float d = suelto ? 0 : (p->db + p->dt) / 4; for (int i = 0; i < h->nlat[k]; i++) { float a = 2 * M_PI * i / h->nlat[k] + (k ? 0.55f : 0); lote_pieza(m, a, d * cosf(a), d * sinf(a), suelto ? 0 : z + p->alto / 2, e, amb, piezas[q].lado == 1 ? 1 : 2); } }
 }
 void nave_dib(const Nave *v, V3 pos, Q q, const Cam *c, Luz l, float gas, int patas, int solares, float semi, float aire, int resalta)
 {
     preparar(); float com; nave_masa(v, &com, NULL, NULL); M4 w = m4q(q, pos); w = mueve(&w, 0, 0, -com); float z = 0, top = 0; int a = seg_inicio(v), u = v->n - 1;
-    for (int i = u; i >= 0; i--) { const Pieza *p = &piezas[v->h[i].p]; hueco_lote(&v->h[i], z, patas, solares, 0, i == resalta ? 0.35f + 0.12f * sinf(cuadro * 0.12f) : 0); z += p->alto; if (v->h[i].est & (E_ABIERTO | E_LABIERTO) && semi > 0) top = z; }
+    for (int que = 1; que < 3; que++) { z = 0; for (int i = u; i >= 0; i--) { hueco_lote(&v->h[i], z, patas, solares, que, 0, i == resalta ? 0.35f + 0.12f * sinf(cuadro * 0.12f) : 0); z += piezas[v->h[i].p].alto; if (v->h[i].est & (E_ABIERTO | E_LABIERTO) && semi > 0) top = z; } }
     lote_dib(&w, c, &l);
     if (top > 0) { /* la campana sale plegada y se va llenando */
         M4 m = mueve(&w, 0, 0, top - .05f); float an = (.16f + .84f * semi * sqrtf(semi)) * 1.7f, la = (.55f + .45f * suave(0, .35f, semi)) * 1.7f, os = 1 + .025f * osc(3); for (int i = 0; i < 8; i++) m.m[i] *= an * os; for (int i = 8; i < 11; i++) m.m[i] *= la; Luz k = l; k.amb += .10f; modelo_dib(mcampana, &m, c, &k); }
@@ -211,7 +211,7 @@ static const struct { const char *id; float e, n, g; } edif[] = {{"plataforma", 
 enum { NARB = 120, NGR = LEN(edif) + 6 };
 typedef struct { short m, g; float c, s, k, x, y, z; int v; } Copia;
 static Copia copia[NARB + LEN(edif)]; static int ncopia, copia_i;
-static struct { VC *v; u16 *x; int nv, ni; float cx, cy, cz, r; } grupo[NGR];
+static struct { VC *v; u16 *x; int nv, ni; float cx, cy, cz, r, *lado; } grupo[NGR];
 #define RAMPA_Z 1.2f /* barco_en_rampa deja la nave a esa altura */
 static VC *cono; static VC *suelo_v; static int suelo_n; static u32 suelo_c[1600];
 static double hundido(double e, double n) { return -(e * e + n * n) / 2 / (cuerpos[BRISA].radio + BASE_H_M); }
@@ -245,6 +245,7 @@ static void base_monta(void)
             for (int j = 0; j < m->nv; j++) { const float *p = m->pos + j * 3; VC w = {q->x + q->k * (p[0] * q->c - p[1] * q->s), q->y + q->k * (p[0] * q->s + p[1] * q->c), q->z + q->k * p[2], 0xff808080u}; grupo[g].v[v + j] = w; float t[3] = {w.x, w.y, w.z}; for (int l = 0; l < 3; l++) { lo[l] = fminf(lo[l], t[l]); hi[l] = fmaxf(hi[l], t[l]); } }
             for (int j = 0; j < m->ni; j++) grupo[g].x[x + j] = m->idx[j] + v;
             v += m->nv; x += m->ni; }
+        grupo[g].lado = ordena_tris((float *)grupo[g].v, 4, grupo[g].x, grupo[g].ni);
         grupo[g].cx = (lo[0] + hi[0]) / 2; grupo[g].cy = (lo[1] + hi[1]) / 2; grupo[g].cz = (lo[2] + hi[2]) / 2; grupo[g].r = sqrtf((hi[0] - lo[0]) * (hi[0] - lo[0]) + (hi[1] - lo[1]) * (hi[1] - lo[1]) + (hi[2] - lo[2]) * (hi[2] - lo[2])) / 2; }
     cono = plat_gpu(24 * 6 * sizeof(VC)); for (int i = 0; cono && i < 24 * 6; i++) { static const u8 z[6] = {0, 1, 3, 0, 3, 2}; int j = z[i % 6]; float a = 2 * M_PI * (i / 6 + (j & 1)) / 24, ra = j > 1 ? 8.2f : 4.7f; VC w = {ra * cosf(a), ra * sinf(a), j > 1 ? -.05f : RAMPA_Z - .1f, 0}; cono[i] = w; }
     suelo_v = plat_gpu(sizeof(suelo_c) / 4 * sizeof(VC)); if (!suelo_v) return;
@@ -271,13 +272,13 @@ static void base_dib(const Cam *c, V3 pos, double t, Luz l)
         if (cambia) { memcpy(k0, k, sizeof k); for (int i = 0; i < suelo_n; i++) { u32 a = suelo_c[i]; suelo_v[i].c = rgbaf((a & 255) / 255.f * k[0], (a >> 8 & 255) / 255.f * k[1], (a >> 16 & 255) / 255.f * k[2], 1); } }
         if (cambia && cono) for (int i = 0; i < 24 * 6; i++) { float a = 2 * M_PI * (i / 6 + .5f) / 24, d = fmaxf(0, (so.x * cosf(a) + so.y * sinf(a)) * .3f + so.z * .95f), q[3]; for (int j = 0; j < 3; j++) q[j] = (s->a[j] + s->s[j] * d) * (.44f - .01f * j); cono[i].c = rgbaf(q[0], q[1], q[2], 1); }
         M4 z = w; for (int i = 0; i < 15; i++) if (i % 4 < 3) z.m[i] *= .998f; z = m4mul(z, c->vp); plat_estado(1, 0, 0); plat_color(&z, suelo_v, NULL, suelo_n); plat_estado(1, 1, 0); if (cono && D < 3000) plat_color(&wv, cono, NULL, 24 * 6); }
-    for (int g = 0; g < NGR; g++) if (grupo[g].ni && (g < LEN(edif) || D < 6000)) { const float *W = w.m; float x = grupo[g].cx, y = grupo[g].cy, z = grupo[g].cz; if (cam_ve(c, x * W[0] + y * W[4] + z * W[8] + W[12], x * W[1] + y * W[5] + z * W[9] + W[13], x * W[2] + y * W[6] + z * W[10] + W[14], grupo[g].r, 1.5f)) plat_color(&wv, grupo[g].v, grupo[g].x, grupo[g].ni); }
+    for (int g = 0; g < NGR; g++) if (grupo[g].ni && (g < LEN(edif) || D < 6000)) { const float *W = w.m; float x = grupo[g].cx, y = grupo[g].cy, z = grupo[g].cz, X = x * W[0] + y * W[4] + z * W[8] + W[12], Y = x * W[1] + y * W[5] + z * W[9] + W[13], Z = x * W[2] + y * W[6] + z * W[10] + W[14]; if (cam_ve(c, X, Y, Z, grupo[g].r, 1.5f)) plat_color(&wv, grupo[g].v, grupo[g].x, tris_visibles(grupo[g].lado, grupo[g].ni, 2 * fmaxf(0, sqrtf(X * X + Y * Y + Z * Z) - grupo[g].r) / c->f)); }
 }
 
 static Luz luz_de(int c, V3 r, V3 sol)
 {
     Luz l; memset(&l, 0, sizeof l); double D = len(r), R = cuerpos[c].radio, h = D > R ? sqrt(1 - R * R / (D * D)) : 0; float el = dot(r, sol) / D, d = aire_rel(c, D - R); const Sol1 *s = sol_en(c, el);
-    l.sol = sol; l.luz = .95f * (c == LUMBRE ? 1 : suave(-.03f, .05f, el + h)); l.luz += (fminf(s->s[0], .95f) - l.luz) * d; l.calido = (1 - suave(0, .34f, el)) * d; l.amb = .17f + (.03f + .20f * d) * s->dia; return l;
+    l.sol = sol; l.luz = .95f * (c == LUMBRE ? 1 : suave(-.03f, .05f, el + h)); l.luz += (fminf(s->s[0], .82f) - l.luz) * d; l.calido = (1 - suave(0, .34f, el)) * d; l.amb = .17f + (.03f + .15f * d) * s->dia; return l;
 }
 /* Sombra de la nave sobre el suelo: ayuda a medir la altura al posarse. */
 static void sombra(const Cam *k, const Barco *b, V3 pos, double t, V3 sol)
@@ -304,7 +305,7 @@ void escena_vuelo(const Barco *b, double t, Vista *vi, int precarga)
     plat_estado(1, 1, 0); if (c == BRISA && alt < 12000) base_dib(&cer, pos, t, l);
     if (b->estado != S_PERDIDA) { sombra(&cer, b, pos, t, sol); nave_dib(&b->v, sub(b->r, pos), b->q, &cer, l, b->empuje > 0 ? b->gas : 0, b->patas, b->solares, b->semi, clampf(densidad(c, len(b->r) - k->radio) / 1.225f, 0, 1), -1); }
     for (int i = 0; i < NFLOTA; i++) if (pa.flota[i].usada && pa.flota[i].cuerpo == c) { Barco *o = &pa.flota[i]; if (o->estado == S_POSADA) barco_posado(o, t); V3 d = sub(o->r, pos); if (len(d) < 12000) nave_dib(&o->v, d, o->q, &cer, l, -1, o->patas, o->solares, 0, 0, -1); }
-    for (int i = 0; i < LEN(restos); i++) if (restos[i].usado) { Resto *r = &restos[i]; M4 m = m4q(r->q, sub(r->p, pos)); hueco_lote(&r->h, 0, 0, 0, r->lat, 0); lote_dib(&m, &cer, &l); }
+    for (int i = 0; i < LEN(restos); i++) if (restos[i].usado) { Resto *r = &restos[i]; M4 m = m4q(r->q, sub(r->p, pos)); hueco_lote(&r->h, 0, 0, 0, r->lat ? 2 : 3, r->lat, 0); lote_dib(&m, &cer, &l); }
     particulas(&cer, pos, clampf(l.luz + l.amb, 0, 1)); plat_estado(0, 0, 0);
 }
 void escena_base(double t, float fase, int foco)
