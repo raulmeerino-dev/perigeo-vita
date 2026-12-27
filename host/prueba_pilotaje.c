@@ -1,10 +1,9 @@
-/* Juega vuelos completos moviendo solo la entrada, como un jugador. Uso: prueba [a|b|c|d|e|f|n|todo] [cuadros] */
+/* Juega vuelos completos moviendo solo la entrada, como un jugador. Uso: prueba [letras de abcdefhnopv | todo] [cuadros] */
 #include "../src/juego.h"
 #include "host.h"
 #include <sys/stat.h>
 #include <time.h>
-/* Hasta que esté la pantalla de verdad: se sale con O, como en ella. */
-__attribute__((weak)) void controles_cuadro(float dt) { (void)dt; if (en.nue & B_CIRC) ir_a(PT_VUELO); }
+extern int pantalla; /* juego.c */
 static int mal, fotos = 1; static long ncua; static u32 pulsa, prev, cuenta;
 static void ver(int ok, const char *q, double x) { printf("%s %-62s %.6g\n", ok ? "OK " : "MAL", q, x); fflush(stdout); mal += !ok; }
 static double alt(void) { return len(act.r) - cuerpos[act.cuerpo].radio; }
@@ -76,11 +75,16 @@ static int a_orbita(void) /* repite el ascenso solo si hace falta */
 {
     if (!orbitando.usada) { nueva(); pa.libre = 1; despega(1); if (!sube(72000)) return 0; pa_orb = pa; orbitando = act; } nueva(); pa = pa_orb; pa.flota[0] = orbitando; en_vuelo = 0; pilotar_flota(0); espera(1.2); return 1;
 }
-static void reentra(void)
+static int frena(void) /* de la órbita a la caída, con solo la cápsula */
 {
-    puts("\n(c) Reentrada"); if (!a_orbita()) { ver(0, "sin órbita", 0); return; } sas(SAS_RETRO); espera(10); ver(dot(qrot(act.q, v3(0, 0, 1)), norm(act.vel)) < -.995, "SAS retrógrado apunta atrás", 0); gas_tope(); for (int i = 0; i < 60 * 120 && orb().pe > cuerpos[BRISA].radio + 26000 && act.empuje >= 0; i++) cua(); gas_corta(); espera(.5);
+    sas(SAS_RETRO); espera(10); ver(dot(qrot(act.q, v3(0, 0, 1)), norm(act.vel)) < -.995, "SAS retrógrado apunta atrás", 0); gas_tope(); for (int i = 0; i < 60 * 120 && orb().pe > cuerpos[BRISA].radio + 26000 && act.empuje >= 0; i++) cua(); gas_corta(); espera(.5);
     while (siguiente_accion(&act.v) == ACC_SEPARAR || siguiente_accion(&act.v) == ACC_ENCENDER) { espera(.5); boton(B_CRUZ); boton(B_CRUZ); espera(.5); if (act.v.n <= 3) break; } ver(act.v.n == 3, "cápsula suelta, con confirmación por el combustible", act.v.n); foto("c1_capsula"); boton(B_TRI); espera(.2); foto("c2_mapa"); boton(B_TRI);
     for (int i = 0; i < 7; i++) boton(B_ARR);
+    return act.v.n == 3;
+}
+static void reentra(void)
+{
+    puts("\n(c) Reentrada"); if (!a_orbita()) { ver(0, "sin órbita", 0); return; } frena();
     double gm = 0, tm = 0; int f = 0, para = 0; for (int i = 0; i < 60 * 1500 && act.estado == S_VUELO && en_vuelo; i++) { cua(); if (alt() > cuerpos[BRISA].atm + 500 && i % 200 == 0) boton(B_ARR); gm = fmax(gm, act.g); for (int k = 0; k < act.v.n; k++) tm = fmax(tm, act.v.h[k].temp); if (!f && alt() < 33000) { foto("c3_reentrada"); f = 1; } if (!para && alt() < 7000 && len(barco_vsup(&act)) < 290) { boton(B_CRUZ); para = 1; espera(3); foto("c4_para"); } if (para && i % 200 == 0) boton(B_ARR); }
     printf("      G máxima %.1f, temperatura máxima %.0f K\n", gm, tm); ver(act.estado == S_POSADA, "vuelve entera de órbita", act.v.n); espera(.5); foto("c5_posada"); int h = pa.flota[0].usada; boton(B_CIRC); boton(B_CRUZ); espera(1); ver(!en_vuelo && !h, "recuperada", informe.ciencia);
 }
@@ -109,6 +113,59 @@ static void vistas(void) /* más capturas: menús llenos, laterales, sonda, SAS 
 {
     puts("\n(v) Vistas"); nueva(); pa.libre = 1; despega(2); foto("g1_ciguena"); boton(B_CRUZ); espera(6); boton(B_CIRC); espera(.3); foto("g2_acciones"); boton(B_ABA); boton(B_ABA); boton(B_ABA); boton(B_CIRC); pulsa = B_CUAD; espera(.6); pulsa = B_CUAD | B_ABA; cua(); pulsa = B_CUAD; cua(); foto("g3_sas"); ver(act.sas == SAS_PRO, "mantener cuadrado y cruceta elige SAS", act.sas); pulsa = 0; cua(); ver(act.sas == SAS_PRO, "y soltar no lo cambia", act.sas); espera(20); foto("g4_subida"); boton(B_CRUZ); espera(.4); foto("g5_laterales"); boton(B_SELECT); espera(1); foto("g6_lejos"); en.rx = .7f; en.ry = .5f; espera(1); en.rx = en.ry = 0; foto("g7_camara");
     en_vuelo = 0; nueva(); pa.libre = 1; despega(3); foto("g8_sonda"); boton(B_CIRC); espera(.3); foto("g9_sonda_menu");
+    en_vuelo = 0; nueva(); pa.libre = 1; Plano t; memset(&t, 0, sizeof t); snprintf(t.nombre, sizeof t.nombre, "Trío"); static const char *id[] = {"cap_albatros", "tanque_m2", "motor_titan"}; for (int i = 0; i < 3; i++) for (int z = 0; z < NPIEZAS; z++) if (!strcmp(piezas[z].id, id[i])) t.h[t.n++].p = z;
+    lanzar(&t); espera(1.2); boton(B_CRUZ); espera(5); foto("ga_tres"); act.piloto[3] = 4; foto("gb_cuatro"); act.piloto[2] = act.piloto[3] = 0; foto("gc_dos");
+}
+/* --- partida entera solo con botones --- */
+static int cur[NCATS], cat_h; /* dónde está el catálogo del hangar */
+static int libre_(int z) { return pa.tec[piezas[z].tec]; }
+static int pon_pieza(const char *id)
+{
+    int z = 0, k = 0, pos = -1; while (z < NPIEZAS && strcmp(piezas[z].id, id)) z++; if (z == NPIEZAS || !libre_(z)) return 0;
+    for (; cat_h != piezas[z].cat; cat_h = (cat_h + 1) % NCATS) boton(B_DER);
+    for (int i = 0; i < NPIEZAS; i++) if (piezas[i].cat == cat_h && libre_(i)) { if (i == z) pos = k; k++; }
+    for (; cur[cat_h] < pos; cur[cat_h]++) boton(B_ABA); for (; cur[cat_h] > pos; cur[cat_h]--) boton(B_ARR);
+    Plano a = pa.actual; boton(B_CRUZ); return memcmp(&a, &pa.actual, sizeof a) != 0;
+}
+static int construye(const char **id, int n) /* vacía el hangar y monta la lista en orden */
+{
+    boton(B_TRI); boton(B_ARR); boton(B_ARR); boton(B_ARR); boton(B_CRUZ); cat_h = C_MANDO; ver(pantalla == PT_HANGAR && !pa.actual.n, "hangar vacío para empezar", pa.actual.n);
+    int bien = 0; for (int i = 0; i < n; i++) { int k = pon_pieza(id[i]); if (!k) printf("      no entra %s\n", id[i]); bien += k; } return bien == n;
+}
+static int va_a(int p) { for (int i = 0; i < 180 && pantalla != p; i++) cua(); espera(.6); if (pantalla != p) printf("MAL pantalla %d y no %d\n", pantalla, p); return pantalla == p; }
+static int titulo_a_base(int libre)
+{
+    remove("build/campana.sav"); remove("build/libre.sav"); quieto(); en_vuelo = 0; act.usada = 0; ir_a(PT_TITULO); va_a(PT_TITULO); foto(libre ? "o0_titulo" : "p0_titulo"); if (libre) boton(B_ABA); boton(B_CRUZ); int k = va_a(PT_BASE); ver(k && pa.libre == libre, "del título al centro espacial", pa.fondos); return k;
+}
+static void informe_a_base(void) { espera(3); boton(B_DER); boton(B_CRUZ); va_a(PT_BASE); }
+static void anota(void) { boton(B_CIRC); espera(.1); boton(B_CRUZ); boton(B_CIRC); }
+static int cae(void) /* hasta el suelo con el paracaídas */
+{
+    int para = 0, dato = 0; double ap = 0; for (int i = 0; i < 60 * 1500 && act.estado == S_VUELO && en_vuelo; i++) {
+        cua(); ap = fmax(ap, alt()); if (alt() > cuerpos[BRISA].atm + 500 && i % 200 == 0) boton(B_ARR); double vs = dot(barco_vsup(&act), norm(act.r)), v = len(barco_vsup(&act));
+        if (!dato && ap > 5000 && vs < 0) { anota(); dato = 1; }
+        if (!para && vs < -20 && alt() < 9000 && !(v > 290 && act.qdin > 4500)) { boton(B_CRUZ); para = 1; espera(2); } if (para && i % 200 == 0) boton(B_ARR);
+    }
+    espera(1); return act.estado == S_POSADA;
+}
+static void campana_entera(void)
+{
+    puts("\n(p) Campaña entera, solo con botones"); if (!titulo_a_base(0)) return; foto("p1_centro"); boton(B_CRUZ); if (!va_a(PT_HANGAR)) return;
+    static const char *n1[] = {"cap_gorrion", "solido_petardo", "aleta", "para_punta"}; ver(construye(n1, 4), "nave propia montada con el catálogo", pa.actual.n); espera(.5); foto("p2_hangar"); double f0 = pa.fondos;
+    boton(B_START); ver(va_a(PT_VUELO) && en_vuelo, "a la rampa", f0 - pa.fondos); foto("p3_rampa"); anota(); boton(B_CRUZ); ver(cae(), "despega, cae y se posa", act.v.n); foto("p4_suelo"); boton(B_CIRC); espera(.2); boton(B_CRUZ); ver(va_a(PT_INFORME), "recuperada, informe en pantalla", informe.ciencia); espera(2); foto("p5_informe");
+    informe_a_base(); float c0 = pa.ciencia; boton(B_ABA); boton(B_ABA); boton(B_CRUZ); if (!va_a(PT_INVESTIGA)) return; foto("p6_investiga"); int t0 = 0, t1 = 0; for (int i = 0; i < NTEC; i++) t0 += pa.tec[i]; boton(B_CRUZ); espera(.5); boton(B_CRUZ); espera(1); foto("p7_nueva"); for (int i = 0; i < NTEC; i++) t1 += pa.tec[i];
+    ver(t1 == t0 + 1 && pa.ciencia < c0, "tecnología investigada con lo ganado", c0 - pa.ciencia); if (t1 == t0) return; boton(B_CRUZ); espera(.3); boton(B_CUAD); if (!va_a(PT_HANGAR)) return;
+    ver(pa.tec[1] && pon_pieza("tanque_s1") + pon_pieza("motor_yunque") >= 1, "las piezas nuevas ya se pueden poner", pa.actual.n);
+    static const char *n2[] = {"cap_gorrion", "tanque_s1", "tanque_s1", "aleta", "motor_yunque", "para_punta"}; ver(construye(n2, 6), "segunda nave, con motor líquido", pa.actual.n); foto("p8_segunda"); boton(B_START); if (!va_a(PT_VUELO)) return; ver(en_vuelo, "segundo vuelo", pa.fondos); boton(B_CRUZ); if (act.gas < .99) gas_tope(); ver(cae(), "despega, cae y se posa", act.v.n);
+    boton(B_CIRC); espera(.2); boton(B_CRUZ); ver(va_a(PT_INFORME) && pa.vuelos == 2, "segundo informe", pa.ciencia); static Partida q; informe_a_base(); q = pa; ver(partida_cargar(0) && pa.fondos == q.fondos && pa.vuelos == q.vuelos, "todo guardado", pa.fondos);
+}
+static int sube(double obj);
+static int frena(void);
+static void orbita_propia(void)
+{
+    puts("\n(o) Nave propia, órbita y vuelta, solo con botones"); if (!titulo_a_base(1)) return; boton(B_CRUZ); if (!va_a(PT_HANGAR)) return;
+    static const char *n[] = {"cap_gorrion", "termometro", "escudo_s", "sep_s", "tanque_s3", "motor_chispa", "sep_s", "tanque_s3", "tanque_s3", "aleta_mando", "motor_yunque", "para_punta"}; ver(construye(n, 12), "nave propia de dos etapas", pa.actual.n); espera(.5); foto("o1_hangar");
+    boton(B_START); if (!va_a(PT_VUELO)) return; foto("o2_rampa"); ver(sube(72000), "en órbita", 0); foto("o3_orbita"); espera(5); if (!frena()) return; ver(cae(), "vuelve entera de órbita", act.v.n); foto("o4_suelo"); boton(B_CIRC); espera(.2); boton(B_CRUZ); ver(va_a(PT_INFORME) && pa.vuelos == 1, "recuperada", informe.ciencia); espera(3); foto("o5_informe"); informe_a_base();
 }
 static void choque(void)
 {
@@ -133,6 +190,6 @@ static void monos(int n)
 int main(int n, char **a)
 {
     mkdir("build", 0777); mkdir("build/shots", 0777); const char *q = n > 1 ? a[1] : "todo"; int t = !strcmp(q, "todo"); host_sin_dibujo = 1; if (getenv("SINFOTOS")) fotos = 0;
-    juego_iniciar(); clock_t c = clock(); if (t || strchr(q, 'a')) salto(); if (t || strchr(q, 'b')) golondrina(); if (t || strchr(q, 'c')) reentra(); if (t || strchr(q, 'd')) guardar(); if (t || strchr(q, 'n')) nodos(); if (t || strchr(q, 'e')) choque(); if (t || strchr(q, 'v')) vistas(); if (t || strchr(q, 'h')) desde_hangar(); if (t || strchr(q, 'f')) monos(n > 2 ? atoi(a[2]) : 20000);
+    juego_iniciar(); clock_t c = clock(); if (t || strchr(q, 'a')) salto(); if (t || strchr(q, 'b')) golondrina(); if (t || strchr(q, 'c')) reentra(); if (t || strchr(q, 'd')) guardar(); if (t || strchr(q, 'n')) nodos(); if (t || strchr(q, 'e')) choque(); if (t || strchr(q, 'p')) campana_entera(); if (t || strchr(q, 'o')) orbita_propia(); if (t || strchr(q, 'v')) vistas(); if (t || strchr(q, 'h')) desde_hangar(); if (t || strchr(q, 'f')) monos(n > 2 ? atoi(a[2]) : 20000);
     printf("\n%d fallos, %ld cuadros, %.1f s\n", mal, ncua, (clock() - c) / (double)CLOCKS_PER_SEC); return mal != 0;
 }

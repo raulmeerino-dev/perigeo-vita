@@ -388,18 +388,17 @@ static void tiempo_dib(float x, float y)
     for (int i = 0; i < NNIV; i++) { float a = x + 12 + i * 13; u32 k = i <= nivel ? c : 0x50b5a698u; tri2(a, y + 8, a, y + 22, a + 10, y + 15, k); }
     texto(T_NOR, x + 222, y + 2, c, DER, "%s", s);
 }
-/* Cuadro del piloto, 96x96: el dibujo del casco es el sitio del retrato. */
-static void piloto_dib(float x, float y)
+/* Ocupantes entre los datos del vuelo y la altura: un retrato de 96 o hasta cuatro en 200 px. */
+static int ocupantes(void) { int n = 0; for (int i = 0; i < 4; i++) n += act.piloto[i] && act.piloto[i] <= NPILOTOS; return n; }
+static void tripulacion_dib(float x, float y)
 {
-    int n = 0; const char *s = "Sonda", *e; for (int i = 0; i < 4; i++) if (act.piloto[i] && act.piloto[i] <= NPILOTOS) { if (!n) s = pa.pil[act.piloto[i] - 1].nombre; n++; }
-    float giro = len(act.w); int mal = calor > .7f || act.alerta > .75f, bien = act.estado == S_POSADA && act.t0 >= 0; if (nivel > FISICOS) giro = 0;
-    u32 c = !n ? viva() ? TURQ_ : ROJO_ : mal ? ROJO_ : act.g > 5 || giro > 1.5f ? ORO_ : TURQ_;
-    if (!n) e = viva() ? "En línea" : "Sin señal"; else e = mal ? "¡Miau!" : giro > 1.5f ? "Mareo" : act.g > 5 ? "Aguanta" : act.t0 < 0 ? "Preparado" : bien ? "Contento" : act.qdin < 1 && act.empuje <= 0 ? "Flota" : "En forma";
-    panel(x, y, 96, 96); float cx = x + 48, cy = y + 30 + (act.empuje > 0 ? sinf(reloj * 47) * fminf(act.g * .25f, 1) : 0);
-    if (n) { tri2(cx - 20, cy - 8, cx - 17, cy - 25, cx - 5, cy - 17, 0xffd8d0c8u); tri2(cx + 20, cy - 8, cx + 17, cy - 25, cx + 5, cy - 17, 0xffd8d0c8u); disco(cx, cy, 20, 0xffd8d0c8u); disco(cx, cy + 1, 15, 0xff3a2418u); for (int k = -1; k < 2; k += 2) { float a = cx + k * 6; if (act.g > 5 || (fmod(reloj, 4.1) < .13 && !mal)) rect(a - 3, cy, 6, 2, c); else { disco(a, cy, mal ? 4 : 3, c); rect(a - .7f, cy - 3, 1.4f, 6, 0xff20140eu); } } arco(cx, cy + 1, 9, 11, 3.6f, 4.4f, 0x60ffffffu); }
-    else { rect(cx - 9, cy - 9, 18, 18, 0xffd8d0c8u); rect(cx - 27, cy - 6, 15, 12, 0xffa07838u); rect(cx + 12, cy - 6, 15, 12, 0xffa07838u); linea(cx, cy - 9, cx, cy - 19, 2, GRIS_); disco(cx, cy - 20, 3, fmod(reloj, 1.2) < .6 ? c : GRIS_); }
-    if (n > 1) texto(T_PEQ, x + 90, y + 2, GRIS_, DER, "+%d", n - 1);
-    texto(T_PEQ, cx, y + 52, CREMA_, CEN, "%s", s); texto(T_PEQ, cx, y + 72, c, CEN, "%s", e);
+    int n = ocupantes(), k = 0; const char *e; float giro = nivel > FISICOS ? 0 : len(act.w), w = n > 1 ? 200 : 96, a = w / (n ? n : 1), t = fminf(a - 4, 58);
+    int mal = calor > .7f || act.alerta > .75f; u32 c = !n ? viva() ? TURQ_ : ROJO_ : mal ? ROJO_ : act.g > 5 || giro > 1.5f ? ORO_ : TURQ_;
+    if (!n) e = viva() ? "En línea" : "Sin señal"; else e = mal ? "¡Miau!" : giro > 1.5f ? "Mareo" : act.g > 5 ? "Aguanta" : act.t0 < 0 ? "Preparado" : act.estado == S_POSADA ? "Contento" : act.qdin < 1 && act.empuje <= 0 ? "Flota" : "En forma";
+    panel(x, y, w, 96); float cx = x + 48, cy = y + 30, tiembla = act.empuje > 0 && !menu ? sinf(reloj * 47) * fminf(act.g * .25f, 1) : 0;
+    for (int i = 0; i < 4; i++) if (act.piloto[i] && act.piloto[i] <= NPILOTOS) { float px = x + a * (k++ + .5f); piloto_dib(act.piloto[i], px - t / 2, y + 27 - t / 2 + tiembla, t, -.14f); texto(T_PEQ, px, y + 54, CREMA_, CEN, "%s", pa.pil[act.piloto[i] - 1].nombre); }
+    if (!n) { rect(cx - 9, cy - 9, 18, 18, 0xffd8d0c8u); rect(cx - 27, cy - 6, 15, 12, 0xffa07838u); rect(cx + 12, cy - 6, 15, 12, 0xffa07838u); linea(cx, cy - 9, cx, cy - 19, 2, GRIS_); disco(cx, cy - 20, 3, fmod(reloj, 1.2) < .6 ? c : GRIS_); texto(T_PEQ, cx, y + 54, CREMA_, CEN, "Sonda"); }
+    texto(T_PEQ, x + w / 2, y + 73, c, CEN, "%s", e);
 }
 static void info_dib(void)
 {
@@ -408,16 +407,16 @@ static void info_dib(void)
     fecha(f, sizeof f, pa.t); texto(T_PEQ, 230, 36, GRIS_, DER, "%s", f);
     snprintf(s, sizeof s, "%s, %s", cuerpos[act.cuerpo].nombre, situaciones[sit_v]); texto(T_PEQ, 18, 57, CREMA_, IZQ, "%s", s);
     if (zona_v >= 0) texto(T_PEQ, 18, 78, GRIS_, IZQ, "%s", zonas[zona_v]);
-    piloto_dib(246, 8); tiempo_dib(8, 108);
+    tripulacion_dib(246, 8); tiempo_dib(8, 108);
 }
 static void altura_dib(double vv)
 {
-    char s[40]; double alt = alt_mar(), agl = alt < 9000 ? barco_altura(&act, pa.t) : 1e9; int cerca = agl < 3000 && act.estado != S_PERDIDA; if (act.estado == S_POSADA || fabs(agl) < .5) agl = 0;
-    panel(350, 8, 260, 60); if (cerca) { metros(s, sizeof s, agl); texto(T_TIT, 360, 6, CREMA_, IZQ, "%s", s); texto(T_PEQ, 360, 42, GRIS_, IZQ, "sobre el terreno"); } else { metros(s, sizeof s, alt); texto(T_TIT, 360, 6, CREMA_, IZQ, "%s", s); texto(T_PEQ, 360, 42, GRIS_, IZQ, "de altura"); }
-    if (cerca) { metros(s, sizeof s, alt); texto(T_PEQ, 600, 42, GRIS_, DER, "altitud %s", s); }
+    char s[40]; float x = ocupantes() > 1 ? 454 : 350; double alt = alt_mar(), agl = alt < 9000 ? barco_altura(&act, pa.t) : 1e9; int cerca = agl < 3000 && act.estado != S_PERDIDA; if (act.estado == S_POSADA || fabs(agl) < .5) agl = 0;
+    panel(x, 8, 260, 60); if (cerca) { metros(s, sizeof s, agl); texto(T_TIT, x + 10, 6, CREMA_, IZQ, "%s", s); texto(T_PEQ, x + 10, 42, GRIS_, IZQ, "sobre el terreno"); } else { metros(s, sizeof s, alt); texto(T_TIT, x + 10, 6, CREMA_, IZQ, "%s", s); texto(T_PEQ, x + 10, 42, GRIS_, IZQ, "de altura"); }
+    if (cerca) { metros(s, sizeof s, alt); texto(T_PEQ, x + 250, 42, GRIS_, DER, "altitud %s", s); }
     if (act.estado != S_VUELO || fabs(vv) < .05) vv = 0; int mal = cerca && act.semi < .5f && vv < -6 - agl * .25; u32 c = mal ? ROJO_ : fabs(vv) < .05 ? GRIS_ : CREMA_; int y = 26;
-    if (vv > .05) tri2(500, y + 5, 512, y + 5, 506, y - 6, c); else if (vv < -.05) tri2(500, y - 6, 512, y - 6, 506, y + 5, c);
-    texto(T_NOR, 600, 12, c, DER, fabs(vv) < 99.95 ? "%.1f m/s" : "%.0f m/s", fabs(vv));
+    if (vv > .05) tri2(x + 150, y + 5, x + 162, y + 5, x + 156, y - 6, c); else if (vv < -.05) tri2(x + 150, y - 6, x + 162, y - 6, x + 156, y + 5, c);
+    texto(T_NOR, x + 250, 12, c, DER, fabs(vv) < 99.95 ? "%.1f m/s" : "%.0f m/s", fabs(vv));
 }
 static void orbita_dib(const Orbita *o)
 {
