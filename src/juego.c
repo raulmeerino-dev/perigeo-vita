@@ -6,7 +6,7 @@ static int pantalla = PT_TITULO, sigue = -1; static float fundido = 1;
 static struct { char s[200]; u32 c; float t; } av[4];
 void ir_a(int p) { if (sigue < 0) sigue = p; }
 void aviso(u32 c, const char *f, ...) { char s[200]; va_list a; va_start(a, f); vsnprintf(s, sizeof s, f, a); va_end(a); for (int i = 0; i < 4; i++) if (av[i].t > 0 && !strcmp(av[i].s, s)) { av[i].t = 4.5f; return; } memmove(&av[1], &av[0], sizeof av[0] * 3); snprintf(av[0].s, sizeof av[0].s, "%s", s); av[0].c = c; av[0].t = 4.5f; }
-void avisos_dib(float y) { for (int i = 3; i >= 0; i--) if (av[i].t > 0) { float a = clampf(av[i].t * 2, 0, 1), w = ancho_texto(T_NOR, av[i].s) + 36; int f = T_NOR; if (w > 920) { f = T_PEQ; w = fminf(ancho_texto(f, av[i].s) + 36, 940); } rect(ANCHO / 2 - w / 2, y, w, 32, conalfa(PANEL, a)); rect(ANCHO / 2 - w / 2, y, 4, 32, conalfa(av[i].c, a)); texto(f, ANCHO / 2, y + (f == T_NOR ? 3 : 6), conalfa(CREMA_, a), CEN, "%s", av[i].s); y += 36; } }
+void avisos_dib(float y) { for (int i = 3; i >= 0; i--) if (av[i].t > 0) { float a = clampf(av[i].t * 2, 0, 1), w = ancho_texto(T_NOR, av[i].s) + 36; int f = T_NOR; if (w > 920) { f = T_PEQ; w = fminf(ancho_texto(f, av[i].s) + 36, 940); } rect(ANCHO / 2 - w / 2, y, w, 32, conalfa(0xff2e1f16u, a)); rect(ANCHO / 2 - w / 2, y, 4, 32, conalfa(av[i].c, a)); texto(f, ANCHO / 2, y + (f == T_NOR ? 3 : 6), conalfa(CREMA_, a), CEN, "%s", av[i].s); y += 36; } }
 void dinero(char *s, int n, double v)
 {
     char b[32]; if (!isfinite(v)) { snprintf(s, n, "-"); return; }
@@ -26,7 +26,7 @@ void barra_agencia(const char *ti)
     char a[32], b[40]; rect(0, 0, ANCHO, 44, PANEL); rect(0, 43, ANCHO, 1, 0x50b5a698u); texto(T_TIT, 16, 5, CREMA_, IZQ, "%s", ti); fecha(b, sizeof b, pa.t); float x = ANCHO - 16; x -= texto(T_NOR, x, 9, GRIS_, DER, "%s", b) + 26;
     if (pa.libre) { texto(T_NOR, x, 9, TURQ_, DER, "Modo libre"); return; }
     x -= texto(T_NOR, x, 9, CREMA_, DER, "Fama %d", pa.fama) + 24; x -= texto(T_NOR, x, 9, TURQ_, DER, "Ciencia %.1f", pa.ciencia) + 24;
-    int mm = fabs(pa.fondos) >= 1e8; dinero(a, sizeof a, mm ? pa.fondos / 1e6 : pa.fondos); texto(T_NOR, x, 9, pa.fondos < 0 ? ROJO_ : ORO_, DER, "Fondos %s%s", a, mm ? " M" : "");
+    double f = fabs(pa.fondos); int e = f >= 1e12 ? 2 : f >= 1e8; dinero(a, sizeof a, pa.fondos / (e == 2 ? 1e12 : e ? 1e6 : 1)); texto(T_NOR, x, 9, pa.fondos < 0 ? ROJO_ : ORO_, DER, "Fondos %s%s", a, e == 2 ? " bill." : e ? " M" : "");
 }
 void pie(const char *s) { rect(0, ALTO - 30, ANCHO, 30, PANEL); texto(T_PEQ, 16, ALTO - 26, GRIS_, IZQ, "%s", s); }
 void opcion(float x, float y, float w, const char *s, int sel, int ac) { rect(x, y, w, 36, sel ? CORAL_ : 0xb032211au); texto(T_NOR, x + 14, y + 5, sel ? 0xff1a1008u : ac ? CREMA_ : 0xff7a6c60u, IZQ, "%s", s); }
