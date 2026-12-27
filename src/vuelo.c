@@ -1068,6 +1068,15 @@ static void sonido_motor(int mudo)
     audio_vuelo(m, a, s != 0, mudo ? 0 : clampf(act.qdin / 30000, 0, 1));
 }
 static int sana(void) { double x = act.r.x + act.r.y + act.r.z + act.vel.x + act.vel.y + act.vel.z + act.w.x + act.w.y + act.w.z + act.q.w + act.q.x + act.q.y + act.q.z + pa.t; return isfinite(x) && len(act.r) > 1; }
+void vuelo_suspendido(void)
+{
+    if (!en_vuelo || act.estado==S_PERDIDA) return;
+    if (edita) { act=sin_editar; edita=0; sucio=1; }
+    nivel=0; meta=0; listado=0; pide=0;
+    menu=M_PAUSA; msel=0; suelta_x=1;
+    memset(&hud,0,sizeof hud); hud.detalle=pref.detalle;
+    audio_vuelo(0,1,0,0);
+}
 void vuelo_cuadro(float dt)
 {
     static Barco buena; static double t_buena;

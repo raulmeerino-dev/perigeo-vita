@@ -231,7 +231,7 @@ static void leer_entrada(float dt, int olvida)
 }
 
 /* --- sonido --- */
-static int audio_fin;
+static int audio_fin, dormido;
 static int hilo_audio(SceSize a, void *b)
 {
     (void)a; (void)b;
@@ -239,6 +239,11 @@ static int hilo_audio(SceSize a, void *b)
     static int16_t buf[2][N * 2] __attribute__((aligned(64)));
     int p = -1, i = 0;
     while (!__atomic_load_n(&audio_fin, __ATOMIC_ACQUIRE)) {
+        if (__atomic_load_n(&dormido, __ATOMIC_ACQUIRE)) {
+            if (p>=0) { sceAudioOutReleasePort(p); p=-1; }
+            sceKernelDelayThread(100000);
+            continue;
+        }
         if (p < 0 && (p = sceAudioOutOpenPort(SCE_AUDIO_OUT_PORT_TYPE_MAIN, N, 48000, SCE_AUDIO_OUT_MODE_STEREO)) < 0) { sceKernelDelayThread(500000); continue; }
         audio_mezcla(buf[i], N);
         if (sceAudioOutOutput(p, buf[i]) < 0) { sceAudioOutReleasePort(p); p = -1; }
@@ -253,14 +258,19 @@ static void relojes(void)
     scePowerSetArmClockFrequency(444); scePowerSetBusClockFrequency(222);
     scePowerSetGpuClockFrequency(222); scePowerSetGpuXbarClockFrequency(166);
 }
-/* En vuelo la pantalla no se apaga sola, salvo tras diez minutos sin tocar nada. */
-static void vigilia(float dt)
+/* El temporizador de reposo pertenece al sistema. La notificación se atiende
+   en el hilo del juego, entre cuadros, sin tocar GPU ni disco en el callback. */
+static int despertar;
+static int energia(int id, int n, int flags, void *datos)
 {
-    static float quieto, tic;
-    int algo = en.pul || en.toque || en.lx != 0 || en.ly != 0 || en.rx != 0 || en.ry != 0;
-    quieto = algo ? 0 : fminf(quieto + dt, 1e4f);
-    if ((tic += dt) < 5) return;
-    tic = 0; if (en_vuelo && quieto < 600) sceKernelPowerTick(SCE_KERNEL_POWER_TICK_DEFAULT);
+    (void)id; (void)n; (void)datos;
+    if (flags & (SCE_POWER_CB_SYSTEM_SUSPEND | SCE_POWER_CB_APP_SUSPEND))
+        __atomic_store_n(&dormido,1,__ATOMIC_RELEASE);
+    if (flags & (SCE_POWER_CB_SYSTEM_RESUME | SCE_POWER_CB_APP_RESUME | SCE_POWER_CB_AFTER_SYSTEM_RESUME)) {
+        __atomic_store_n(&dormido,0,__ATOMIC_RELEASE);
+        despertar=1;
+    }
+    return 0;
 }
 
 int main(void)
@@ -275,13 +285,21 @@ int main(void)
     programas_iniciar(); juego_iniciar();
     SceUID h = sceKernelCreateThread("audio", hilo_audio, 0x40, 0x10000, 0, SCE_KERNEL_CPU_MASK_USER_1, NULL);
     if (h >= 0) sceKernelStartThread(h, 0, NULL);
+    SceUID cb=sceKernelCreateCallback("Reposo",0,energia,NULL);
+    int registrado=cb>=0 && scePowerRegisterCallback(cb)>=0;
     SceUInt64 antes = sceKernelGetProcessTimeWide(); int primero = 1;
     while (!juego_salir) {
-        SceUInt64 ahora = sceKernelGetProcessTimeWide(); int parada = primero || ahora - antes > 1500000;
+        if (registrado) sceKernelCheckCallback();
+        if (__atomic_load_n(&dormido,__ATOMIC_ACQUIRE)) {
+            sceKernelDelayThreadCB(100000);
+            continue;
+        }
+        SceUInt64 ahora = sceKernelGetProcessTimeWide(); int parada = primero || despertar || ahora - antes > 1500000;
         float dt = parada ? 1 / 60.f : clampf((float)(ahora - antes) / 1e6f, 0.001f, 0.05f);
-        antes = ahora; primero = 0;
+        if (parada && !primero && en_vuelo) vuelo_suspendido();
+        antes = ahora; primero = despertar = 0;
         if (parada) relojes();
-        leer_entrada(dt, parada); vigilia(dt);
+        leer_entrada(dt, parada);
         cuadro_empieza();
         plat_estado(0, 0, 0);
         vita2d_clear_screen();
@@ -289,6 +307,8 @@ int main(void)
         plat_estado(0, 0, 0);
         cuadro_acaba();
     }
+    if (registrado) scePowerUnregisterCallback(cb);
+    if (cb>=0) sceKernelDeleteCallback(cb);
     __atomic_store_n(&audio_fin, 1, __ATOMIC_RELEASE);
     if (h >= 0) { sceKernelWaitThreadEnd(h, NULL, NULL); sceKernelDeleteThread(h); }
     vita2d_wait_rendering_done(); sceGxmDisplayQueueFinish();
