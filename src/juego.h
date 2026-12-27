@@ -50,5 +50,6 @@ void pilotar_flota(int i);           /* saca pa.flota[i] a act y entra en vuelo 
 void flota_avanza(double t0, double dt); /* propaga las naves de la flota */
 void vuelo_cuadro(float dt);
 void vuelo_suspendido(void);
+int vuelo_ruta(void);
 int vuelo_rapido(void);
 #endif

@@ -1,4 +1,5 @@
 #include "nexo.h"
+#include "ruta.h"
 #include "operaciones.h"
 #include "exterior.h"
 /* La pantalla de vuelo: pilotaje, tiempo, instrumentos, mapa y final de cada misión. */
@@ -116,6 +117,8 @@ static struct {
 } hud;
 static Barco sin_editar;
 static int guia;
+static RutaNix ruta;
+int vuelo_ruta(void) { return ruta.fase; }
 enum { NATRAS=8 };
 static Instante puntos[NATRAS], salto;
 static int cabeza, cuantos, rapido_ok;
@@ -143,7 +146,7 @@ static void recordar(const char *que)
 
 static void entra(void)
 {
-    guia=0; nexo_entrar(); eva_fin(); op_reinicia(); memset(&hud,0,sizeof hud); hud.detalle=pref.detalle;
+    guia=0; ruta=(RutaNix){0}; nexo_entrar(); eva_fin(); op_reinicia(); memset(&hud,0,sizeof hud); hud.detalle=pref.detalle;
     nivel = menu = msel = mapa = edita = listado = nodo_ej = pide = orbital = soltado = 0; meta = 0; sucio = primero = suelta_x = 1; causa[0] = 0; altmax = vmax = 0;
     t_etapa = t_pide = t_perdida = t_contrato = t_consejo = t_alarma = t_rep = 0; t_cad = 9; t_r = t_l = -9; t_modo = 9; consejo = -1;
     vista.giro = -2.2f; vista.alza = .12f; zoomf = 1; tamano = nave_alto(&act.v) + nave_ancho(&act.v) * .5f;
@@ -990,7 +993,7 @@ static void circularizar(Barco *b)
 
 /* Piloto opcional. Solo actúa sobre SAS, patas y potencia de la etapa
    encendida. La nave sigue sujeta al mismo modelo físico y de consumo. */
-enum { G_NODO=1, G_FRENO, G_SUELO };
+enum { G_NODO=1, G_FRENO, G_SUELO, G_VIAJE };
 static double freno;
 static int destino_guia;
 static const char *orden;
@@ -1006,7 +1009,8 @@ static int motor_regulable(void)
 }
 static void manual(const char *mensaje)
 {
-    if (guia==G_NODO && nodo_ej && mensaje) nodo_quita();
+    if (ruta.fase || (guia==G_NODO && nodo_ej && mensaje)) nodo_quita();
+    ruta=(RutaNix){0};
     guia=0; meta=nivel=0; act.gas=0;
     act.sas=SAS_FIJO; act.qsas=act.q;
     if (mensaje) aviso(TURQ_,"%s",mensaje);
@@ -1016,6 +1020,31 @@ static int encuentra(const Tramo *s,int n)
     for (int i=1;i<n;i++) if (s[i-1].fin==FIN_ENCUENTRO) return i;
     return 0;
 }
+static void tramo_nix(void)
+{
+    nivel=0; meta=0; act.gas=0;
+    const char *error=ruta_paso(&ruta,&act,pa.t);
+    if (error) { manual(error); return; }
+    orden=ruta.nombre;
+    if (ruta.fase==R_TRANSITO) {
+        guia=G_VIAJE; act.sas=SAS_FIJO; act.qsas=act.q;
+        return;
+    }
+    if (ruta.fase==R_FINAL) {
+        guia=G_SUELO; if (lleva(F_PATA)) act.patas=1;
+        return;
+    }
+    V3 r,v;
+    kepler(cuerpos[act.cuerpo].mu,act.r,act.vel,ruta.cuando-pa.t,&r,&v);
+    V3 p=norm(v), n=norm(cross(r,v)), d=ruta.impulso;
+    net=etapas(&act.v,9.80665,et,LEN(et));
+    if (!net || len(d)>et[0].dv || ruta.cuando-pa.t<t_quemado(len(d))*.5+3) {
+        manual("Nix · Falta tiempo o combustible"); return;
+    }
+    act.nodo=1; act.nodo_t=ruta.cuando; act.nodo_inic=nodo_ej=0;
+    act.nodo_dv=v3(dot(d,p),dot(d,n),dot(d,cross(p,n)));
+    recalcula(); destino_guia=act.cuerpo; guia=G_NODO; act.sas=SAS_NODO;
+}
 static void menu_guia(void)
 {
     if (en.nue&(B_CIRC|B_START)) { menu=M_PAUSA; msel=0; return; }
@@ -1023,30 +1052,41 @@ static void menu_guia(void)
     int k=encuentra(tr,nt);
     const Tramo *s=tr+k;
     const Orbita *o=&s->o;
-    int listo=act.estado==S_VUELO && grabable() && !act.enlace && viva() && motor_regulable();
+    int listo=!guia && act.estado==S_VUELO && grabable() && !act.enlace && viva() && motor_regulable();
     int pe=k || (nt && o->e>=1);
     double t=nt?s->t0+(pe?o->tpe:t_ap(o)):0;
     double h=nt?(pe?o->pe:o->ap)-cuerpos[s->cuerpo].radio:0;
     int seguro=nt && isfinite(t) && t>pa.t+3 && t<s->t1+1 && h>techo(s->cuerpo);
     int cerca=act.estado==S_VUELO && alt_mar()<12000 && act.cuerpo!=LUMBRE && act.cuerpo!=VENDAVAL;
-    const char *n[]={"Ejecutar maniobra","Entrar en órbita","Frenar 50 m/s","Aterrizar","Control manual"};
+    double coste=ruta_presupuesto(&act);
+    const char *bloqueo=guia?"Orden en marcha":!coste?"Órbita baja de Talos":act.nodo?"Borra el nodo":
+        !listo?"Activa motor líquido":act.gas || act.empuje?"Corta potencia":
+        !tripulada(&act) && !lleva(F_SOLAR) && act.energia<550?"Faltan paneles":
+        empuje_disponible(&act)<5*nave_masa(&act.v,NULL,NULL,NULL)?"Empuje insuficiente":
+        !net || et[0].dv<coste?"Falta combustible":NULL;
+    char margen[72];
+    snprintf(margen,sizeof margen,"~%.0f / %.0f m/s",coste,net?et[0].dv:0);
+    const char *n[]={"Ejecutar maniobra","Entrar en órbita","Frenar 50 m/s","Aterrizar","Control manual","Llévame a Nix"};
     int ok[]={listo && act.nodo && len(act.nodo_dv)>.2 && nodo_ini()>pa.t-1,
-        listo && seguro && !act.nodo,listo && !act.nodo,listo && cerca && !act.nodo,1};
+        listo && seguro && !act.nodo,listo && !act.nodo,listo && cerca && !act.nodo,1,!bloqueo};
     char astro[72];
     snprintf(astro,sizeof astro,"%s   ·   %s",cuerpos[nt?s->cuerpo:act.cuerpo].nombre,pe?"en Pe":"en Ap");
     const char *v[]={act.nodo?"Orientar y encender":"Crea un nodo en el mapa",
         act.nodo?"Borra o ejecuta el nodo":seguro?astro:"Sin paso seguro",
         referencia_orbital(&act)?"Velocidad orbital":"Respecto al suelo",cerca?"Descenso final":"Por debajo de 12 km",
-        guia?"Cancelar orden":"Volver al vuelo"};
-    int x=caja("Piloto automático",n,v,ok,5,0);
-    vidrio(200,406,560,54);
-    texto(T_PEQ,480,412,listo?TURQ_:ORO_,CEN,"%s",listo?"Usa combustible de la etapa activa. No separa piezas.":"En vuelo, activa un motor líquido con combustible.");
-    texto(T_PEQ,480,433,CREMA_,CEN,"{O} Cancela la orden en vuelo. Comprueba el margen de frenado.");
+        guia?"Cancelar orden":"Volver al vuelo",bloqueo?bloqueo:margen};
+    int x=caja("Piloto automático",n,v,ok,6,0);
+    vidrio(200,416,560,54);
+    texto(T_PEQ,480,422,listo?TURQ_:ORO_,CEN,"%s",msel==5?"Talos a Nix   ·   Salida, captura y alunizaje en una etapa":listo?"Usa combustible de la etapa activa. No separa piezas.":"En vuelo, activa un motor líquido con combustible.");
+    texto(T_PEQ,480,443,CREMA_,CEN,"{O} Cancela la orden en vuelo. Comprueba el margen de frenado.");
     if (!x) return;
     if (!ok[msel]) { sonido(SO_NO); return; }
     if (msel==4) { if (guia) manual("Control manual"); menu=M_NO; return; }
     recordar("Antes de orden");
-    if (msel<=1) {
+    if (msel==5) {
+        if (lleva(F_SOLAR)) act.solares=1;
+        tramo_nix();
+    } else if (msel<=1) {
         if (msel==1) {
             act.nodo=1; act.nodo_t=t; act.nodo_inic=0;
             act.nodo_dv=v3(0,0,0); circularizar(&act);
@@ -1079,6 +1119,14 @@ static void guiar(float dt)
     if (!(a>.001)) { manual("Sin empuje"); return; }
     V3 eje=eje_nave();
     act.gas=0;
+    if (guia==G_VIAJE) {
+        if (act.empuje>0) return;
+        if (ruta.fase==R_TRANSITO && act.cuerpo==BRISA && pa.t<ruta.cuando-.1) {
+            meta=ruta.cuando; meta_que="esfera de Nix"; return;
+        }
+        tramo_nix();
+        return;
+    }
     if (guia==G_NODO) {
         if (!act.nodo) { manual(NULL); return; }
         act.sas=SAS_NODO;
@@ -1380,7 +1428,10 @@ void vuelo_cuadro(float dt)
         double previo=pa.t, empuje=guia==G_FRENO?act.gas*empuje_disponible(&act)/nave_masa(&act.v,NULL,NULL,NULL):0;
         if (!edita) avanza(dt, e);
         if (guia==G_FRENO) freno-=empuje*(pa.t-previo);
-        if (guia && (act.estado!=S_VUELO || (guia==G_NODO && !act.nodo))) manual(NULL);
+        if (ruta.fase && act.estado==S_POSADA) manual("Nix · Contacto confirmado");
+        else if (ruta.fase && guia==G_NODO && !act.nodo && act.estado==S_VUELO) {
+            guia=G_VIAJE; nivel=0; meta=0;
+        } else if (guia && (act.estado!=S_VUELO || (guia==G_NODO && !act.nodo))) manual(NULL);
         if (nexo_paso(pa.t-previo)) { nivel=0; sucio=1; guarda_vuelo(); }
         if (nexo_automatico() && t_tray>.25f) sucio=1;
         if (eva_activa() && eva_paso(pa.t-previo)) {
@@ -1446,7 +1497,10 @@ void vuelo_cuadro(float dt)
         avisos_dib(guia?132:74); primero = 0;
     }
     if (guia && menu==M_NO) {
-        vidrio(302,84,356,42);
+        if (ruta.fase) {
+            vidrio(302,84,356,66);
+            texto(T_PEQ,480,120,CREMA_,CEN,"NIX   ·   %d/9      Etapa   %.0f m/s",ruta.fase,net?et[0].dv:0);
+        } else vidrio(302,84,356,42);
         texto(T_NOR,480,91,TURQ_,CEN,"%s    {O} Cancelar",orden);
     }
     if (menu==M_GUIA) menu_guia();
