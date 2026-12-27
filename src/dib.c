@@ -54,8 +54,11 @@ int proyecta(const Cam *c, V3 r, float *x, float *y) { double z = -dot(r, c->at)
 
 void modelo_dib(int i, const M4 *w, const Cam *c, const Luz *l)
 {
-    if (i < 0) return;
-    const Modelo *m = &modelos[i]; const float *W = w->m;
+    if (i >= 0) malla_dib(&modelos[i], w, c, l);
+}
+void malla_dib(const Modelo *m, const M4 *w, const Cam *c, const Luz *l)
+{
+    const float *W = w->m;
     float cx = W[12], cy = W[13], cz = W[14], r = m->radio + m->alto + 1, z = -(cx * c->at.x + cy * c->at.y + cz * c->at.z), esc = sqrtf(W[0] * W[0] + W[1] * W[1] + W[2] * W[2]); r *= esc;
     if (z < -r) return;
     if (z > r) { float x = cx * c->d.x + cy * c->d.y + cz * c->d.z, y = cx * c->ar.x + cy * c->ar.y + cz * c->ar.z; if (fabsf(x) - r * 1.3f > z * ANCHO / 2 / c->f || fabsf(y) - r * 1.2f > z * ALTO / 2 / c->f || r * c->f / z < 1.0f) return; }
