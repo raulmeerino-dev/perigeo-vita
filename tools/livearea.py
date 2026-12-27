@@ -7,7 +7,8 @@ from PIL import Image, ImageDraw, ImageFont
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 TITULO = ("SPACE", "EMPEROR"); D = "build/arte"; C = "sce_sys/livearea/contents"
 CREMA, CORAL = (244, 235, 224), (242, 107, 78)
-os.makedirs(D, exist_ok=True); os.makedirs(C, exist_ok=True)
+os.makedirs(D, exist_ok=True); os.makedirs(C, exist_ok=True); os.makedirs("build/data", exist_ok=True)
+subprocess.run([sys.executable, "tools/convertir_modelos.py", "build/data/modelos.pak"], check=True, stdout=subprocess.DEVNULL)
 fuentes = [f for f in sorted(glob.glob("src/*.c")) if "plat_vita" not in f]
 subprocess.run(["gcc", "-DHOST_ESCALA=4", "-O2", "-Ithird_party", "-Isrc", "-o", D + "/arte", "host/arte.c", "host/plat_host.c", "host/provisional.c", *fuentes, "-lm"], check=True)
 subprocess.run([D + "/arte", D], check=True)
