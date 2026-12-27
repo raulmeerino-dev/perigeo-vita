@@ -6,7 +6,7 @@ la experiencia buscada. Las funciones todavía requieren integración en el jueg
 
 ## Un mundo con dos programas espaciales
 
-Los pilotos de la Liga del Viento y del Pacto del Eclipse son aves alienígenas.
+Los pilotos de la Liga del Viento y del Pacto del Eclipse son felinos alienígenas.
 Comparten Talos y compiten por llegar a Nix. Mientras la Liga prepara su primer
 vuelo, el Pacto ya anuncia una sonda polar. El jugador puede seguir su propio
 calendario. Perder una primicia cambia las noticias, los encargos y el presupuesto,

@@ -14,6 +14,7 @@ void escena_hangar(const Nave *v, float giro, float alza, float dist, float altu
 void escena_planeta(int c, double t, float giro, float dist, float px); /* fondo de menús */
 void nave_dib(const Nave *v, V3 p, Q q, const Cam *c, Luz l, float gas, int patas, int solares, float semi, float aire, int resalta);
 void pieza_dib(int p, float x, float y, float tam, float giro);  /* miniatura 3D */
+void piloto_dib(int id, float x, float y, float tam, float giro); /* id de Barco.piloto, desde 1 */
 void nave_mini(const Nave *v, float x, float y, float w, float h, float giro);
 typedef struct { int foco; float giro, alza; double dist; } VistaMapa; /* foco: cuerpo, o -1 la nave */
 void escena_mapa(const Barco *b, double t, VistaMapa *m, const Tramo *tr, int nt, const Tramo *tn, int nn);

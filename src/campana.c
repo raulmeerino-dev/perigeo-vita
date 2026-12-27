@@ -3,7 +3,7 @@
 #define VERSION 2   /* súbela si cambia el orden de piezas, cuerpos, técnicas o experimentos */
 #define FIRMA (0x50524730u + (VERSION << 24) + (u32)sizeof(Partida))
 #define AYUDA 2500  /* nadie se queda sin poder lanzar la nave más sencilla, de unos 1500 */
-Partida pa; Informe informe; static int estreno;
+Partida pa; Informe informe; static int embarcados; /* se ha lanzado algo desde el último repaso de la caja */
 const Tec tecs[NTEC] = {
  {"Primeros vuelos", "Con esto empieza todo.", 0, {-1, -1}, 0, 2},
  {"Motor líquido", "Se enciende, se regula y se apaga.", 5, {0, -1}, 1, 1},
@@ -43,25 +43,43 @@ static const struct { u8 tipo, cuerpo; float a, b; int pago, cien, rep, req; } h
  {CT_PASAR, LUMBRE, 0, 0, 30000, 24, 6, 7}, {CT_PASAR, COBALTO, 0, 0, 60000, 40, 12, 12}, {CT_POSAR, COBALTO, 0, 0, 110000, 60, 18, 13},
  {CT_PASAR, CENIZA, 0, 0, 80000, 45, 14, 12}, {CT_PASAR, VENDAVAL, 0, 0, 120000, 70, 18, 13}, {CT_VOLVER, COBALTO, 0, 0, 200000, 100, 30, 14},
 };
-static const char *nombres[] = {"Pipa", "Bruno", "Alcotán", "Trini", "Zorzal", "Nuka", "Chova", "Lino", "Oropel", "Mirto", "Garbo", "Tilda", "Vencejo", "Corvo", "Jara", "Pinzón", "Lavanda", "Curro", "Abubi", "Greta"};
+static const char *nombres[] = {"Kiro", "Nara", "Rin", "Zuri", "Miko", "Nuka", "Yuna", "Lino", "Oryn", "Mirto", "Garbo", "Tilda", "Vega", "Roko", "Jara", "Taro", "Sena", "Kumo", "Aki", "Neko"};
+enum { INICIALES = 2 };
 
 int pieza_libre(int p) { return pa.libre || pa.tec[piezas[p].tec]; }
 int tec_disponible(int t) { if (pa.tec[t]) return 2; for (int i = 0; i < 2; i++) if (tecs[t].req[i] >= 0 && !pa.tec[tecs[t].req[i]]) return 0; return 1; }
 int investigar(int t) { if (tec_disponible(t) != 1 || pa.ciencia + 1e-3f < tecs[t].coste) return 0; pa.ciencia -= tecs[t].coste; pa.tec[t] = 1; return 1; }
 int pilotos_libres(void) { int n = 0; for (int i = 0; i < NPILOTOS; i++) n += pa.pil[i].estado == 1; return n; }
+static void alta(int i, const char *nombre)
+{
+    Piloto *p = &pa.pil[i];
+    memset(p, 0, sizeof *p);
+    snprintf(p->nombre, sizeof p->nombre, "%s", nombre);
+    p->estado = 1;
+}
 static void contratar_uno(void)
 {
-    for (int i = 0; i < NPILOTOS; i++) if (pa.pil[i].estado == 0 || pa.pil[i].estado == 3) {
-        const char *n = NULL; for (int k = 0; k < 60 && !n; k++) { n = nombres[azar(&pa.azar) % LEN(nombres)]; for (int j = 0; j < NPILOTOS; j++) if (pa.pil[j].estado && !strcmp(pa.pil[j].nombre, n)) { n = NULL; break; } }
-        if (!n) return;
-        memset(&pa.pil[i], 0, sizeof(Piloto)); snprintf(pa.pil[i].nombre, sizeof pa.pil[i].nombre, "%s", n); pa.pil[i].estado = 1; return;
+    /* Conservar el historial de bajas mientras queden plazas sin usar. */
+    int i = -1;
+    for (int j = 0; j < NPILOTOS; j++) {
+        if (!pa.pil[j].estado) { i = j; break; }
+        if (i < 0 && pa.pil[j].estado == 3) i = j;
+    }
+    if (i < 0) return;
+    int candidatos = LEN(nombres) - INICIALES, inicio = azar(&pa.azar) % candidatos;
+    for (int k = 0; k < candidatos; k++) {
+        const char *n = nombres[INICIALES + (inicio + k) % candidatos];
+        int j = 0;
+        while (j < NPILOTOS && (!pa.pil[j].estado || strcmp(pa.pil[j].nombre, n))) j++;
+        if (j == NPILOTOS) { alta(i, n); return; }
     }
 }
 int embarcar(Barco *b)
 {
-    int k = 0; memset(b->piloto, 0, 4);
-    int hacen = b->tripu < 4 ? b->tripu : 4; while (pilotos_libres() < hacen) { int a = pilotos_libres(); contratar_uno(); if (pilotos_libres() == a) return 0; }
-    for (int i = 0; i < NPILOTOS && k < b->tripu && k < 4; i++) if (pa.pil[i].estado == 1) { pa.pil[i].estado = 2; b->piloto[k++] = i + 1; }
+    int k = 0, plazas = b->tripu < LEN(b->piloto) ? b->tripu : LEN(b->piloto);
+    memset(b->piloto, 0, sizeof b->piloto); embarcados = 1;
+    while (pilotos_libres() < plazas) { int a = pilotos_libres(); contratar_uno(); if (pilotos_libres() == a) return 0; }
+    for (int i = 0; i < NPILOTOS && k < plazas; i++) if (pa.pil[i].estado == 1) { pa.pil[i].estado = 2; b->piloto[k++] = i + 1; }
     return 1;
 }
 static void pon(Plano *p, int z, int l0, int n0, int l1, int n1) { int i = p->n++; p->h[i].p = z; p->h[i].lat[0] = n0 ? l0 + 1 : 0; p->h[i].nlat[0] = n0; p->h[i].lat[1] = n1 ? l1 + 1 : 0; p->h[i].nlat[1] = n1; }
@@ -79,12 +97,12 @@ void partida_nueva(int libre)
 {
     memset(&pa, 0, sizeof pa); pa.firma = FIRMA; pa.libre = libre; pa.azar = 0x9e3779b9u ^ (u32)rand(); if (!pa.azar) pa.azar = 1; pa.tec[0] = 1; pa.fondos = 22000; pa.volumen = 0.8f; pa.t = 0;
     if (libre) { memset(pa.tec, 1, sizeof pa.tec); pa.fondos = 9999999; }
-    for (int i = 0; i < 4; i++) contratar_uno();
-    planos_base(); contratos_reponer(); estreno = 1;
+    for (int i = 0; i < INICIALES; i++) alta(i, nombres[i]);
+    planos_base(); contratos_reponer(); embarcados = 0;
 }
-/* --- guardado: la Partida tal cual y detrás su suma de control. Todo lo que sirva de índice se comprueba al leer. --- */
+/* --- guardado: la Partida tal cual y detrás su suma de control. Todo lo que sirva de índice se comprueba al escribir y al leer. --- */
 typedef struct { Partida p; u32 crc, no; } Fichero;
-static const char *archivo(int libre, int copia) { static const char *n[2][2] = {{"campana.sav", "campana.bak"}, {"libre.sav", "libre.bak"}}; return n[!!libre][copia]; }
+static const char *archivo(int libre) { return libre ? "libre.sav" : "campana.sav"; }
 static u32 suma(const void *d, int n) { const u8 *p = d; u32 c = ~0u; while (n--) { c ^= *p++; for (int k = 0; k < 8; k++) c = c >> 1 ^ (0xedb88320u & (0u - (c & 1))); } return ~c; }
 static int hueco_ok(int p, const u8 *l, u8 *n)
 {
@@ -94,7 +112,7 @@ static int hueco_ok(int p, const u8 *l, u8 *n)
 }
 static int plano_ok(Plano *p) { p->nombre[sizeof p->nombre - 1] = 0; if (p->n < 0 || p->n > MAXP) return 0; for (int i = 0; i < p->n; i++) if (!hueco_ok(p->h[i].p, p->h[i].lat, p->h[i].nlat)) return 0; return 1; }
 static int finito(V3 a) { return isfinite(a.x) && isfinite(a.y) && isfinite(a.z); }
-static int giro_ok(Q *q) { double l = q->w * q->w + q->x * q->x + q->y * q->y + q->z * q->z; if (!(l > 0.25 && l < 4)) return 0; *q = qnorm(*q); return 1; }
+static int giro_ok(Q *q) { double l = q->w * q->w + q->x * q->x + q->y * q->y + q->z * q->z; if (!(l > 0.25 && l < 4)) return 0; if (fabs(l - 1) > 1e-6) *q = qnorm(*q); return 1; }
 static float en_rango(float x, float a, float b) { return x >= a && x <= b ? x : x > b ? b : a; } /* NaN va al mínimo */
 static int barco_ok(Barco *b)
 {
@@ -109,14 +127,17 @@ static int barco_ok(Barco *b)
     if (b->sas < 0 || b->sas >= NSAS) b->sas = SAS_FIJO;
     if (!giro_ok(&b->qsas)) b->qsas = b->q;
     if (!isfinite(b->nodo_t) || !finito(b->nodo_dv) || !finito(b->nodo_resto)) { b->nodo = b->nodo_inic = 0; b->nodo_t = 0; b->nodo_dv = b->nodo_resto = v3(0, 0, 0); }
-    b->gas = en_rango(b->gas, 0, 1); b->energia = en_rango(b->energia, 0, 1e6f); b->semi = en_rango(b->semi, 0, 1); b->g = b->qdin = b->mach = b->empuje = b->alerta = 0; b->usada = 1; return 1;
+    b->gas = en_rango(b->gas, 0, 1); b->energia = en_rango(b->energia, 0, 1e6f); b->semi = en_rango(b->semi, 0, 1); 
+    if (!isfinite(b->g + b->qdin + b->mach + b->empuje + b->alerta)) b->g = b->qdin = b->mach = b->empuje = b->alerta = 0;
+    b->usada = 1; return 1;
 }
 /* 0 si no tiene arreglo. Una nave o un plano suelto en mal estado se retira sin perder la partida. */
 static int repara(Partida *q)
 {
-    if (!isfinite(q->t) || q->t < 0 || !isfinite(q->fondos) || !isfinite(q->ciencia) || q->ciencia < 0 || q->nplanos < 0 || q->nplanos > NPLANOS) return 0;
+    if (!isfinite(q->t) || q->t < 0 || !isfinite(q->fondos) || !isfinite(q->ciencia) || q->nplanos < 0 || q->nplanos > NPLANOS) return 0;
     q->libre = !!q->libre; q->volumen = en_rango(q->volumen, 0, 1); if (!q->azar) q->azar = 1;
     if (q->fama < 0) q->fama = 0;
+    if (q->ciencia < 0) q->ciencia = 0;
     for (int i = 0; i < NTEC; i++) q->tec[i] = !!q->tec[i];
     q->tec[0] = 1; for (int i = 0; i < LEN(q->hechos); i++) q->hechos[i] = !!q->hechos[i];
     for (int i = 0; i < NCON; i++) { Contrato *c = &q->con[i]; if (c->activo && (c->tipo > CT_REGRESAR || c->cuerpo >= NCUERPOS || c->hito > LEN(hitos) || !isfinite(c->a) || !isfinite(c->b) || (c->tipo == CT_CIENCIA && !(c->a >= 0 && c->a < NSIT)))) memset(c, 0, sizeof *c); }
@@ -134,22 +155,19 @@ static int en_apuros(void); static const char *ayuda_texto(void);
 int partida_guardar(void)
 {
     if (pa.firma != FIRMA) return 0;
-    if (!en_vuelo && en_apuros()) aviso(ORO_, "%s", ayuda_texto());
+    if (!en_vuelo && embarcados) { embarcados = 0; if (en_apuros()) aviso(ORO_, "%s", ayuda_texto()); }
     Fichero *f = malloc(sizeof *f); if (!f) return 0;
-    f->p = pa; f->crc = suma(&f->p, sizeof f->p); f->no = ~f->crc; int ok = plat_guardar(archivo(pa.libre, 0), f, sizeof *f);
-    if (ok && estreno) { plat_guardar(archivo(pa.libre, 1), f, sizeof *f); estreno = 0; } /* que la copia no sea de la partida anterior */
-    free(f); return ok;
+    f->p = pa; int ok = repara(&f->p); f->crc = suma(&f->p, sizeof f->p); f->no = ~f->crc; ok = ok && plat_guardar(archivo(pa.libre), f, sizeof *f); free(f); return ok;
 }
-static int leer(int libre, int copia, Fichero *f) { return plat_cargar(archivo(libre, copia), f, sizeof *f) == (int)sizeof *f && f->p.firma == FIRMA && f->no == ~f->crc && f->crc == suma(&f->p, sizeof f->p) && !!f->p.libre == !!libre; }
-static int leer_buena(int libre, Fichero *f) { for (int c = 0; c < 2; c++) if (leer(libre, c, f) && repara(&f->p)) return 1 + c; return 0; }
-int partida_hay(int libre) { for (int c = 0; c < 2; c++) { u32 f = 0; if (plat_cargar(archivo(libre, c), &f, 4) == 4 && f == FIRMA) return 1; } return 0; }
-int partida_leer(int libre, Partida *q) { Fichero *f = malloc(sizeof *f); int ok = f && leer_buena(libre, f); if (ok) *q = f->p; free(f); return ok; }
-int partida_cargar(int libre)
+/* La suma puede faltar (fichero cortado justo ahí), pero si está tiene que cuadrar. */
+static Fichero *leer(int libre)
 {
-    Fichero *f = malloc(sizeof *f); int de = f ? leer_buena(libre, f) : 0;
-    if (de) { pa = f->p; estreno = 0; f->crc = suma(&f->p, sizeof f->p); f->no = ~f->crc; plat_guardar(archivo(libre, de == 1), f, sizeof *f); } /* la buena se copia a la otra */
-    free(f); return de > 0;
+    Fichero *f = malloc(sizeof *f); if (!f) return NULL;
+    int n = plat_cargar(archivo(libre), f, sizeof *f); if ((n == (int)sizeof *f && f->no == ~f->crc && f->crc == suma(&f->p, sizeof f->p)) || n == (int)sizeof f->p) if (f->p.firma == FIRMA && repara(&f->p)) { f->p.libre = !!libre; return f; }
+    free(f); return NULL;
 }
+int partida_hay(int libre) { Fichero *f = leer(libre); int ok = f != NULL; free(f); return ok; }
+int partida_cargar(int libre) { Fichero *f = leer(libre); if (!f) return 0; pa = f->p; embarcados = 0; free(f); return 1; }
 
 /* --- ciencia --- */
 int situacion(const Barco *b)
@@ -318,6 +336,6 @@ void perder(Barco *b)
     for (int i = 0; i < 4; i++) if (b->piloto[i]) { Piloto *p = &pa.pil[b->piloto[i] - 1]; p->estado = 3; pa.fama = pa.fama > 2 ? pa.fama - 2 : 0; anota("%s no volverá a volar", p->nombre); }
     if (b->nexp) anota("Con la nave se pierde%s %d experimento%s", b->nexp > 1 ? "n" : "", b->nexp, b->nexp > 1 ? "s" : "");
     socorro(); informe.fondos = pa.fondos - f0; informe.fama = pa.fama - r0; b->usada = 0;
-    while (pilotos_libres() < 3) { int a = pilotos_libres(); contratar_uno(); if (pilotos_libres() == a) break; }
+    while (pilotos_libres() < INICIALES) { int a = pilotos_libres(); contratar_uno(); if (pilotos_libres() == a) break; }
 }
 int barco_guardar_flota(const Barco *b) { for (int i = 0; i < NFLOTA; i++) if (!pa.flota[i].usada) { pa.flota[i] = *b; return i; } return -1; }

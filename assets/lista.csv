@@ -50,7 +50,8 @@ control,Centro de control,entorno,,,,2500,2,
 arbol_1,Árbol 1,entorno,,,,250,2,
 arbol_2,Árbol 2,entorno,,,,250,2,
 roca,Roca,entorno,,,,150,2,
-piloto,Piloto,entorno,,,,1200,2,pájaro con traje y casco; unos 0.8 m
+piloto,Piloto tricolor,entorno,,,,1200,2,gato blanco marrón y negro con uniforme verde oliva
 camara_lince,Cámara Lince,lateral,,,0.6,800,2,óptica dual de ciencia y reconocimiento
 interceptor_azor,Interceptor Azor,lateral,,,2.4,950,2,modelo de ficción con soporte lateral
 puesto_nimbo,Puesto Nimbo,entorno,,,,2600,2,estación rival de escucha con antena
+piloto_arena,Piloto arena,entorno,,,,1200,2,gato blanco y marrón claro con uniforme arena

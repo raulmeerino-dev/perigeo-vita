@@ -21,7 +21,8 @@ int textura_jpg(const char *nombre, int alfa, int repetir)
 static int uc(const char **s)
 {
     const u8 *p = (const u8 *)*s; int c = *p++;
-    if (c >= 0xf0) { p += 3; c = '?'; } else if (c >= 0xe0) { c = (c & 15) << 12 | (p[0] & 63) << 6 | (p[1] & 63); p += 2; } else if (c >= 0xc0) { c = (c & 31) << 6 | (p[0] & 63); p++; }
+    int k = c >= 0xf0 ? 3 : c >= 0xe0 ? 2 : c >= 0xc0 ? 1 : 0; if (k) c &= 63 >> k;
+    for (; k > 0; k--, p++) { if ((*p & 0xc0) != 0x80) { c = '?'; break; } c = c << 6 | (*p & 63); } /* un texto recortado puede partir una letra */
     *s = (const char *)p; return c;
 }
 static int hueco(int c) { return c < 256 ? c : c == 0x2013 ? 128 : c == 0x2026 ? 129 : c == 0x2192 ? 130 : c == 0x2190 ? 131 : 0; }
@@ -54,8 +55,11 @@ int proyecta(const Cam *c, V3 r, float *x, float *y) { double z = -dot(r, c->at)
 
 void modelo_dib(int i, const M4 *w, const Cam *c, const Luz *l)
 {
-    if (i < 0) return;
-    const Modelo *m = &modelos[i]; const float *W = w->m;
+    if (i >= 0) malla_dib(&modelos[i], w, c, l);
+}
+void malla_dib(const Modelo *m, const M4 *w, const Cam *c, const Luz *l)
+{
+    const float *W = w->m;
     float cx = W[12], cy = W[13], cz = W[14], r = m->radio + m->alto + 1, z = -(cx * c->at.x + cy * c->at.y + cz * c->at.z), esc = sqrtf(W[0] * W[0] + W[1] * W[1] + W[2] * W[2]); r *= esc;
     if (z < -r) return;
     if (z > r) { float x = cx * c->d.x + cy * c->d.y + cz * c->d.z, y = cx * c->ar.x + cy * c->ar.y + cz * c->ar.z; if (fabsf(x) - r * 1.3f > z * ANCHO / 2 / c->f || fabsf(y) - r * 1.2f > z * ALTO / 2 / c->f || r * c->f / z < 1.0f) return; }
