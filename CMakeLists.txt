@@ -8,7 +8,7 @@ endif()
 project(perigeo C)
 include("${VITASDK}/share/vita.cmake" REQUIRED)
 
-set(VITA_APP_NAME "PERIGEO")
+set(VITA_APP_NAME "Space Emperor")
 set(VITA_TITLEID "PRGO00001")
 set(VITA_VERSION "00.01")
 

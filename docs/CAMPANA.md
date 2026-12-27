@@ -1,4 +1,4 @@
-# Brisa bajo vigilancia
+# Talos bajo vigilancia
 
 Propuesta de campaña para contrastar con [el diseño base](DISENO.md). Los nombres
 de facciones y las cifras de equilibrio son provisionales. Este documento describe
@@ -7,7 +7,7 @@ la experiencia buscada. Las funciones todavía requieren integración en el jueg
 ## Un mundo con dos programas espaciales
 
 Los pilotos de la Liga del Viento y del Pacto del Eclipse son aves alienígenas.
-Comparten Brisa y compiten por llegar a Guija. Mientras la Liga prepara su primer
+Comparten Talos y compiten por llegar a Nix. Mientras la Liga prepara su primer
 vuelo, el Pacto ya anuncia una sonda polar. El jugador puede seguir su propio
 calendario. Perder una primicia cambia las noticias, los encargos y el presupuesto,
 pero la partida continúa.
@@ -20,7 +20,7 @@ Los satélites permanecen en sus órbitas al volver al hangar o cambiar de vehí
 
 ### Un mismo vuelo, varias decisiones
 
-1. Aceptas medir la alta atmósfera de Brisa y cartografiar una costa. Añades un
+1. Aceptas medir la alta atmósfera de Talos y cartografiar una costa. Añades un
    termómetro y una cámara Lince. La carga adicional cambia la masa y el alcance.
 2. Durante el ascenso registras temperatura y presión si llevas ambos instrumentos.
    En órbita, el campo de visión de Lince cruza una costa. La imagen revela un
@@ -28,7 +28,7 @@ Los satélites permanecen en sus órbitas al volver al hangar o cambiar de vehí
 3. Queda poca batería. Puedes enviar una versión comprimida o regresar con el
    registro completo. Si ya transmitiste una parte, al recuperar la cápsula
    cobras solo la diferencia. Una mala reentrada puede destruir el registro.
-4. Con el pago eliges entre otra etapa para Guija o un relé Mirlo. Si dejas una
+4. Con el pago eliges entre otra etapa para Nix o un relé Mirlo. Si dejas una
    sonda en órbita, su siguiente pasada puede detectar cambios en el puesto.
    Los dos contratos se cierran aunque ambos los resuelva el mismo vuelo.
 
@@ -69,7 +69,7 @@ permiten descubrir proyectos rivales antes de que aparezcan en las noticias.
 
 Los interceptores Azor son piezas de ficción para enfrentamientos con satélites
 y posiciones del rival. La pérdida de un puesto cambia la cobertura del mapa.
-Un evento sísmico extraordinario en Guija dejaría una anomalía persistente
+Un evento sísmico extraordinario en Nix dejaría una anomalía persistente
 que se puede estudiar con instrumentos desplegados con antelación.
 La licencia de ciencia ficción se limita al evento. El viaje, el consumo y
 la recuperación siguen las reglas físicas del resto de vehículos.

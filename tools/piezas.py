@@ -1,4 +1,4 @@
-"""Biblioteca original de PERIGEO. Blender 4.5 en segundo plano.
+"""Biblioteca original de Space Emperor. Blender 4.5 en segundo plano.
 blender -b --factory-startup --python-exit-code 1 -P tools/piezas.py [-- id ...]
 """
 import bpy

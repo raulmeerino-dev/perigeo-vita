@@ -57,10 +57,10 @@ int main(void)
     /* sin escudo, de órbita, no debe salir gratis */
     Plano g = {.nombre = "Cigüeña"}; pon(&g, P_PARA, 0, 0, 0, 0); pon(&g, P_GORRION, 0, 0, P_TERMO, 1); pon(&g, P_ESCS, 0, 0, 0, 0); pon(&g, P_SEPS, 0, 0, 0, 0); pon(&g, P_S3, P_PATA, 4, P_SOLAR, 2); pon(&g, P_CHISPA, 0, 0, 0, 0); pon(&g, P_SEPS, 0, 0, 0, 0); pon(&g, P_S3, 0, 0, 0, 0); pon(&g, P_CHISPA, 0, 0, 0, 0); pon(&g, P_SEPS, 0, 0, 0, 0); pon(&g, P_S3, 0, 0, 0, 0); pon(&g, P_S3, P_LTRU, 2, 0, 0); pon(&g, P_S2, P_ALETAM, 4, 0, 0); pon(&g, P_YUNQUE, 0, 0, 0, 0); info(&g);
     T = 9000; perdida = explo = rotura = 0; barco_en_rampa(&b, &g, T); ver(orbita_auto(&b, 72000), "Cigüeña llega a órbita", rotura);
-    /* descenso en Guija */
+    /* descenso en Nix */
     static Barco l; l = b; while (siguiente_accion(&l.v) == ACC_SEPARAR && l.v.n > 6) barco_etapa(&l, T); l.cuerpo = GUIJA; l.patas = 1; V3 n = norm(v3(0.3, 0.8, 0.1)); double hs = suelo(GUIJA, a_fijo(GUIJA, n, T)); l.r = mul(n, 1.4e5 + hs + 4000); l.vel = mad(v3(-cuerpos[GUIJA].giro * l.r.y, cuerpos[GUIJA].giro * l.r.x, 0), n, -20); l.estado = S_VUELO; l.sas = SAS_RETRO; l.v.h[l.v.n - 1].est |= E_ENC; l.gas = 0; V3 z = n, y = norm(cross(z, v3(0, 0, 1))); l.q = qbase(cross(y, z), y, z); l.w = v3(0, 0, 0); perdida = explo = 0; double i0 = T; 
     while (l.estado == S_VUELO && T - i0 < 600 && !perdida) { double al = barco_altura(&l, T), vv = -dot(barco_vsup(&l), norm(l.r)), m = nave_masa(&l.v, NULL, NULL, NULL), amax = empuje_disponible(&l) / m, q = al < 3 ? 1.5 : sqrt(2 * 0.55 * (amax - 1.5) * al) * 0.85 + 1; l.gas = al < 0.3 && vv < 2 ? 0 : clampd((vv - q) * 2 + 1.5 / amax, 0, 1); if (al < 15) l.sas = SAS_FIJO, apunta(&l, norm(l.r)); paso(&l, 1 / 240.0, v3(0, 0, 0)); }
-    ver(l.estado == S_POSADA && !explo, "se posa en Guija con patas", dot(qrot(l.q, v3(0, 0, 1)), norm(l.r)));
+    ver(l.estado == S_POSADA && !explo, "se posa en Nix con patas", dot(qrot(l.q, v3(0, 0, 1)), norm(l.r)));
     l.gas = 1; for (int i = 0; i < 600; i++) paso(&l, 1 / 60.0, v3(0, 0, 0)); ver(l.estado == S_VUELO && barco_altura(&l, T) > 100, "y vuelve a despegar (m)", barco_altura(&l, T));
     return mal ? 1 : 0;
 }
