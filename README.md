@@ -8,12 +8,12 @@ piezas, los pilotos (gatos alienígenas con casco), los textos, la música y el 
 
 El repositorio y la carpeta de partidas conservan el nombre antiguo, `perigeo`.
 
-## Versión 0.20
+## Versión 0.21
 
-El piloto automático ya viaja entre **Talos, Nix y Sira**. Puedes elegir una
-nave de la flota, un satélite o una órbita de llegada. En vuelo pulsa
-**START → △ → Viajes y encuentros**. Pulsa **□** para cambiar entre
-encuentros y órbitas cuando haya contactos disponibles.
+Elige **Sira → Suelo** para que el piloto viaje hasta la segunda luna
+de Talos y aterrice. Puedes salir a explorar, recoger datos, volver a
+despegar y traer la cápsula a casa. La campaña incluye dos nuevos hitos
+de exploración en Sira.
 
 ### Campaña
 
@@ -107,8 +107,8 @@ queda en pausa a velocidad normal. Usa el guardado rápido antes de cerrar el ju
    con su motor líquido activado y corta la potencia con dos toques de L.
 2. Guarda el vuelo con **START y □**. Si tienes una maniobra pendiente,
    ejecútala o bórrala en el mapa.
-3. Pulsa **START y △**, sube una fila desde la primera opción y elige
-   **Llévame a Nix** con X. También se puede tocar la última fila.
+3. Pulsa **START y △** y elige
+   **Llévame a Nix** con X o toca la fila.
    La primera cifra estima los m/s necesarios con margen y la segunda
    indica los disponibles en la etapa. Por ejemplo, la Golondrina de prueba
    tenía unos 2321 m/s disponibles al salir de Talos.
@@ -127,7 +127,7 @@ Mide el desnivel a 3 y 12 m y muestra la pendiente prevista. Puede quedar
 deriva o terreno irregular. Una carga rápida restaura la nave con el piloto
 automático desactivado. Guarda antes de salir.
 
-### Volver a Talos
+### Volver desde Nix a Talos
 
 1. Si quieres hacer la ida y la vuelta, elige **Cigüeña** en el hangar del
    modo libre. Despega y ponla en órbita baja de Talos. Separa las etapas
@@ -139,8 +139,7 @@ automático desactivado. Guarda antes de salir.
    **START y □**. Mantén el escudo con material y un paracaídas cerrado
    en la cápsula. La siguiente etapa debe soltar el módulo de servicio
    con un desacoplador central justo bajo el escudo.
-3. Pulsa **START y △**, sube una fila y confirma **Volver a Talos** con X.
-   También puedes tocar la última fila. El menú pide al menos 1120 m/s
+3. Pulsa **START y △** y confirma **Volver a Talos** con X o toca su fila. El menú pide al menos 1120 m/s
    en superficie o 440 m/s desde una órbita de Nix con Pe sobre 6,2 km.
    Son mínimos orientativos. El coste real depende de la órbita y la nave.
 4. Desde el suelo, el piloto despega y circulariza. Calcula la salida de Nix,
@@ -150,6 +149,37 @@ automático desactivado. Guarda antes de salir.
    lo permiten. **O cancela** la orden. El lugar de llegada depende del vuelo.
 5. Tras tocar tierra o agua pulsa **O** y confirma **Recuperar la nave** con X
    para recuperar a la tripulación y entregar los datos de los experimentos.
+
+### Sira, ida y vuelta
+
+1. Desde una órbita baja de Talos, deja el motor líquido activo a potencia
+   cero. La etapa lunar de **Cigüeña** sirve de referencia. Lleva paneles,
+   al menos tres patas que sobresalgan por debajo de la tobera y suficiente
+   combustible para el regreso. Para traer a tu piloto a casa lleva también
+   el escudo, el desacoplador central y el paracaídas de la cápsula.
+2. Pulsa **START → △ → Viajes y encuentros**. Si ves la lista de naves,
+   pulsa **□** o toca **Órbitas**. Elige **Sira → Suelo → Viajar y aterrizar**.
+   El mínimo indicado cubre la ida. Reserva combustible extra para despegar.
+   El piloto corrige el plano, entra en órbita a unos 40 km y comprueba la
+   etapa de nuevo antes de iniciar el descenso. Si falta margen, se detiene
+   en órbita. Con **O** puedes cancelar la orden.
+3. Si ya orbitas Sira o Nix con el periapsis por encima de 12 km, elige
+   **START → △ → Bajar a superficie**. El piloto busca entre 37 puntos
+   cercanos y compensa la deriva. Con las patas desplegadas y batería,
+   las luces de trabajo iluminan el suelo en la oscuridad. Comprueba los
+   apoyos en el indicador **TREN** antes de explorar.
+4. En la superficie usa **Acciones** para hacer un experimento, por ejemplo
+   una lectura de temperatura. Conserva los datos a bordo. En campaña,
+   **Pisadas en Sira** premia el contacto de tres o más patas y **El frío de
+   Sira** premia la recuperación en Talos de datos de superficie con valor
+   científico. Cobra ambos en **Campaña → Hitos y premios**.
+5. Con el piloto a bordo y el motor activo pulsa **START → △ → Despegar a
+   órbita**. El piloto recoge las patas y circulariza cerca de 24 km. La
+   orden pide al menos 350 m/s. Una vez en órbita elige **Volver a Talos**
+   para regresar en cápsula. Esta orden pide al menos 440 m/s y separa el
+   módulo de servicio antes de entrar en la atmósfera. Al llegar, pulsa
+   **O → Recuperar la nave** para entregar los datos. Si prefieres conservar
+   la nave en el espacio, elige **Viajes y encuentros → Órbitas → Talos**.
 
 ### Piloto automático
 
@@ -236,8 +266,9 @@ con el combustible restante. Si falta margen, retomas el control en la
 órbita alcanzada. Para reunirte en torno a otros planetas, llega primero
 al mismo astro que el objetivo.
 
-**Viajar y orbitar** termina en el espacio. Para aterrizar en Nix desde
-Talos sigue disponible la orden independiente **Llévame a Nix**.
+**Viajar y orbitar** termina en el espacio. Para aterrizar en Nix o Sira,
+elige **Suelo** en lugar de una altitud. Sigue disponible la orden
+independiente **Llévame a Nix** para la ruta original desde Talos.
 
 ### Planificar a mano en el mapa
 
@@ -276,7 +307,7 @@ Talos sigue disponible la orden independiente **Llévame a Nix**.
    dos naves. Desacopla antes de volver a encender. Cada pareja admite dos naves.
 
 Abre **Campaña → Hitos y premios**. Si hay premios pendientes, □ en la base es un atajo.
-Completa los doce hitos en el orden que prefieras y cobra cada recompensa una vez.
+Completa los catorce hitos en el orden que prefieras y cobra cada recompensa una vez.
 Cada nave con Nexo en la punta, antena y paneles desplegados que dejes en la
 flota en órbita estable de Talos genera un punto de ciencia por día simulado
 de Talos. Cuentan hasta tres observatorios. Recoge los puntos enteros en Hitos y premios

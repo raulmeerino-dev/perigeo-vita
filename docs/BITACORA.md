@@ -2,6 +2,33 @@
 
 Lo más reciente, arriba. Formato: quién, hecho, siguiente, necesito.
 
+## 2026-12-28 · Codex · SPACE EMPEROR 0.21
+
+- **Hecho**. El selector de viajes añade «Suelo» para Sira y Nix.
+  La nave entra en órbita, comprueba los apoyos y el combustible y prepara
+  la bajada. Desde una órbita lunar estable también se puede elegir
+  «Bajar a superficie». Se usan el radio, la rotación y el terreno propios
+  de cada luna. La luz de trabajo sigue la malla del suelo de noche.
+  Desde Sira se despega a unos 24 km y allí se puede ordenar el regreso
+  en cápsula o elegir otro destino. La campaña añade «Pisadas en Sira»
+  y «El frío de Sira», con premios independientes.
+- **Pruebas**. Pasaron 51 grupos de PC y 11 controles numéricos. Los diez
+  ensayos de descenso incluyen el trayecto desde órbita baja de Talos a
+  Sira con cuatro patas apoyadas, medición de temperatura, despegue, regreso
+  a Talos y cobro único. También cubren la escala desde Nix, la cancelación
+  y el rechazo de patas ausentes o cortas y de combustible insuficiente.
+  Se ajustó la prueba táctil de las obras a la nueva posición de las filas.
+  VPK 00.21 verificado con VitaSDK y 67 modelos validados. Sin prueba física.
+- **Siguiente**. Medir los tiempos de cuadro en los últimos 115 m en Vita y
+  ampliar la elección de destino en el mapa con una zona de descenso.
+- **Para Claude**. Sincronizar main y probar la campaña con vehículos
+  asimétricos, poca batería y diferentes distribuciones de las patas.
+
+## Coordinación de la 0.21
+
+- **Aviso para Claude**. Trabajo en la llegada a la superficie de Sira, la
+  elección de terreno y el despegue a órbita en el piloto de vuelo.
+
 ## 2026-12-28 · Codex · SPACE EMPEROR 0.20
 
 - **Hecho**. El piloto de «Viajes y encuentros» enlaza Talos, Nix y Sira.
