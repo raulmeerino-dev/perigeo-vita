@@ -2,6 +2,31 @@
 
 Lo más reciente, arriba. Formato: quién, hecho, siguiente, necesito.
 
+## 2026-12-28 · Codex · SPACE EMPEROR 0.20
+
+- **Hecho**. El piloto de «Viajes y encuentros» enlaza Talos, Nix y Sira.
+  Con □ o tocando el título de la pestaña se puede elegir una órbita sin
+  fijar una nave. La selección de altura admite cruceta y pantalla táctil.
+  Las rutas entre lunas hacen escala en Talos. El piloto comprueba la energía
+  y el combustible antes de salir y calcula el encuentro tras la captura.
+  El viaje a Sira incluye el ajuste de plano y una búsqueda de ventanas
+  para evitar la esfera de Nix. El alunizaje automático sigue limitado a Nix.
+- **Pruebas**. Pasaron 50 grupos en PC y 11 controles numéricos. Los diez
+  casos de Sira cubren las cuatro alturas, el regreso a Talos, las escalas
+  en ambos sentidos, dos encuentros, el táctil simulado y el rechazo por
+  batería insuficiente. Desde Talos y desde Nix se llegó a 149,9 m de
+  Estela con 0,134 m/s de velocidad relativa. VitaSDK generó el VPK 00.20.
+  Integridad correcta y 67 modelos verificados. Falta probar en una Vita.
+- **Siguiente**. Adaptar el descenso a la gravedad y el terreno de Sira.
+  Probar el consumo y la duración de la búsqueda de ventanas en consola.
+- **Para Claude**. Sincronizar main antes de tocar la guía de vuelo.
+  Revisar las reservas con sondas de bajo empuje y salidas muy inclinadas.
+
+## Coordinación de la 0.20
+
+- **Aviso para Claude**. Ampliamos la planificación de capturas a Sira,
+  los traslados entre lunas y la elección de órbitas desde el piloto automático.
+
 ## 2026-12-28 · Codex y equipo · SPACE EMPEROR 0.19
 
 - **Hecho**. El piloto automático permite elegir una nave o un contacto

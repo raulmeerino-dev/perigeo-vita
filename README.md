@@ -8,12 +8,12 @@ piezas, los pilotos (gatos alienígenas con casco), los textos, la música y el 
 
 El repositorio y la carpeta de partidas conservan el nombre antiguo, `perigeo`.
 
-## Versión 0.19
+## Versión 0.20
 
-Ya puedes pedir un encuentro desde cualquier distancia en órbita del mismo
-astro, con ruta segura y combustible suficiente. También puedes salir de
-una órbita baja de Talos para reunirte con una nave en Nix o hacer el
-recorrido inverso. En vuelo pulsa **START → △ → Acercarme a la nave**.
+El piloto automático ya viaja entre **Talos, Nix y Sira**. Puedes elegir una
+nave de la flota, un satélite o una órbita de llegada. En vuelo pulsa
+**START → △ → Viajes y encuentros**. Pulsa **□** para cambiar entre
+encuentros y órbitas cuando haya contactos disponibles.
 
 ### Campaña
 
@@ -180,9 +180,10 @@ sobre el terreno y la atmósfera, y reserva combustible para frenar al llegar.
 1. Pon la nave en una órbita estable y corta el gas. Resuelve o borra los
    nodos pendientes. Para trayectos largos lleva un motor regulable, depósitos
    conectados y batería. Los paneles se despliegan solos si los hay.
-2. Pulsa **START → △ → Acercarme a la nave**. La opción aparece cuando
-   hay otra nave disponible en la flota o un contacto orbital accesible. Puedes elegir con la cruceta o tocar una fila. Usa L y R para
-   pasar de página si hay más de cinco destinos.
+2. Pulsa **START → △ → Viajes y encuentros**. Elige un contacto con la
+   cruceta o toca una fila. Usa L y R para pasar de página si hay más de
+   cinco destinos. Si estás en el sistema de Talos y no hay contactos,
+   verás directamente la lista de órbitas.
 3. Comprueba el astro, la altitud, la distancia y la velocidad relativa. Para
    transferencias locales, compara el coste previsto en m/s con el disponible
    en tu etapa y deja margen para las correcciones. La hora de llegada indica
@@ -210,11 +211,33 @@ pasar varias vueltas. Con poco combustible o una trayectoria insegura te avisar�
 El piloto puede activar una etapa de encendido simple y conserva los separadores.
 Si se agota la energía o cambia la órbita del destino, comprueba los avisos.
 
-**Talos y Nix** admiten además encuentros entre ambos astros. Al seleccionar una
-nave del otro mundo, el piloto encadena la salida, el cambio de esfera y la
-captura orbital. Una vez en órbita recalcula el encuentro con el combustible
-restante. Si falta margen tendrás que retomar el vuelo desde allí. Los demás
-trayectos entre astros requieren que llegues primero a la órbita del destino.
+### Viajar a otra órbita
+
+Desde una órbita baja de Talos o una órbita estable de Nix o Sira, corta el
+gas y abre **START → △ → Viajes y encuentros**. Si estás en la lista de naves,
+pulsa **□** o toca **Órbitas**. Elige el astro con arriba y abajo y la altitud
+con izquierda y derecha. También puedes tocar la fila y la altura.
+
+| Llegada | Altitudes disponibles |
+| --- | --- |
+| Talos | 85, 100, 150 o 250 km |
+| Nix o Sira | 25, 40, 75 o 120 km |
+
+Confirma con **X → Viajar y orbitar**. El piloto ajusta el plano, espera la
+ventana de salida, corrige el rumbo y frena en la órbita elegida. La altitud
+es aproximada porque cada encendido dura un tiempo y consume combustible.
+Para ir de una luna a otra, el piloto entra primero en órbita de Talos y
+calcula la siguiente salida. Con **O** puedes interrumpir el viaje.
+
+Lleva paneles solares para los viajes largos y revisa los m/s de la etapa
+activa. La reserva mínima es una estimación con margen para la captura.
+Si elegiste una nave o un satélite, el piloto calcula el encuentro al llegar
+con el combustible restante. Si falta margen, retomas el control en la
+órbita alcanzada. Para reunirte en torno a otros planetas, llega primero
+al mismo astro que el objetivo.
+
+**Viajar y orbitar** termina en el espacio. Para aterrizar en Nix desde
+Talos sigue disponible la orden independiente **Llévame a Nix**.
 
 ### Planificar a mano en el mapa
 
@@ -236,7 +259,7 @@ trayectos entre astros requieren que llegues primero a la órbita del destino.
    la atmósfera o un cambio de esfera pueden acortarlo. Tras el encendido real,
    comprueba de nuevo la distancia.
 5. Para delegar el resto del encuentro, corta el gas y ejecuta o borra el nodo.
-   Abre **START → △ → Acercarme a la nave** y confirma el destino.
+   Abre **START → △ → Viajes y encuentros** y confirma el destino.
 
 ### Acoplamiento y observatorios
 
