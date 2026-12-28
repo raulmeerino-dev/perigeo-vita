@@ -19,6 +19,11 @@ const char *nexo_opcion(int i);
 int nexo_ejecutar(int i);
 void nexo_hud(int mapa);
 void nexo_mapa(void);
+int nexo_hay_destino(void);
+void nexo_marcar(int i);
+const char *nexo_meta(void);
+int nexo_aproximar(void);
+const Barco *nexo_seguida(void);
 double nexo_paso_previsto(void);
 V3 nexo_foco(void);
 #endif

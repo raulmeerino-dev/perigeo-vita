@@ -6,6 +6,7 @@
 
 enum { FLOTA_ID=128 };
 static int auto_nexo;
+static const char *contacto_auto;
 static double proxima=-1,minima,ultima;
 static V3 encuentro;
 static int indice(const Barco *b) { return b->objetivo-FLOTA_ID; }
@@ -35,7 +36,7 @@ static Barco *pareja(const Barco *b)
 }
 static int compatible(const Barco *b,const Barco *o)
 {
-    return o->usada && o->estado==S_VUELO && !o->enlace && o->cuerpo==b->cuerpo && nexo_puerto(o);
+    return o->usada && o->estado==S_VUELO && !o->enlace && o->cuerpo==b->cuerpo;
 }
 static Barco *destino(const Barco *b)
 {
@@ -49,6 +50,20 @@ const char *nexo_rumbo(const Barco *b,V3 *d)
     Barco *o=destino(b); if (!o) return NULL;
     if (d) *d=sub(o->r,b->r);
     return o->nombre;
+}
+void nexo_marcar(int i)
+{
+    if (act.enlace || auto_nexo) return;
+    if (i>=0 && i<NFLOTA && compatible(&act,pa.flota+i)) act.objetivo=FLOTA_ID+i;
+    else if (i==NFLOTA) { act.objetivo=0; op_ciclar(&act); }
+    proxima=-1;
+}
+const Barco *nexo_seguida(void) { return destino(&act); }
+int nexo_hay_destino(void)
+{
+    if (act.estado!=S_VUELO || act.enlace) return 0;
+    for (int j=0;j<NFLOTA;j++) if (compatible(&act,pa.flota+j)) return 1;
+    return 0;
 }
 int nexo_activo(void) { return destino(&act)!=NULL; }
 int nexo_automatico(void) { return auto_nexo; }
@@ -112,18 +127,19 @@ static int segura(const Barco *b)
 }
 const char *nexo_opcion(int i)
 {
-    if (act.estado!=S_VUELO || op_en_curso() || !nexo_puerto(&act)) return NULL;
+    if (auto_nexo) return i?NULL:"Cancelar aproximación";
+    if (act.estado!=S_VUELO || op_en_curso() || (!nexo_puerto(&act) && !nexo_hay_destino())) return NULL;
     Barco *o=destino(&act);
     if (act.enlace && o) {
         const char *s[]={"Recibir hasta 500 kg","Enviar hasta 500 kg","Desacoplar"};
         return i<3?s[i]:NULL;
     }
-    if (auto_nexo) return i?NULL:"Cancelar aproximación";
     if (o) {
-        const char *s[]={"Acoplamiento asistido","Otro destino","Dejar de seguir"};
-        return i<3?s[i]:NULL;
+        int puerto=nexo_puerto(&act) && nexo_puerto(o);
+        const char *s[]={puerto?"Acoplamiento asistido":"Acercarme a la nave","Otro destino","Dejar de seguir","Acercarme a la nave"};
+        return i>=0 && i<(puerto?4:3)?s[i]:NULL;
     }
-    return i?NULL:"Buscar puerto en órbita";
+    return i?NULL:"Buscar nave en órbita";
 }
 static void soltar(Barco *o)
 {
@@ -157,9 +173,10 @@ int nexo_ejecutar(int i)
                 aviso(TURQ_,"Destino   %s",pa.flota[j].nombre); return 1;
             }
         }
-        aviso(ORO_,"Falta otra nave con Nexo en este astro"); return 0;
+        aviso(ORO_,"Falta otra nave en órbita de este astro"); return 0;
     }
     if (i==2) { act.objetivo=0; estable(&act); return 1; }
+    if (i==3 || !nexo_puerto(&act) || !nexo_puerto(o)) return nexo_aproximar();
     if (!segura(&act) || !segura(o)) { aviso(ORO_,"Necesitas dos órbitas estables y motores apagados"); return 0; }
     if (len(sub(o->r,act.r))>5000 || len(sub(o->vel,act.vel))>30) {
         aviso(ORO_,"Acércate a 5 km y baja de 30 m/s relativos"); return 0;
@@ -189,10 +206,70 @@ static int unir(Barco *o)
     aviso(TURQ_,"Acoplamiento confirmado   ·   %s",o->nombre); sonido(SO_CONTRATO);
     faro(FARO_UNION); return 1;
 }
+/* Modo de encuentro sin enganche. Usa los propulsores de traslación
+   y las reservas de la nave activa. No modifica la nave de destino. */
+const char *nexo_meta(void)
+{
+    if (act.estado!=S_VUELO || act.enlace || op_en_curso()) return NULL;
+    Barco *o=destino(&act);
+    V3 r,v;
+    return o?o->nombre:op_orbital(act.cuerpo,pa.t,&r,&v);
+}
+int nexo_aproximar(void)
+{
+    Barco *o=destino(&act);
+    if (auto_nexo || !nexo_meta()) return 0;
+    V3 r,v;
+    if (o) { r=o->r; v=o->vel; contacto_auto=o->nombre; }
+    else contacto_auto=op_orbital(act.cuerpo,pa.t,&r,&v);
+    if (act.nodo || act.gas>0 || !segura(&act) || (o && (o->nodo || !segura(o)))) {
+        aviso(ORO_,"Dos órbitas estables, sin nodos y con motor cortado"); return 0;
+    }
+    if (len(sub(act.r,r))>25000 || len(sub(act.vel,v))>90) {
+        aviso(ORO_,"Planifica un paso a menos de 25 km y 90 m/s"); return 0;
+    }
+    if (tanque(&act,0)<.001 || act.energia<1) {
+        aviso(ORO_,"Necesitas batería y combustible líquido"); return 0;
+    }
+    estable(&act); auto_nexo=o?2:3; proxima=-1; sonido(SO_ACEPTAR);
+    aviso(TURQ_,"Encuentro con %s   ·   Meta 150 m",contacto_auto);
+    return 1;
+}
+static int aproximar(V3 pos,V3 vel,double dt)
+{
+    V3 d=sub(pos,act.r),rel=sub(vel,act.vel);
+    double r=len(d),error=r-150;
+    if (fabs(error)<3 && len(rel)<.65) {
+        auto_nexo=0; estable(&act); proxima=-1;
+        aviso(TURQ_,"En formación con %s",contacto_auto); sonido(SO_ACEPTAR); return 1;
+    }
+    if (dt<=0) return 0;
+    double v=fmin(65,fmin(.16*fabs(error),sqrt(1.35*fabs(error))));
+    V3 dv=mad(rel,norm(d),copysign(v,error));
+    double maximo=1.6*dt;
+    dv=mul(dv,fmin(1,maximo/fmax(1e-10,len(dv))));
+    double masa=nave_masa(&act.v,NULL,NULL,NULL);
+    double gasto=masa*(1-exp(-len(dv)/2250));
+    if (gasto>tanque(&act,0) || act.energia<.015*dt || r>30000 || !barco_en_railes(&act) || dt>2) {
+        auto_nexo=0; aviso(ORO_,"Aproximación interrumpida"); return 0;
+    }
+    orientar(&act,norm(d),dt); bombea(&act,-gasto);
+    act.vel=add(act.vel,dv); act.energia-=.015*dt;
+    return 0;
+}
 int nexo_paso(double dt)
 {
     if (!auto_nexo && !act.enlace) return 0;
     Barco *o=destino(&act);
+    if (auto_nexo>=2) {
+        V3 r,v;
+        if (act.estado==S_VUELO) {
+            if (auto_nexo==2 && o) return aproximar(o->r,o->vel,dt);
+            if (auto_nexo==3 && op_orbital(act.cuerpo,pa.t,&r,&v)==contacto_auto)
+                return aproximar(r,v,dt);
+        }
+        auto_nexo=0; act.objetivo=0; aviso(ORO_,"Destino perdido"); return 0;
+    }
     if (!o || o->estado!=S_VUELO || act.cuerpo!=o->cuerpo || act.estado!=S_VUELO || !nexo_puerto(&act) || !nexo_puerto(o)) {
         if (o) o->enlace=0;
         auto_nexo=act.enlace=0; act.objetivo=0; return 0;
@@ -275,7 +352,7 @@ void nexo_mapa(void)
         marco(x-7,y-7,14,14,2,TURQ_);
         texto(T_PEQ,clampf(x,92,868),y+9,TURQ_,CEN,"%s",o->nombre);
     }
-    if (!auto_nexo && segura(&act)) {
+    if (!auto_nexo && !act.nodo && segura(&act)) {
         predice(o);
         if (proxima>pa.t+10 && mapa_punto(o->cuerpo,encuentro,&x,&y)) {
             disco(x,y,5,ORO_); texto(T_PEQ,clampf(x,92,868),y-27,ORO_,CEN,"Paso");
@@ -284,24 +361,27 @@ void nexo_mapa(void)
 }
 void nexo_hud(int mapa)
 {
-    Barco *o=destino(&act); if (!o) return;
+    Barco *o=destino(&act);
+    V3 pos,vel;
+    if (o) { pos=o->r; vel=o->vel; }
+    else if (auto_nexo!=3 || !op_orbital(act.cuerpo,pa.t,&pos,&vel)) return;
     float x=mapa?12:704,y=mapa?185:162;
     panel(x,y,248,148);
     rect(x,y,3,148,TURQ_);
     texto(T_PEQ,x+13,y+7,TURQ_,IZQ,"%s",act.enlace?"ACOPLADO":auto_nexo?"APROXIMACIÓN":"ENCUENTRO");
-    texto(T_NOR,x+13,y+30,CREMA_,IZQ,"%s",o->nombre);
-    if (act.enlace) {
+    texto(T_NOR,x+13,y+30,CREMA_,IZQ,"%s",o?o->nombre:contacto_auto);
+    if (act.enlace && o) {
         texto(T_PEQ,x+13,y+62,GRIS_,IZQ,"Aquí       %.0f kg",1000*tanque(&act,0));
         texto(T_PEQ,x+13,y+87,GRIS_,IZQ,"Destino   %.0f kg",1000*tanque(o,0));
         texto(T_PEQ,x+13,y+117,ORO_,IZQ,"{O}   Trasvase y salida");
     } else {
-        double d=len(sub(o->r,act.r)),v=len(sub(act.vel,o->vel));
+        double d=len(sub(pos,act.r)),v=len(sub(act.vel,vel));
         texto(T_PEQ,x+13,y+62,d<=5000?TURQ_:CREMA_,IZQ,d<1000?"Distancia  %.1f m":"Distancia  %.1f km",d<1000?d:d*.001);
         texto(T_PEQ,x+13,y+87,v<=30?TURQ_:CREMA_,IZQ,"Relativa   %.2f m/s",v);
-        if (mapa && !auto_nexo && segura(&act)) {
+        if (mapa && o && !auto_nexo && segura(&act)) {
             predice(o);
             if (proxima>pa.t+10) texto(T_PEQ,x+13,y+117,ORO_,IZQ,"Paso  %.1f km en %.0f s",minima*.001,proxima-pa.t);
             else texto(T_PEQ,x+13,y+117,ORO_,IZQ,"Paso actual   %.1f km",d*.001);
-        } else texto(T_PEQ,x+13,y+117,ORO_,IZQ,"%s",auto_nexo?"{O}   Cancelar":d<=5000 && v<=30?"{O}   Acoplar":"Meta   5 km   ·   30 m/s");
+        } else texto(T_PEQ,x+13,y+117,ORO_,IZQ,"%s",auto_nexo?"{O}   Cancelar":d<=5000 && v<=30 && nexo_puerto(&act) && nexo_puerto(o)?"{O}   Acoplar":d<=25000 && v<=90?"{O}   Acercarme":"Meta   25 km   ·   90 m/s");
     }
 }

@@ -1,4 +1,5 @@
 #include "nexo.h"
+#include "encuentro.h"
 #include "ruta.h"
 #include "avion.h"
 #include "escolta.h"
@@ -148,7 +149,7 @@ static void recordar(const char *que)
 
 static void entra(void)
 {
-    escolta_fin();
+    escolta_fin(); encuentro_inicio();
     guia=0; ruta=(RutaNix){0}; nexo_entrar(); eva_fin(); op_reinicia(); memset(&hud,0,sizeof hud); hud.detalle=pref.detalle;
     nivel = menu = msel = mapa = edita = listado = nodo_ej = pide = orbital = soltado = 0; meta = 0; sucio = primero = suelta_x = 1; causa[0] = 0; altmax = vmax = 0;
     t_etapa = t_pide = t_perdida = t_contrato = t_consejo = t_alarma = t_rep = 0; t_cad = 9; t_r = t_l = -9; t_modo = 9; consejo = -1;
@@ -521,7 +522,7 @@ static void controles_vuelo(float dt, V3 *e)
         if (en.nue&B_ARR) mas_tiempo(1);
         if (en.nue&B_ABA) mas_tiempo(-1);
         if (en.toque>1) zoomf=clampf(zoomf*expf(-en.pellizco*.006f),.4f,30);
-        if (en.nue&(B_CRUZ|B_R|B_L)) aviso(ORO_,"{O} Abre Acciones para soltar el puerto");
+        if (en.nue&(B_CRUZ|B_R|B_L)) aviso(ORO_,act.enlace?"{O} Abre Acciones para soltar el puerto":"{O} Acciones para cancelar");
         return;
     }
     if (selector(dt)) return;
@@ -570,18 +571,21 @@ static int acciones(Accion *a)
 {
     int n = 0;
     #define ACC(q, x, o, t) do { a[n].que = q; a[n].exp = x; a[n].ok = o; snprintf(a[n].s, sizeof a[n].s, "%s", t); a[n].v[0] = 0; n++; } while (0)
-    if (pa.libre && avion_es(&act.v) && act.cuerpo==BRISA && (act.t0<0 || escolta_ver(0) || escolta_ver(1))) {
+    if (avion_es(&act.v) && act.cuerpo==BRISA && (act.t0<0 || escolta_ver(0) || escolta_ver(1))) {
         int activa=!!escolta_ver(0) || !!escolta_ver(1);
         ACC(A_ESCOLTA,activa,1,activa?"Disolver formación":"Formar escuadrilla");
-        if (!activa) strcpy(a[n-1].v,"+2 de tu diseño");
+        if (!activa) {
+            if (pa.libre) strcpy(a[n-1].v,"+2 de tu diseño");
+            else snprintf(a[n-1].v,sizeof a[0].v,"%d fondos",2*act.precio);
+        }
     }
     if (recuperable()) { ACC(A_RECUPERAR, 0, 1, "Recuperar la nave"); snprintf(a[n - 1].v, sizeof a[0].v, "Fin del vuelo"); }
-    for (int k=0;k<3;k++) {
+    for (int k=0;k<4;k++) {
         const char *s=nexo_opcion(k);
         if (s) ACC(A_NEXO,k,1,s);
     }
     if (nexo_automatico()) return n;
-    for (int k=0;k<2 && !act.enlace;k++) {
+    for (int k=0;k<4 && !act.enlace;k++) {
         const char *s=op_accion(&act,k);
         if (s) ACC(A_OP,k,1,s);
     }
@@ -611,16 +615,24 @@ static void hace(const Accion *a)
     char m[240] = ""; if (!viva() && !(a->que==A_NEXO && (act.enlace || nexo_automatico()))) { no("Sin energía: la sonda no responde"); return; }
     switch (a->que) {
     case A_ESCOLTA:
-        if (a->exp) { escolta_fin(); zoomf=1; }
+        if (a->exp) {
+            if (!pa.libre && act.t0<0) pa.fondos+=2*act.precio;
+            escolta_fin(); zoomf=1;
+        }
         else {
+            int precio=pa.libre?0:2*act.precio;
+            if (pa.fondos<precio) { no("Faltan fondos para las dos escoltas"); return; }
             escolta_iniciar(&act,pa.t);
+            if (!escolta_ver(0) || !escolta_ver(1)) return;
+            pa.fondos-=precio;
             vista.giro=-.14f; vista.alza=.30f;
             zoomf=clampf(52/(tamano*2.25f),1,5);
-            aviso(TURQ_,"Dos escoltas en pista  ·  Vuelo libre");
+            aviso(TURQ_,"Dos escoltas en pista");
         }
         sonido(SO_ACEPTAR); menu=M_NO; suelta_x=1; return;
     case A_NEXO:
         if (nexo_ejecutar(a->exp)) {
+            encuentro_inicio();
             nivel=0; meta=0; sucio=1; menu=M_NO; suelta_x=1;
             hud.sas_pulsado=hud.rueda_tactil=hud.dedo=0;
             guarda_vuelo();
@@ -713,7 +725,7 @@ static void grupos_dib(void)
 }
 static void menu_acciones(int maneja)
 {
-    Accion a[NEXP+16]; int n = acciones(a), vis = n < 5 ? n : 5; float w = 376, x = ANCHO - w - 8, y = 180, h = 48 + (vis ? vis : 1) * 35;
+    Accion a[NEXP+24]; int n = acciones(a), vis = n < 5 ? n : 5; float w = 376, x = ANCHO - w - 8, y = 180, h = 48 + (vis ? vis : 1) * 35;
     if (maneja && !act.enlace && !nexo_automatico()) {
         rect(x,413,w,40,PANEL2);
         texto(T_NOR,x+w/2,419,TURQ_,CEN,"{T} Grupos de acciones");
@@ -833,7 +845,9 @@ static void etapas_dib(void)
             else {
                 rect(18,y+13,60,6,TINTA);
                 rect(18,y+13,60*clampf(comb_f,0,1),6,comb_f<.15f?ORO_:TURQ_);
-                texto(T_PEQ,164,y+6,CREMA_,DER,"%.0f m/s",et[0].dv);
+                if (et[0].emp<=0 && et[0].emp0>0)
+                    texto(T_PEQ,164,y+6,CREMA_,DER,"%.0f s",et[0].t);
+                else texto(T_PEQ,164,y+6,CREMA_,DER,"%.0f m/s",et[0].dv);
             }
         }
         return;
@@ -1072,7 +1086,7 @@ static void consejos(const Orbita *o, float dt)
             texto(T_PEQ,20,108,ORO_,IZQ,"PISTA   /   090° E");
             texto(T_PEQ,20,135,CREMA_,IZQ,"{X} Arranca a plena potencia");
             texto(T_PEQ,20,161,CREMA_,IZQ,"Tira de {A} para despegar");
-            if (pa.libre) {
+            {
                 vidrio(8,196,232,34);
                 texto(T_PEQ,20,201,TURQ_,IZQ,"{O} Formar escuadrilla");
             }
@@ -1311,22 +1325,29 @@ static void menu_guia(void)
     }
     char margen[72];
     snprintf(margen,sizeof margen,"~%.0f / %.0f m/s",coste,net?et[0].dv:0);
-    const char *n[]={"Ejecutar maniobra","Entrar en órbita","Frenar 50 m/s","Aterrizar","Control manual",vuelta?"Volver a Talos":"Llévame a Nix"};
+    const char *acercarse=nexo_meta();
+    const char *n[]={"Ejecutar maniobra","Entrar en órbita","Frenar 50 m/s","Aterrizar","Control manual",vuelta?"Volver a Talos":"Llévame a Nix","Acercarme a la nave"};
     int ok[]={listo && act.nodo && len(act.nodo_dv)>.2 && nodo_ini()>pa.t-1,
-        listo && seguro && !act.nodo,listo && !act.nodo,listo && cerca && !act.nodo,1,!bloqueo};
+        listo && seguro && !act.nodo,listo && !act.nodo,listo && cerca && !act.nodo,1,!bloqueo,acercarse && !guia && !nexo_automatico()};
     char astro[72];
     snprintf(astro,sizeof astro,"%s   ·   %s",cuerpos[nt?s->cuerpo:act.cuerpo].nombre,pe?"en Pe":"en Ap");
     const char *v[]={act.nodo?"Orientar y encender":"Crea un nodo en el mapa",
         act.nodo?"Borra o ejecuta el nodo":seguro?astro:"Sin paso seguro",
         referencia_orbital(&act)?"Velocidad orbital":"Respecto al suelo",cerca?"Descenso final":"Por debajo de 12 km",
-        guia?"Cancelar orden":"Volver al vuelo",bloqueo?bloqueo:margen};
-    int x=caja("Piloto automático",n,v,ok,6,0);
-    vidrio(200,416,560,54);
-    texto(T_PEQ,480,422,(msel==5?!bloqueo:listo)?TURQ_:ORO_,CEN,"%s",msel==5?(vuelta?"Separa el motor al llegar. Requiere escudo y paracaídas.":"Talos a Nix   ·   Salida, captura y alunizaje en una etapa"):listo?"Usa combustible de la etapa activa. No separa piezas.":"En vuelo, activa un motor líquido con combustible.");
-    texto(T_PEQ,480,443,CREMA_,CEN,"{O} Cancela la orden en vuelo. Comprueba el margen de frenado.");
+        guia || nexo_automatico()?"Cancelar orden":"Volver al vuelo",bloqueo?bloqueo:margen,acercarse?acercarse:""};
+    int x=caja("Piloto automático",n,v,ok,acercarse?7:6,0);
+    panel(200,434,560,54);
+    texto(T_PEQ,480,440,(msel==6 || (msel==5?!bloqueo:listo))?TURQ_:ORO_,CEN,"%s",msel==6?"Dos órbitas estables   ·   Máx. 25 km y 90 m/s relativos":msel==5?(vuelta?"Separa el motor al llegar. Requiere escudo y paracaídas.":"Talos a Nix   ·   Salida, captura y alunizaje en una etapa"):listo?"Usa combustible de la etapa activa. No separa piezas.":"En vuelo, activa un motor líquido con combustible.");
+    texto(T_PEQ,480,461,CREMA_,CEN,msel==6?"Sin nodo ni empuje. Usa combustible y batería hasta 150 m.":"{O} Cancela la orden en vuelo. Comprueba el margen de frenado.");
     if (!x) return;
     if (!ok[msel]) { sonido(SO_NO); return; }
-    if (msel==4) { if (guia) manual("Control manual"); menu=M_NO; return; }
+    if (msel==6 && acercarse) {
+        recordar("Antes de aproximar");
+        if (nexo_aproximar()) { nivel=0; meta=0; sucio=1; suelta_x=1; }
+        menu=M_NO;
+        return;
+    }
+    if (msel==4) { if (nexo_automatico()) nexo_ejecutar(0); if (guia) manual("Control manual"); menu=M_NO; return; }
     recordar("Antes de orden");
     if (msel==5) {
         if (lleva(F_SOLAR)) act.solares=1;
@@ -1529,6 +1550,7 @@ static void mover_nodo(Barco *b, double **valor)
     if (en.toque != 1) { hud.arrastre = 0; return; }
     if (en.toque_nuevo) {
         hud.arrastre = 0;
+        if (en.ty>=449 && en.tx>=266 && en.tx<=694) return;
         if (en.ty < 68 || en.ty >= ALTO - 30 || (en.tx < 240 && en.ty >= NOY + 172)) return;
         if (en.tx < 240 && en.ty >= NOY + 36 && en.ty < NOY + 172) {
             esel = (int)((en.ty - NOY - 36) / 34);
@@ -1566,7 +1588,7 @@ static void mandos_nodo(void)
     hud.visible = mapa_punto(act.cuerpo, nodo_r, &x, &y);
     if (!hud.visible) return;
     hud.nx = clampf(x, 386, 876);
-    hud.ny = clampf(y, 150, 425);
+    hud.ny = clampf(y, 150, 378);
     linea(x, y, hud.nx, hud.ny, 2, CREMA_);
     for (int i = 0; i < 6; i++) {
         float px = hud.nx + 57 * ux[i], py = hud.ny + 57 * uy[i];
@@ -1607,7 +1629,7 @@ static void nodo_edita(float dt)
     if (x != 0) { double *d[] = {&act.nodo_t, &act.nodo_dv.x, &act.nodo_dv.y, &act.nodo_dv.z}; *d[esel] += x; if (esel) *d[esel] = clampd(round(*d[esel] * 10) / 10, -20000, 20000); else act.nodo_t = clampd(act.nodo_t, pa.t + 5, pa.t + 4e8); sucio = 1; act.nodo_inic = 0; }
     if (en.nue & B_CRUZ && !suelta_x) {
         if (esel == N_IR) { ir_hasta(nodo_ini() - 15, "prepara la maniobra"); edita = 0; } else if (esel == N_BORRA) { nodo_quita(); if (act.sas == SAS_NODO) pon_sas(SAS_FIJO); sonido(SO_VOLVER); return; }
-        else { edita=0; if (len(act.nodo_dv)>.01) pon_sas(SAS_NODO); else nodo_quita(); }
+        else { encuentro_confirmar(); edita=0; if (len(act.nodo_dv)>.01) pon_sas(SAS_NODO); else nodo_quita(); }
     }
 }
 static int foco_sig(int f, int d) { return (f + 1 + d + NCUERPOS + 1) % (NCUERPOS + 1) - 1; }
@@ -1628,8 +1650,8 @@ static void controles_mapa(float dt)
         if (!n || en.nue & B_CIRC || toque_breve(290,210+35*n,380,40)) { listado = 0; sonido(SO_VOLVER); return; } if (lsel >= n) lsel = 0; lsel = menu_mover(lsel, n); if (en.nue & B_CRUZ && !suelta_x) { ir_hasta(t[lsel], s[lsel]); listado = 0; } return; }
     if (edita) {
         if (en.nue & (B_CUAD | B_CIRC)) {
-            if (en.nue & B_CIRC) act=sin_editar;
-            else if (len(act.nodo_dv)<.01) nodo_quita();
+            if (en.nue & B_CIRC) { act=sin_editar; encuentro_inicio(); }
+            else { encuentro_confirmar(); if (len(act.nodo_dv)<.01) nodo_quita(); }
             edita=0; sucio=1; sonido(SO_VOLVER); return;
         }
         nodo_edita(dt); return;
@@ -1657,9 +1679,9 @@ static void controles_mapa(float dt)
     double punto = toque_breve(0,104,960,410) && act.estado==S_VUELO ?
         mapa_instante(&act, pa.t, gesto.x, gesto.y, 24) : -1;
     if ((en.nue&B_CUAD) || punto>0) {
-        if (nexo_automatico() || act.enlace) { no("Desacopla antes de planificar"); return; }
+        if (nexo_automatico() || act.enlace) { no(act.enlace?"Desacopla antes de planificar":"Cancela primero la aproximación"); return; }
         if (nodo_ej) { no("Termina el encendido antes de editar"); return; }
-        sin_editar=act; hud.arrastre=hud.visible=0;
+        encuentro_inicio(); sin_editar=act; hud.arrastre=hud.visible=0;
         if (act.nodo) { edita=1; esel=N_TIEMPO; sonido(SO_ACEPTAR); }
         else nodo_nuevo();
         if (edita) {
@@ -1834,9 +1856,11 @@ void vuelo_cuadro(float dt)
         if (menu==M_NO) { eva_hud(); avisos_dib(105); }
     } else if (mapa) {
         mapa_dib(&o);
-        if (!edita && !listado) {
+        if (!listado && act.nodo) encuentro_dib(nn?tn:tr,nn?nn:nt,edita);
+        if (!edita && !listado && !act.nodo) {
             eva_mapa(vmapa.foco<0?act.cuerpo:vmapa.foco);
-            if (nexo_activo()) { nexo_mapa(); if (!act.nodo) nexo_hud(1); }
+            if (nexo_activo()) { nexo_mapa(); nexo_hud(1); }
+            else if (nexo_automatico()) { op_mapa(&act,pa.t); nexo_hud(1); }
             else { op_mapa(&act,pa.t); if (!act.nodo) op_hud(&act,1); }
         }
         avisos_dib(ruta.fase?156:guia?132:74);
@@ -1853,7 +1877,7 @@ void vuelo_cuadro(float dt)
         else if (act.estado != S_PERDIDA) {
             instrumentos(&o, dt);
             if (!rueda_abierta() && !menu && !hud.detalle && !act.nodo) {
-                if (nexo_activo()) nexo_hud(0); else op_hud(&act,0);
+                if (nexo_activo() || nexo_automatico()) nexo_hud(0); else op_hud(&act,0);
             }
             if (rueda_abierta()) dib_selector();
             else { alertas(dt); if (!hud.detalle && menu == M_NO && !guia && (act.estado!=S_POSADA || (act.t0<0 && avion_es(&act.v)))) consejos(&o, dt); if (menu == M_ACCIONES) menu_acciones(1); }
