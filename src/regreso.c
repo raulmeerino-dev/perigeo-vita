@@ -63,13 +63,15 @@ int ruta_capsula(const Barco *b)
 }
 /* Coste para apuntar el periapsis a la atmósfera de Talos, sin cambiar
    la componente radial de la velocidad en el punto de corrección. */
-static V3 ajustar(V3 r,V3 v)
+static V3 ajustar(const RutaNix *p,V3 r,V3 v)
 {
     const Cuerpo *c=cuerpos+BRISA;
-    double R=len(r),rp=c->radio+25000;
+    double R=len(r),rp=c->radio+(p->encuentro?100000:25000);
     V3 u=norm(r); double vr=dot(v,u);
     V3 lateral=mad(v,u,-vr);
     double vt=sqrt((vr*vr+2*c->mu*(1/rp-1/R))/(R*R/(rp*rp)-1));
+    if (p->encuentro && len(cross(p->normal,u))>.01)
+        return mad(mul(lateral,-1),norm(cross(p->normal,u)),vt);
     return mul(norm(lateral),vt-len(lateral));
 }
 static int ventana(RutaNix *p,const Barco *b,double t,Orbita o)
@@ -94,7 +96,7 @@ static int ventana(RutaNix *p,const Barco *b,double t,Orbita o)
             cuerpo_estado(GUIJA,t+dt+vuelo,&rl,&vl);
             V3 llegada=add(rd,rl),vel=add(vd,vl);
             if (dot(llegada,vel)>0 || len(llegada)<2*cuerpos[BRISA].radio) continue;
-            double coste=len(sub(vv,v))+1.3*len(ajustar(llegada,vel));
+            double coste=len(sub(vv,v))+1.3*len(ajustar(p,llegada,vel));
             if (coste<mejor) {
                 mejor=coste; p->cuando=t+dt; p->impulso=sub(vv,v); p->llegada=p->cuando+vuelo;
             }
@@ -128,12 +130,20 @@ const char *ruta_retorno(RutaNix *p,const Barco *b,double t)
     case R_VOLVER:
         if (b->cuerpo!=BRISA || o.tpe<300 || dot(b->r,b->vel)>=0) return "Revisa la llegada a Talos";
         kepler(c->mu,b->r,b->vel,90,&r,&v);
-        p->impulso=ajustar(r,v); p->cuando=t+90;
+        p->impulso=ajustar(p,r,v); p->cuando=t+90;
         p->fase=R_AJUSTAR; p->nombre="Ajustar entrada";
         if (len(p->impulso)>.04) break;
         /* Sin ajuste apreciable. */
         /* fall through */
     case R_AJUSTAR:
+        if (p->encuentro) {
+            if (o.pe<c->radio+c->atm+5000 || !isfinite(o.tpe) || o.tpe<80)
+                return "Periapsis de Talos inseguro";
+            kepler(c->mu,b->r,b->vel,o.tpe,&r,&v);
+            p->impulso=mad(mul(v,-1),norm(cross(o.en,r)),sqrt(c->mu/len(r)));
+            p->cuando=t+o.tpe; p->fase=R_CAPTURA_TALOS; p->nombre="Captura en Talos";
+            break;
+        }
         if (o.pe<c->radio+17000 || o.pe>c->radio+33000 || o.tpe<=0)
             return "Entrada fuera de margen";
         p->fase=R_SOLTA; p->nombre="Llegada a Talos";

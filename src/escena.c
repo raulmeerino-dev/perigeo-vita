@@ -511,6 +511,12 @@ static void balizas(const Barco *b,const Cam *k,V3 pos,double t)
     }
     plat_estado(1,0,1); plat_color(&k->vp,v,NULL,n); plat_estado(1,1,0);
 }
+static Cam cam_contactos;
+int escena_localiza(V3 r,float *x,float *y)
+{
+    return proyecta(&cam_contactos,sub(r,cam_contactos.pos),x,y);
+}
+
 void escena_vuelo(const Barco *b, double t, Vista *vi, int precarga)
 {
     tic(); preparar(); int c = b->cuerpo; V3 up = norm(b->r), sol = dir_sol(c, b->r, t), es = norm(cross(v3(0, 0, 1), up)), no = cross(up, es);
@@ -533,12 +539,14 @@ void escena_vuelo(const Barco *b, double t, Vista *vi, int precarga)
     V3 pos = mad(foco, mira, -distancia); const Cuerpo *k = &cuerpos[c]; double alt = len(pos) - k->radio; if (alt < 9000 && hay_terreno(c)) { double s = suelo(c, a_fijo(c, norm(pos), t)) + 1.8; if (alt < s) { pos = mul(norm(pos), k->radio + s); alt = s; mira = norm(sub(foco, pos)); } }
     float fov=enlace?2*atanf(tanf(.475f)/op_zoom()):.95f;
     float ce = clampf(distancia * .06f, .3f, 40); Cam lej = camara(pos, mira, vertical, fov, .05f, 5000), cer = camara(pos, mira, vertical, fov, ce, 290000);
+    cam_contactos=cer;
     /* entre 36 y 52 km el terreno se funde sobre la esfera con textura */
     float f = hay_terreno(c) ? 1 - suave(36000, 52000, alt) : 0; fondo(&lej, c, pos, t, sol, f < 1); Luz l = luz_de(c, enlace?foco:b->r, sol);
     if (alt < 80000) terreno_dib(&cer, c, pos, t, sol, precarga, f);
     if (c == BRISA && f > 0) { const Sol1 *s = sol_en(c, dot(up, sol)); float q = fmaxf(dot(up, sol), 0); plat_estado(0, 0, 0); nubes(&lej, mul(pos, -1), t, f * clampf((alt - 9000) / 20000, 0, 1), rgbaf(s->a[0] * 1.5f + s->s[0] * q, s->a[1] * 1.5f + s->s[1] * q, s->a[2] * 1.5f + s->s[2] * q, 0)); }
     plat_estado(1, 1, 0); if (c == BRISA && alt < 12000) { base_dib(&cer, pos, t, l); focos(&cer, pos, t, sol); }
-    if (servicio) {
+    const Barco *contacto=b==&act?nexo_seguida():NULL;
+    if (servicio || (contacto && len(sub(contacto->r,b->r))<350)) {
         /* Luz de trabajo de las cámaras de atraque durante el eclipse. */
         float f=1-suave(.05f,.52f,l.luz);
         l.amb+=.15f*f;

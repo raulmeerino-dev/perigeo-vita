@@ -131,6 +131,7 @@ const char *ruta_paso(RutaNix *p,const Barco *b,double t)
         double vt=sqrt((vr*vr+2*n->mu*(1/rp-1/R))/(R*R/(rp*rp)-1));
         V3 l=mad(v,norm(r),-vr);
         V3 u=len(l)>.01?norm(l):norm(cross(v3(0,0,1),r));
+        if (p->encuentro && len(cross(p->normal,norm(r)))>.01) u=norm(cross(p->normal,r));
         p->impulso=mad(mul(l,-1),u,vt); p->cuando=t+90;
         p->fase=R_PERI; p->nombre="Ajustar periapsis";
         if (len(p->impulso)>.15) return NULL;

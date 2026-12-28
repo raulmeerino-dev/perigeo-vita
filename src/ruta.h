@@ -2,9 +2,10 @@
 #define RUTA_H
 #include "nave.h"
 enum { R_FIN, R_PLANO, R_SALIDA, R_CORRIGE, R_TRANSITO, R_PERI, R_CAPTURA, R_BAJA, R_FRENA, R_FINAL,
-       R_SUBIR, R_CIRC, R_ESCAPE, R_VOLVER, R_AJUSTAR, R_SOLTA, R_REENTRA, R_PARA };
+       R_SUBIR, R_CIRC, R_ESCAPE, R_VOLVER, R_AJUSTAR, R_SOLTA, R_REENTRA, R_PARA, R_CAPTURA_TALOS };
 typedef struct {
-    int fase;
+    int fase, encuentro; /* índice de flota + 1 o NFLOTA + 1 para una operación */
+    V3 normal;
     double salida,llegada,cuando;
     V3 impulso, sitio;
     double pendiente,pendiente_inicial;

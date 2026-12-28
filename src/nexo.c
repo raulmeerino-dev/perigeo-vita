@@ -7,6 +7,7 @@
 enum { FLOTA_ID=128 };
 static int auto_nexo;
 static const char *contacto_auto;
+static double fase_auto;
 static double proxima=-1,minima,ultima;
 static V3 encuentro;
 static int indice(const Barco *b) { return b->objetivo-FLOTA_ID; }
@@ -231,30 +232,44 @@ int nexo_aproximar(void)
     if (tanque(&act,0)<.001 || act.energia<1) {
         aviso(ORO_,"Necesitas batería y combustible líquido"); return 0;
     }
+    /* La meta está 150 m por delante o por detrás en la misma órbita.
+       Igualar solo las velocidades en dos posiciones distintas dejaba una
+       deriva apreciable después de soltar los mandos. */
+    fase_auto=copysign(150/fmax(1,len(v)),dot(sub(act.r,r),v));
     estable(&act); auto_nexo=o?2:3; proxima=-1; sonido(SO_ACEPTAR);
     aviso(TURQ_,"Encuentro con %s   ·   Meta 150 m",contacto_auto);
     return 1;
 }
 static int aproximar(V3 pos,V3 vel,double dt)
 {
-    V3 d=sub(pos,act.r),rel=sub(vel,act.vel);
-    double r=len(d),error=r-150;
-    if (fabs(error)<3 && len(rel)<.65) {
-        auto_nexo=0; estable(&act); proxima=-1;
-        aviso(TURQ_,"En formación con %s",contacto_auto); sonido(SO_ACEPTAR); return 1;
-    }
+    V3 punto,tangente;
+    kepler(cuerpos[act.cuerpo].mu,pos,vel,fase_auto,&punto,&tangente);
+    V3 d=sub(punto,act.r),rel=sub(tangente,act.vel);
+    double r=len(d);
     if (dt<=0) return 0;
-    double v=fmin(65,fmin(.16*fabs(error),sqrt(1.35*fabs(error))));
-    V3 dv=mad(rel,norm(d),copysign(v,error));
+    /* Último impulso con la misma energía orbital específica. Evita que
+       una diferencia de período se convierta en deriva vuelta tras vuelta. */
+    int termina=r<.06 && len(rel)<fmin(.012,1.4*dt);
+    double v=fmin(65,fmin(.2*r,sqrt(1.35*r)));
+    V3 dv=mad(rel,norm(d),v);
+    if (termina) {
+        double rapidez=sqrt(dot(vel,vel)+2*cuerpos[act.cuerpo].mu*(1/len(act.r)-1/len(pos)));
+        dv=sub(mul(norm(tangente),rapidez),act.vel);
+    }
     double maximo=1.6*dt;
+    if (len(dv)>maximo) termina=0;
     dv=mul(dv,fmin(1,maximo/fmax(1e-10,len(dv))));
     double masa=nave_masa(&act.v,NULL,NULL,NULL);
     double gasto=masa*(1-exp(-len(dv)/2250));
     if (gasto>tanque(&act,0) || act.energia<.015*dt || r>30000 || !barco_en_railes(&act) || dt>2) {
         auto_nexo=0; aviso(ORO_,"Aproximación interrumpida"); return 0;
     }
-    orientar(&act,norm(d),dt); bombea(&act,-gasto);
+    orientar(&act,norm(sub(pos,act.r)),dt); bombea(&act,-gasto);
     act.vel=add(act.vel,dv); act.energia-=.015*dt;
+    if (termina) {
+        auto_nexo=0; estable(&act); proxima=-1;
+        aviso(TURQ_,"En formación con %s",contacto_auto); sonido(SO_ACEPTAR); return 1;
+    }
     return 0;
 }
 int nexo_paso(double dt)
@@ -365,6 +380,17 @@ void nexo_hud(int mapa)
     V3 pos,vel;
     if (o) { pos=o->r; vel=o->vel; }
     else if (auto_nexo!=3 || !op_orbital(act.cuerpo,pa.t,&pos,&vel)) return;
+    if (!mapa && !act.enlace) {
+        float a,b;
+        double d=len(sub(pos,act.r));
+        if (d>=35 && d<12000 && escena_localiza(pos,&a,&b) && a>22 && a<938 && b>80 && b<472) {
+            float radio=clampf(1900/d,10,26);
+            for (int i=0;i<4;i++) {
+                float ang=i*M_PI/2;
+                arco(a,b,radio,radio+2,ang-.37f,ang+.37f,TURQ_);
+            }
+        }
+    }
     float x=mapa?12:704,y=mapa?185:162;
     panel(x,y,248,148);
     rect(x,y,3,148,TURQ_);
@@ -382,6 +408,6 @@ void nexo_hud(int mapa)
             predice(o);
             if (proxima>pa.t+10) texto(T_PEQ,x+13,y+117,ORO_,IZQ,"Paso  %.1f km en %.0f s",minima*.001,proxima-pa.t);
             else texto(T_PEQ,x+13,y+117,ORO_,IZQ,"Paso actual   %.1f km",d*.001);
-        } else texto(T_PEQ,x+13,y+117,ORO_,IZQ,"%s",auto_nexo?"{O}   Cancelar":d<=5000 && v<=30 && nexo_puerto(&act) && nexo_puerto(o)?"{O}   Acoplar":d<=25000 && v<=90?"{O}   Acercarme":"Meta   25 km   ·   90 m/s");
+        } else texto(T_PEQ,x+13,y+117,ORO_,IZQ,"%s",auto_nexo?"{O}   Cancelar":d<=5000 && v<=30 && nexo_puerto(&act) && nexo_puerto(o)?"{O}   Acoplar":d<200 && v<1?"En formación":d<=25000 && v<=90?"{O}   Acercarme":"START   ·   Encuentro");
     }
 }
