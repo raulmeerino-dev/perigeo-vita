@@ -51,6 +51,10 @@ const Pieza piezas[NPIEZAS] = {
  {"bodega_pionera","Bodega Pionera","Sal de la nave para montar el rover, el laboratorio y los paneles.",C_ESTRUC,0,1.25f,1.25f,1.6f,.87f,0,0,0,0,2350,8,0,0,0,0},
  {"puerto_nexo","Puerto Nexo","Móntalo en la punta para acoplar dos vehículos y transferir combustible.",C_ESTRUC,0,1.25f,1.25f,.44f,.13f,0,0,0,0,1250,7,0,0,0,0},
  {"ala_delta","Ala Vencejo","Depósito alado con tren fijo. Despega de pista y frena al cortar gas.",C_TANQUE,0,1.25f,1.25f,4.8f,1.02f,3.8f,0,0,0,2200,6,0,0,0,0},
+ {"jet_boreal","Jet Boreal","Turbina con toma de aire. Solo funciona en atmósfera. Usa combustible de los tanques.",C_MOTOR,0,1.25f,1.25f,1.8f,.93f,0,128,3050,3050,1550,6,F_JET,0,0,0},
+ {"ala_milano","Ala Milano","Monta dos simétricas en un tanque. Su posición y ángulo cambian la sustentación.",C_LATERAL,1,3.9f,0,3.6f,.28f,0,0,0,0,420,6,0,9,0,0},
+ {"tren_lince","Tren Rodal","Par de ruedas. Instala un tramo delante del tanque y otro detrás. Frena al cortar gas.",C_ESTRUC,0,1.25f,1.25f,.45f,.13f,0,0,0,0,320,6,0,0,0,0},
+ {"torre_luz","Torre Centella","Torreta de apoyo. Necesita un segundo tripulante en cabina.",C_LATERAL,2,.45f,0,.77f,.125f,0,0,0,0,1250,11,0,0,0,0},
 };
 Evento eventos[48]; int neventos;
 static Evento *evento(int tipo, const Barco *b)
@@ -127,6 +131,7 @@ const Geo *nave_geo(const Nave *v)
     for (int i = 0; i < n; i++) { int c = i, d = i; while (g->arr[c] >= 0) c = g->arr[c]; while (g->aba[d] >= 0) d = g->aba[d]; g->cab[i] = c; g->bas[i] = d; }
     for (int i = 0; i < g->ni; i++) {
         Inst *o = &g->in[i]; const Pieza *p = PZ(v->h[o->g]); o->z -= z0; float d = sqrtf(o->x * o->x + o->y * o->y); g->r = fmaxf(g->r, p->lado ? d + p->db : d + fmaxf(p->db, p->dt) / 2);
+        if (v->h[o->g].p == P_TREN) g->r = fmaxf(g->r, d + 1.77f);
         if (v->h[o->g].p == P_DELTA) g->r = fmaxf(g->r, d + 4.1f);
         float a = p->lado ? o->z - p->alto / 2 : o->z; if (!p->lado || p->empuje > 0 || n == 1) { g->lo = fminf(g->lo, a); g->hi = fmaxf(g->hi, a + p->alto); }
     }
@@ -152,7 +157,7 @@ void plano_de_pila(Plano *p, const Pila *f)
 {
     memset(p, 0, sizeof *p); memcpy(p->nombre, f->nombre, sizeof p->nombre); int tot = f->n; p->n = f->n;
     for (int i = 0; i < f->n; i++) { Nodo *h = &p->h[i]; h->p = f->h[i].p; h->sep = f->h[i].sep; h->num = 1; if (i) { h->padre = i - 1; h->como = J_DEBAJO; } }
-    for (int i = 0; i < f->n; i++) for (int k = 0; k < 2; k++) if (f->h[i].lat[k] && f->h[i].nlat[k] && p->n < MAXP && tot + f->h[i].nlat[k] <= MAXI) { Nodo *h = &p->h[p->n++]; h->p = f->h[i].lat[k] - 1; h->padre = i; h->como = J_LADO; h->num = f->h[i].nlat[k]; h->ang = k ? 6 : 0; tot += h->num; }
+    for (int i = 0; i < f->n; i++) for (int k = 0; k < 2; k++) if (f->h[i].lat[k] && f->h[i].nlat[k] && p->n < MAXP && tot + f->h[i].nlat[k] <= MAXI) { Nodo *h = &p->h[p->n++]; h->p = f->h[i].lat[k] - 1; h->padre = i; h->como = J_LADO; h->num = f->h[i].nlat[k]; h->ang = h->p==P_TORRE ? PASO_ANG/4 : k ? 6 : 0; tot += h->num; }
 }
 int pila_de_plano(Pila *f, const Plano *p)
 {
@@ -161,7 +166,7 @@ int pila_de_plano(Pila *f, const Plano *p)
     memset(&v, 0, sizeof v); v.n = p->n; for (int i = 0; i < p->n; i++) memcpy(&v.h[i], &p->h[i], sizeof p->h[i]);
     g = nave_geo(&v); int fila[MAXP], vistos = 0; for (int i = g->cab[0]; i >= 0; i = g->aba[i]) { if (f->n >= MAXF || PZ(v.h[i])->lado) return 0; fila[i] = f->n; f->h[f->n].p = v.h[i].p; f->h[f->n++].sep = v.h[i].sep; vistos++; }
     for (int i = 0; i < p->n; i++) if (v.h[i].como == J_LADO) {
-        int l = PZ(v.h[i])->lado - 1; if (l < 0 || v.h[i].p == P_SEPL || v.h[i].z || v.h[i].ang != (l ? 6 : 0) || PZ(v.h[v.h[i].padre])->lado || v.h[v.h[i].padre].como == J_LADO) return 0;
+        int l = PZ(v.h[i])->lado - 1; if (l < 0 || v.h[i].p == P_SEPL || v.h[i].z || v.h[i].ang != (v.h[i].p==P_TORRE ? PASO_ANG/4 : l ? 6 : 0) || PZ(v.h[v.h[i].padre])->lado || v.h[v.h[i].padre].como == J_LADO) return 0;
         int j = fila[v.h[i].padre]; if (f->h[j].lat[l]) return 0;
         f->h[j].lat[l] = v.h[i].p + 1; f->h[j].nlat[l] = v.h[i].num; vistos++;
     }
@@ -315,7 +320,7 @@ int etapas(const Nave *v0, double gr, Etapa *e, int max)
         const Geo *g = nave_geo(&v); Etapa x; memset(&x, 0, sizeof x); x.eta = s0; float M = nave_masa(&v, NULL, NULL, NULL); x.masa = M; int van = 0;
         for (int k = 0; k < 4 * MAXP; k++) {
             float fl = 0, E = 0, E0 = 0, dt = 1e30f, gasto[MAXP] = {0}; int lleva = 0;
-            for (int i = 0; i < v.n; i++) if (motor_tira(&v, i)) { const Pieza *p = PZ(v.h[i]); float f = p->empuje / (p->isp * G0); fl += f * g->cop[i]; E += p->empuje * g->cop[i]; E0 += p->empuje * p->isp0 / p->isp * g->cop[i]; lleva |= !(m[mj] >> i & 1); if (propio(p)) dt = fminf(dt, v.h[i].comb / f); else gasto[g->reg[i]] += f * g->cop[i]; }
+            for (int i = 0; i < v.n; i++) if (motor_tira(&v, i)) { const Pieza *p = PZ(v.h[i]); float f = p->empuje / (p->isp * G0); fl += f * g->cop[i]; if (!(p->marcas & F_JET)) E += p->empuje * g->cop[i]; E0 += p->empuje * p->isp0 / p->isp * g->cop[i]; lleva |= !(m[mj] >> i & 1); if (propio(p)) dt = fminf(dt, v.h[i].comb / f); else gasto[g->reg[i]] += f * g->cop[i]; }
             for (int q = 0; q < g->nreg; q++) if (gasto[q] > 0) dt = fminf(dt, en_zona(&v, g, q) / gasto[q]);
             if (!k) { van = lleva; x.emp = E; x.emp0 = E0; x.twr = E0 / (M * gr); }
             if (fl <= 0 || (van && !lleva)) break;
@@ -341,7 +346,7 @@ float sep_prevista(const Nave *v, int i)
 V3 nave_presion(const Nave *v)
 {
     const Geo *g = nave_geo(v); V3 c = v3(0, 0, 0); double s = 0;
-    for (int i = 0; i < g->ni; i++) { const Inst *o = &g->in[i]; const Pieza *p = PZ(v->h[o->g]); if (p->lado && p->empuje <= 0 && !(p->marcas & F_ALETA)) continue; double k = p->marcas & F_ALETA ? .65 * p->extra : .06 * 1.1 * p->alto * (p->lado ? p->db : (p->db + p->dt) / 2) * (g->cab[o->g] == g->cab[0] ? 1 : .5); c = mad(c, p->lado ? centro(o, p) : v3(o->x, o->y, o->z + p->alto / 2), k); s += k; }
+    for (int i = 0; i < g->ni; i++) { const Inst *o = &g->in[i]; const Pieza *p = PZ(v->h[o->g]); if (p->lado && p->empuje <= 0 && !(p->marcas & F_ALETA) && v->h[o->g].p!=P_ALA) continue; double k = (p->marcas & F_ALETA) || v->h[o->g].p==P_ALA ? .65 * p->extra : .06 * 1.1 * p->alto * (p->lado ? p->db : (p->db + p->dt) / 2) * (g->cab[o->g] == g->cab[0] ? 1 : .5); c = mad(c, p->lado ? centro(o, p) : v3(o->x, o->y, o->z + p->alto / 2), k); s += k; }
     return s > 0 ? mul(c, 1 / s) : c;
 }
 const char *plano_aviso(const Plano *p)
@@ -356,7 +361,11 @@ const char *plano_aviso(const Plano *p)
     if (nada) return "Hay un desacoplador que no suelta nada";
     if (!motor) return "Falta un motor";
     Etapa e[2]; int n = etapas(&v, 9.81, e, 1);
-    if (n && e[0].twr < 1.05f) return "No despega: le falta empuje o le sobra peso";
+    int trenes=avion_trenes(&v), alas=0;
+    for (int i=0;i<v.n;i++) if (v.h[i].p==P_ALA) alas+=g->cop[i];
+    if (n && e[0].twr < (avion_es(&v)?.16f:1.05f)) return "No despega: le falta empuje o le sobra peso";
+    if (trenes==1) return "Aviso: añade otro tren al otro lado del tanque";
+    if (trenes && alas<2) return "Aviso: monta dos alas para volar en horizontal";
     return nave_tripu(&v) && !nave_marca(&v, F_PARA) && !avion_es(&v) ? "Aviso: sin paracaídas" : NULL;
 }
 
@@ -448,6 +457,11 @@ double barco_altura(const Barco *b, double t)
     double altura=len(b->r)-cuerpos[b->cuerpo].radio-hs;
     for (int i = 0; i < g->ni; i++) { /* extremo más bajo */
         const Inst *o = &g->in[i]; int e = extremo(v, g, o->g);
+        int pieza=v->h[o->g].p;
+        if (pieza==P_TREN || pieza==P_ALA) {
+            for (int j=pieza==P_TREN?0:-1; j<(pieza==P_TREN?2:0); j++)
+                baja=fmax(baja,-dot(sub(avion_contacto(o,j),com),u));
+        }
         if (v->h[o->g].p == P_DELTA) {
             V3 origen = sub(v3(o->x, o->y, o->z), com);
             for (int j = 0; j < LEN(avion_apoyo); j++)
@@ -493,7 +507,7 @@ double empuje_disponible(const Barco *b)
 {
     const Nave *v = &b->v; const Geo *g = nave_geo(v); double s = 0, p = b->qdin >= 0 ? densidad(b->cuerpo, len(b->r) - cuerpos[b->cuerpo].radio) / 1.225 : 0; int sig = siguiente_etapa(v), hay = 0;
     /* si aún no hay nada encendido, lo que se encenderá ahora */
-    for (int f = 0; f < 2 && !hay; f++) for (int i = 0; i < v->n; i++) { const Hueco *h = &v->h[i]; const Pieza *m = PZ(*h); if (!es_motor_activo(v, i) || !(f ? h->eta[0] == sig && !(h->est & E_ENC) : motor_tira(v, i)) || (propio(m) ? h->comb : en_zona(v, g, g->reg[i])) <= 0) continue; hay = 1; s += g->cop[i] * m->empuje * (m->isp + (m->isp0 - m->isp) * p) / m->isp; }
+    for (int f = 0; f < 2 && !hay; f++) for (int i = 0; i < v->n; i++) { const Hueco *h = &v->h[i]; const Pieza *m = PZ(*h); if (!es_motor_activo(v, i) || !(f ? h->eta[0] == sig && !(h->est & E_ENC) : motor_tira(v, i)) || (propio(m) ? h->comb : en_zona(v, g, g->reg[i])) <= 0) continue; hay = 1; s += g->cop[i] * ((m->marcas & F_JET) ? jet_empuje(p*1.225,len(barco_vsup(b))/sonido(b->cuerpo)) : m->empuje * (m->isp + (m->isp0 - m->isp) * p) / m->isp); }
     return s;
 }
 /* Impulso del desacoplador i en kN·s (masas en toneladas): hasta 2,4 el S, 9,6 el M y 1,6 cada lateral. Calibración de juego. */
@@ -709,10 +723,19 @@ static void paso(Barco *b, double t, double h, V3 mando)
     for (int f = 0; f < 2; f++) {
         for (int i = 0; i < v->n; i++) {
             Hueco *x = &v->h[i]; const Pieza *p = PZ(*x); if (!(x->est & E_ENC) || !es_motor_activo(v, i)) continue;
-            float gas = p->marcas & F_SOLIDO ? 1 : hay_e ? b->gas : 0, q = gas * p->empuje / (p->isp * G0) * h, k; if (q <= 0) continue;
+            float gas = p->marcas & F_SOLIDO ? 1 : hay_e ? b->gas : 0;
+            float fuerza=p->empuje, isp=p->isp;
+            if (p->marcas & F_JET) {
+                double mach=len(barco_vsup(b))/sonido(b->cuerpo);
+                fuerza=jet_empuje(rho,mach);
+                isp=jet_isp(rho,mach);
+                if (fuerza<=0 || isp<=0) continue;
+            }
+            float q=gas*fuerza/(isp*G0)*h, k;
+            if (q<=0) continue;
             if (propio(p)) { if (!f || x->comb <= 0) continue; k = fminf(1, x->comb / q); x->comb = fmaxf(0, x->comb - q); }
             else if (!f) { pide[g->reg[i]] += q * g->cop[i]; continue; } else k = da[g->reg[i]];
-            double e = k * gas * p->empuje * (p->isp + (p->isp0 - p->isp) * pres) / p->isp; if (e <= 0) continue;
+            double e = k * gas * fuerza * (p->isp + (p->isp0 - p->isp) * pres) / p->isp; if (e <= 0) continue;
             for (int j = 0; j < g->cop[i]; j++) { const Inst *o = &g->in[g->ini[i] + j]; double lx = o->x - com.x + (p->lado ? cosf(o->a) * p->db / 2 : 0), ly = o->y - com.y + (p->lado ? sinf(o->a) * p->db / 2 : 0); F += e; par.x += ly * e; par.y -= lx * e; if (!(p->marcas & F_SOLIDO)) gim += e * (p->lado ? .03 : .045) * fabs(com.z - o->z); }
         }
         if (!f) for (int q = 0; q < g->nreg; q++) if (pide[q] > 0) { float hay = en_zona(v, g, q); da[q] = fminf(1, hay / pide[q]); saca(v, g, q, pide[q] >= hay ? hay + 1 : pide[q]); }
@@ -720,7 +743,7 @@ static void paso(Barco *b, double t, double h, V3 mando)
     b->empuje = F;
     if (b->estado == S_POSADA) {
         double peso = m * c->mu / dot(b->r, b->r), ce = dot(eje, up); V3 c1; if (F > 0) { nave_inercia(v, &c1, NULL); mueve_com(b, sub(c1, com)); }
-        if (F * ce <= peso * 1.01 && !(ce < 0.8 && F > 0.4 * peso)) { barco_posado(b, t + h); b->g = c->g / G0; b->qdin = b->mach = b->alerta = 0; return; }
+        if (F * ce <= peso * 1.01 && !(ce < 0.8 && F > (avion_trenes(v)?.04:.4) * peso)) { barco_posado(b, t + h); b->g = c->g / G0; b->qdin = b->mach = b->alerta = 0; return; }
         b->estado = S_VUELO; if (b->t0 < 0) b->t0 = t; b->qsas = b->q;
     }
     /* --- aerodinámica --- */
@@ -738,7 +761,21 @@ static void paso(Barco *b, double t, double h, V3 mando)
             for (int k = 0; k < g->cop[i]; k++) { const Inst *o = &g->in[g->ini[i] + k]; area += a; anade(&fa, &par, v3(o->x - com.x, o->y - com.y, 0), v3(0, 0, cd * mc * a * 0.5 * rho * vm * aire.z / 1000)); }
         }
         for (int i = 0; i < g->ni; i++) { /* el giro también mueve el aire: amortigua */
-            const Inst *o = &g->in[i]; const Pieza *p = PZ(v->h[o->g]); if (p->lado && !(p->empuje > 0) && !(p->marcas & F_ALETA)) continue;
+            const Inst *o = &g->in[i]; const Pieza *p = PZ(v->h[o->g]);
+            if (v->h[o->g].p==P_ALA) {
+                /* Cada semiala tiene su propio viento e incidencia. Una
+                   pareja a 0 y 180 grados comparte el mismo extradós. */
+                double ang=remainder(o->a,M_PI);
+                V3 cp=sub(centro(o,p),com);
+                cp.z-=clampd(cp.z,-.72,.72);
+                V3 local=rotz(sub(cross(b->w,cp),aire),-ang);
+                V3 lift=avion_ala(local,.5*rho*dot(local,local),b->mach);
+                anade(&fa,&par,cp,mul(rotz(lift,ang),.5));
+                ctl_aire+=fmin(10,qd*.0009);
+                par=mad(par,b->w,-fmin(4,qd*.000175));
+                continue;
+            }
+            if (p->lado && !(p->empuje > 0) && !(p->marcas & F_ALETA)) continue;
             V3 e = sub(p->lado ? centro(o, p) : v3(o->x, o->y, o->z + p->alto / 2), com), w = sub(aire, cross(b->w, e));
             if (v->h[o->g].p == P_DELTA) {
                 /* Elevones compensan el desplazamiento del centro de masa
@@ -804,6 +841,14 @@ static void paso(Barco *b, double t, double h, V3 mando)
             #define ANILLO(ra, zz) for (int k = 0; k < 4; k++) { double an = o->a + M_PI / 2 * k; pt[np].p = v3(ox + (ra) * cos(an), oy + (ra) * sin(an), zz); pt[np].i = o->g; pt[np].pata = 0; pt[np++].tol = tol; }
             for (int i = 0; i < g->ni; i++) {
                 const Inst *o = &g->in[i]; const Pieza *p = PZ(v->h[o->g]); int e = extremo(v, g, o->g);
+                int pieza=v->h[o->g].p;
+                if (pieza==P_TREN || pieza==P_ALA) {
+                    for (int j=pieza==P_TREN?0:-1; j<(pieza==P_TREN?2:0); j++) {
+                        pt[np].p=avion_contacto(o,j);
+                        pt[np].i=o->g; pt[np].pata=j<0?0:2;
+                        pt[np++].tol=j<0?6:9;
+                    }
+                }
                 if (v->h[o->g].p == P_DELTA) for (int j = 0; j < LEN(avion_apoyo); j++) {
                     pt[np].p = add(v3(o->x, o->y, o->z), avion_apoyo[j]);
                     pt[np].i = o->g; pt[np].pata = j < 3 ? 2 : 0; pt[np++].tol = j < 3 ? 9 : 6;

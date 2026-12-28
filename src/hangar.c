@@ -161,7 +161,7 @@ void calcula(const Plano *p)
     }
     if (F1 > 0) cu.cot = mul(cu.cot, 1 / F1);
     cu.cop = nave_presion(v);
-    for (int i = 0; i < cu.ne; i++) { Etapa *e = &cu.e[i]; cu.mar[i] = e->dv0; cu.ep[i] = (e->emp + (e->emp0 - e->emp) * pr) / (e->masa * gr); cu.dv += e->dv; cu.dvmar += e->dv0; }
+    for (int i = 0; i < cu.ne; i++) { Etapa *e = &cu.e[i]; cu.mar[i] = e->dv0; cu.ep[i] = (e->emp<=0 && e->emp0>0 ? e->emp0*jet_empuje(pr*1.225,0)/piezas[P_JET].empuje : e->emp + (e->emp0 - e->emp) * pr) / (e->masa * gr); cu.dv += e->dv; cu.dvmar += e->dv0; }
     float tierra = cu.ne ? cu.e[0].emp0 / (cu.e[0].masa * gc) : 1; const char *a = plano_aviso(p); int ch = chocan(v, g);
     if (a && strncmp(a, "Aviso", 5)) nota(1, "%s", a);
     else if (!cu.ne && motor) nota(1, "El motor no tiene combustible: pon un tanque encima");
@@ -171,6 +171,14 @@ void calcula(const Plano *p)
     if (extra > 0) nota(0, "Refuerzo incluido +%d", extra);
     if (patas_cortas(v)) nota(0, "Patas demasiado altas. Bájalas para librar la tobera");
     int pista = avion_es(v);
+    int alas=0,torre=0;
+    for (int j=0;j<v->n;j++) {
+        if (v->h[j].p==P_ALA) alas+=g->cop[j];
+        if (v->h[j].p==P_TORRE) torre=1;
+    }
+    if (alas && avion_trenes(v)<2) nota(0,"Instala un Rodal delante y otro detrás del depósito");
+    if (alas==1) nota(0,"Usa dos alas en simetría para equilibrar");
+    if (torre && cu.tripu<2) nota(0,"Centella necesita dos plazas. Usa Garza o Albatros");
     if (!pista && cu.tripu && !nave_marca(v, F_PARA)) nota(0, "Sin paracaídas no hay vuelta");
     if (ancha) { const Hueco *h = &v->h[ancha], *o = &v->h[h->padre]; nota(0, "%s y %s no tienen el mismo ancho", piezas[h->como == J_ENCIMA ? h->p : o->p].nombre, piezas[h->como == J_ENCIMA ? o->p : h->p].nombre); }
     if (cu.ne) { int q = motor_perdido(v); if (q >= 0) nota(0, "%s se suelta sin haberse encendido", piezas[q].nombre); }
@@ -226,12 +234,13 @@ static void buscar_ala(void)
 static int desde_fila(int c, int n, int v) { int d = c - v / 2; return d > n - v ? (n > v ? n - v : 0) : d < 0 ? 0 : d; }
 static double motor_superficie(const Pieza *p)
 {
+    if (p->marcas&F_JET) return jet_empuje(densidad(hg.ref,0),0);
     double pr=densidad(hg.ref,0)/1.225;
     return fmax(0,p->empuje*(p->isp+(p->isp0-p->isp)*pr)/p->isp);
 }
 static void resumen(int z, char *s, int n)
 {
-    const Pieza *p = &piezas[z]; if (!pieza_libre(z)) snprintf(s, n, "%s", tecs[p->tec].nombre); else if (p->empuje > 0) snprintf(s,n,"%s %.0f / Vacío %.0f kN",cuerpos[hg.ref].nombre,motor_superficie(p),p->empuje); else if (z == P_DELTA) snprintf(s, n, "Ala delta · Pista"); else if (p->comb > 0) snprintf(s, n, "%.0f t de combustible", p->comb);
+    const Pieza *p = &piezas[z]; if (!pieza_libre(z)) snprintf(s, n, "%s", tecs[p->tec].nombre); else if (p->empuje > 0) snprintf(s,n,"%s %.0f / Vacío %.0f kN",cuerpos[hg.ref].nombre,motor_superficie(p),p->marcas&F_JET?0.:p->empuje); else if (z == P_DELTA) snprintf(s, n, "Ala delta · Pista"); else if (p->comb > 0) snprintf(s, n, "%.0f t de combustible", p->comb);
     else if (p->tripu) snprintf(s, n, "%d piloto%s", p->tripu, p->tripu > 1 ? "s" : ""); else if (p->cat == C_MANDO) snprintf(s, n, "Sin piloto"); else snprintf(s, n, "%.0f kg", p->masa * 1000);
 }
 static void dato(float *y, const char *a, u32 c, const char *f, ...) __attribute__((format(printf, 4, 5)));
@@ -249,10 +258,10 @@ static void ficha(int z, float y)
         y += 20;
         for (int i = 0; i < 2; i++) {
             u32 c = i ? CREMA_ : TURQ_;
-            double f = i ? p->empuje : suelo;
+            double f = i ? (p->marcas&F_JET ? 0 : p->empuje) : suelo;
             texto(T_PEQ, izq, y, c, IZQ, "%s", i ? "Vacío" : cuerpos[hg.ref].nombre);
             texto(T_PEQ, centro, y, c, DER, "%.1f kN", f);
-            texto(T_PEQ, der, y, c, DER, "%.0f s", p->isp * f / p->empuje);
+            texto(T_PEQ, der, y, c, DER, "%.0f s", p->marcas&F_JET?jet_isp(i?0:densidad(hg.ref,0),0):p->isp * f / p->empuje);
             y += 20;
         }
     }
@@ -547,9 +556,10 @@ static void cifras_dib(void)
     texto(T_NOR, r - 7, y + 1, TURQ_, CEN, "{>}");
     texto(T_NOR, cx, y + 1, TURQ_, CEN, "Suelo de %s", cuerpos[hg.ref].nombre);
     y += 31;
+    int turbina=cu.ne && cu.e[0].emp<=0 && cu.e[0].emp0>0;
     if (vis) {
         texto(T_PEQ, x, y, GRIS_, IZQ, "Etapa");
-        texto(T_PEQ, x + 86, y, GRIS_, CEN, "Delta-v");
+        texto(T_PEQ, x + 86, y, GRIS_, CEN, turbina?"Duración":"Delta-v");
         texto(T_PEQ, r, y, GRIS_, DER, "Empuje/peso");
         y += 22;
     } else {
@@ -563,15 +573,18 @@ static void cifras_dib(void)
         rect(x - 6, y, 28, h - 1, 0xff3a2a20u);
         texto(fuente, x + 8, y, CREMA_, CEN, "%d", i + 1);
         dinero(s, sizeof s, cu.e[i].dv);
-        texto(fuente, x + 86, y, CREMA_, CEN, "%s m/s", s);
+        if (turbina) texto(fuente,x+86,y,CREMA_,CEN,"%.0f s",cu.e[i].t);
+        else texto(fuente, x + 86, y, CREMA_, CEN, "%s m/s", s);
         texto(fuente, r, y, i || pista ? CREMA_ : w < 1 ? ROJO_ : w < 1.2f ? ORO_ : TURQ_, DER, "%.2f", w);
         y += h;
     }
     y += 3;
     dinero(s, sizeof s, cu.dv);
-    if (cu.ne > vis) texto(T_PEQ, x, y + 3, GRIS_, IZQ, "%d etapas", cu.ne);
+    if (turbina) texto(T_PEQ,x,y+3,GRIS_,IZQ,"Solo con aire");
+    else if (cu.ne > vis) texto(T_PEQ, x, y + 3, GRIS_, IZQ, "%d etapas", cu.ne);
     else texto(T_PEQ, x, y + 3, GRIS_, IZQ, "Delta-v vacío");
-    texto(T_NOR, r, y, CREMA_, DER, "%s m/s", s);
+    if (turbina) texto(T_NOR,r,y,TURQ_,DER,"%.0f kN",cu.ep[0]*cu.e[0].masa*cuerpos[hg.ref].g);
+    else texto(T_NOR, r, y, CREMA_, DER, "%s m/s", s);
     /* El lanzamiento sigue siendo desde Talos. La referencia solo modifica
        el empuje y el peso que se consultan en el banco de pruebas. */
     if (pista) {
@@ -638,7 +651,14 @@ static void construir_cuadro(float dt)
 {
     static int dv, dh; static float tv, th; int v = palanca(en.ly, dt, &dv, &tv), h = palanca(en.lx, dt, &dh, &th);
     int z; if (catalogo_cuadro()) en.nue |= B_CRUZ;
-    z = elegida(); int lat = z >= 0 && piezas[z].lado;
+    static int ultima=-1;
+    z = elegida();
+    if (z!=ultima) {
+        if (z==P_ALA || z==P_AZOR) sim=1;
+        else if (z==P_TORRE) sim=0;
+        ultima=z;
+    }
+    int lat = z >= 0 && piezas[z].lado;
     if (v && P->n) { int s = hg.sel + v; if (s >= 0 && s < P->n) { hg.sel = s; sonido(SO_MOVER); } }
     if (P->n && z >= 0) { int *q = lat ? &sim : &donde, n = lat ? LEN(simetrias) : 4; float w = lat ? 44 : 84; if (h && *q + h >= 0 && *q + h < n) { *q += h; sonido(SO_MOVER); } for (int k = 0; k < n; k++) if (tocado(MEDIO - n * w / 2 + k * w, 470, w, 36)) { *q = k; sonido(SO_MOVER); } }
     if (toque_breve(284, 80, 400, 360)) { Cam c = ojo(); float x, y0, y1; for (int i = 0; i < P->n; i++) { float b = hueco_z(&cu.v, i); if (proy(&c, b, &x, &y0) && proy(&c, b + PZ(i)->alto, &x, &y1) && gesto.y <= y0 && gesto.y > y1) { hg.sel = i; sonido(SO_MOVER); } } }

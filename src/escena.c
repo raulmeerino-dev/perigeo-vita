@@ -160,7 +160,11 @@ static void llama(const Cam *cam, const M4 *w, float x, float y, float z, float 
 {
     enum { A = 9 }; static const float tt[A] = {0, .05f, .12f, .20f, .30f, .42f, .56f, .76f, 1}, rad[3] = {1, .80f, .52f}, la[3] = {1, .62f, .36f}, op[3] = {.50f, .65f, .95f}; Aro o[3 * A], *q = o; lar *= 1 + .06f * osc(k); z += .03f;
     if (llamas > 12 && llamas_i++ % (1 + llamas / 80)) return; /* con muchas bocas, chorros más simples y no todos */
-    float col[3][3] = {{1, .42f, .14f}, {1, .66f, .30f}, {1, .93f, .78f}}; static const float nu[3][3] = {{.35f, .40f, 1}, {.5f, .6f, 1}, {.85f, .92f, 1}}, va[3][3] = {{.42f, .50f, .95f}, {.80f, .74f, .95f}, {1, .96f, .92f}}; if (nuclear) memcpy(col, nu, sizeof nu); else if (!solido) for (int j = 0; j < 9; j++) (&col[0][0])[j] += ((&va[0][0])[j] - (&col[0][0])[j]) * vac * .85f;
+    float col[3][3] = {{1, .42f, .14f}, {1, .66f, .30f}, {1, .93f, .78f}}; static const float nu[3][3] = {{.35f, .40f, 1}, {.5f, .6f, 1}, {.85f, .92f, 1}}, va[3][3] = {{.42f, .50f, .95f}, {.80f, .74f, .95f}, {1, .96f, .92f}}; if (nuclear==F_JET) {
+        const float azul[3][3]={{.14f,.38f,1},{.29f,.69f,1},{.86f,.98f,1}};
+        memcpy(col,azul,sizeof col);
+        lar*=.28f; vac=0;
+    } else if (nuclear) memcpy(col, nu, sizeof nu); else if (!solido) for (int j = 0; j < 9; j++) (&col[0][0])[j] += ((&va[0][0])[j] - (&col[0][0])[j]) * vac * .85f;
     for (int c = 0; c < 3; c++) for (int j = 0; j < A; j++, q++) { float t = tt[j], ab = vac * (c == 0 ? 1 : c == 1 ? .55f : .2f), al = (1 - t) * op[c] * (1 - .55f * vac * suave(0, .3f, t)); al *= c ? 1 - t * .5f : 1 - t; if (c && !solido) al *= 1 + .35f * (1 - vac) * cosf(j * 3.14159f);
         q->z = z - lar * la[c] * t; q->r = r * rad[c] * (1 + ab * 2.7f * sqrtf(t) - (1 - vac) * t * (solido ? .35f : .72f)); q->a = al; q->c[0] = col[c][0]; q->c[1] = col[c][1] * (1 - .35f * t); q->c[2] = col[c][2] * (1 - (nuclear || vac > .5f ? .2f : .5f) * t); }
     if (llamas > 12) { for (int c = 0; c < 2; c++) for (int j = 0; j < 5; j++) o[c * 5 + j] = o[(c + 1) * A + j * 2]; chorro(cam, w, x, y, o, 2, 5, 6); return; }
@@ -253,7 +257,7 @@ void nave_dib(const Nave *v, V3 pos, Q q, const Cam *c, Luz l, float gas, int pa
     if (gas < 0) return;
     u8 tira[MAXP]; llamas = llamas_i = 0; for (int i = 0; i < v->n; i++) { tira[i] = motor_tira(v, i); if (tira[i]) llamas += g->cop[i] * boca[v->h[i].p].n; }
     float vac = 1 - suave(0, .6f, aire); for (int i = 0; i < g->ni; i++) { const Inst *o = &g->in[i]; if (!tira[o->g]) continue; int z = v->h[o->g].p, s = piezas[z].marcas & F_SOLIDO; const Boca *b = &boca[z]; float e = s ? 1 : gas, C = cosf(o->a), S = sinf(o->a); if (e <= .01f) continue;
-        for (int j = 0; j < b->n; j++) llama(c, &w, o->x + b->x[j] * C - b->y[j] * S, o->y + b->x[j] * S + b->y[j] * C, o->z + b->z, b->r[j], (b->r[j] * 5 + 1) * (.8f + 1.5f * e) * (s ? 1.5f : 1), vac, i * 4 + j, s, piezas[z].marcas & F_NUCLEAR); }
+        for (int j = 0; j < b->n; j++) llama(c, &w, o->x + b->x[j] * C - b->y[j] * S, o->y + b->x[j] * S + b->y[j] * C, o->z + b->z, b->r[j], (b->r[j] * 5 + 1) * (.8f + 1.5f * e) * (s ? 1.5f : 1), vac, i * 4 + j, s, piezas[z].marcas & (F_NUCLEAR|F_JET)); }
 }
 
 void escena_estela(const Cam *cam,const M4 *m)

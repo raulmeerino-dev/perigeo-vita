@@ -4,7 +4,7 @@
 #include "mundo.h"
 enum { C_MANDO, C_TANQUE, C_MOTOR, C_ESTRUC, C_LATERAL, C_CIENCIA, NCATS };
 extern const char *categorias[NCATS];
-enum { F_SOLIDO = 1, F_PARA = 2, F_SEP = 4, F_ESCUDO = 8, F_ALETA = 16, F_PATA = 32, F_SOLAR = 64, F_ANTENA = 128, F_PUNTA = 256, F_MANDOALETA = 512, F_NUCLEAR = 1024 };
+enum { F_SOLIDO = 1, F_PARA = 2, F_SEP = 4, F_ESCUDO = 8, F_ALETA = 16, F_PATA = 32, F_SOLAR = 64, F_ANTENA = 128, F_PUNTA = 256, F_MANDOALETA = 512, F_NUCLEAR = 1024, F_JET = 2048 };
 typedef struct {
     const char *id, *nombre, *desc; int cat, lado;     /* lado: 0 pila, 1 lateral grande, 2 lateral pequeño */
     float db, dt, alto;                                /* diámetros abajo y arriba */
@@ -15,7 +15,7 @@ typedef struct {
 } Pieza;
 enum { P_GORRION, P_ALBATROS, P_GARZA, P_MIRLO, P_PARA, P_NARIZ, P_S1, P_S2, P_S3, P_M1, P_M2, P_M3, P_ADAPT, P_PETARDO, P_TRUENO,
        P_YUNQUE, P_CHISPA, P_COLIBRI, P_ATOMO, P_TITAN, P_COMETA, P_SEPS, P_SEPM, P_ESCS, P_ESCM, P_LAB,
-       P_ALETA, P_ALETAM, P_LPET, P_LTRU, P_LGEM, P_PATA, P_PARAL, P_SOLAR, P_BAT, P_ANT, P_TERMO, P_BARO, P_MAGNE, P_SISMO, P_SEPL, P_LINCE, P_AZOR, P_PIONERA, P_NEXO, P_DELTA, NPIEZAS };
+       P_ALETA, P_ALETAM, P_LPET, P_LTRU, P_LGEM, P_PATA, P_PARAL, P_SOLAR, P_BAT, P_ANT, P_TERMO, P_BARO, P_MAGNE, P_SISMO, P_SEPL, P_LINCE, P_AZOR, P_PIONERA, P_NEXO, P_DELTA, P_JET, P_ALA, P_TREN, P_TORRE, NPIEZAS };
 extern const Pieza piezas[NPIEZAS];
 /* Una nave es un árbol de grupos. Cada grupo son num copias iguales de una pieza repartidas alrededor de su padre,
    y cuelga entero de cada copia del padre. h[0] es la raíz y todo padre va antes que sus hijos.
