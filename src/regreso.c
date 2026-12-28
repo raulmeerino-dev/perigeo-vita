@@ -2,15 +2,15 @@
    mantiene su estado hasta que el piloto ejecuta cada impulso. */
 #include "ruta.h"
 
-static double desnivel(V3 u,V3 x,V3 y)
+static double desnivel(int luna,V3 u,V3 x,V3 y)
 {
-    double h=suelo(GUIJA,u),p=0;
+    double h=suelo(luna,u),p=0;
     for (int i=0;i<8;i++) {
         double a=i*M_PI/4;
         V3 direccion=mad(mul(x,cos(a)),y,sin(a));
         for (int d=3;d<=12;d*=4) {
-            V3 q=norm(mad(u,direccion,d/cuerpos[GUIJA].radio));
-            p=fmax(p,fabs(suelo(GUIJA,q)-h)/d);
+            V3 q=norm(mad(u,direccion,d/cuerpos[luna].radio));
+            p=fmax(p,fabs(suelo(luna,q)-h)/d);
         }
     }
     return atan(p)*180/M_PI;
@@ -19,13 +19,14 @@ static double desnivel(V3 u,V3 x,V3 y)
    los desvíos grandes y se comprueba la huella de las patas y su entorno. */
 void ruta_sitio(RutaNix *p,const Barco *b,double t)
 {
-    V3 u=a_fijo(GUIJA,norm(b->r),t);
+    int luna=b->cuerpo;
+    V3 u=a_fijo(luna,norm(b->r),t);
     V3 x=norm(cross(fabs(u.z)<.95?v3(0,0,1):v3(1,0,0),u)),y=cross(u,x);
     double mejor=INFINITY;
     for (int j=0;j<=36;j++) {
         double a=j*M_PI/6, d=j?15*(1+(j-1)/12):0;
-        V3 q=norm(mad(u,mad(mul(x,cos(a)),y,sin(a)),d/cuerpos[GUIJA].radio));
-        double pendiente=desnivel(q,x,y),coste=pendiente+d*.013;
+        V3 q=norm(mad(u,mad(mul(x,cos(a)),y,sin(a)),d/cuerpos[luna].radio));
+        double pendiente=desnivel(luna,q,x,y),coste=pendiente+d*.013;
         if (!j) p->pendiente_inicial=pendiente;
         if (coste<mejor) {
             mejor=coste; p->sitio=q; p->pendiente=pendiente;
@@ -126,7 +127,7 @@ const char *ruta_retorno(RutaNix *p,const Barco *b,double t)
         if (!isfinite(dt) || dt<15) return "Sin margen para circularizar";
         kepler(n->mu,b->r,b->vel,dt,&r,&v);
         p->impulso=mad(mul(v,-1),norm(cross(o.en,r)),sqrt(n->mu/len(r)));
-        p->cuando=t+dt; p->fase=R_CIRC; p->nombre="Órbita de Nix";
+        p->cuando=t+dt; p->fase=R_CIRC; p->nombre=ruta_luna(p)==NACAR?"Órbita de Sira":"Órbita de Nix";
         break;
     }
     case R_CIRC:

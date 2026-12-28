@@ -1,6 +1,7 @@
 /* El tiempo permanece detenido en el selector del piloto automático. */
 #include "destinos.h"
 #include "cita.h"
+#include "ruta.h"
 #include "juego.h"
 #include "nexo.h"
 #include "operaciones.h"
@@ -27,7 +28,8 @@ static int astro_fila(int i)
     return act.cuerpo==NACAR?GUIJA:NACAR;
 }
 int destinos_astro(void) { return astro_fila(indice); }
-double destinos_altura(void) { return 1000*cotas[destinos_astro()==BRISA][cota]; }
+int destinos_aterrizar(void) { return destinos_astro()!=BRISA && cota==4; }
+double destinos_altura(void) { return destinos_aterrizar()?40000:1000*cotas[destinos_astro()==BRISA][cota]; }
 
 void destinos_abrir(void)
 {
@@ -51,17 +53,27 @@ static int orbitas(int hayLista,int cambio)
 {
     indice=menu_mover(indice,2);
     for (int i=0;i<2;i++) if (!cambio && toque_breve(X0+12,149+i*50,ANCHO_LISTA-24,48)) indice=i;
+    int destino=destinos_astro(),n=destino==BRISA?4:5,paso=680/n;
+    if (cota>=n) cota=1;
+    for (int j=0;j<n;j++) if (toque_breve(X0+14+paso*j,286,paso-8,46)) {
+        cota=j; sonido(SO_MOVER);
+    }
     if (en.nue&(B_IZQ|B_DER)) {
-        cota=(cota+((en.nue&B_DER)?1:3))%4;
+        cota=(cota+((en.nue&B_DER)?1:n-1))%n;
         sonido(SO_MOVER);
     }
-    int destino=destinos_astro();
+    int suelo_elegido=destinos_aterrizar();
     double minimo;
     const char *fallo=cita_traslado(destino,reserva,&minimo);
+    if (suelo_elegido) {
+        minimo+=ruta_reserva_descenso(destino);
+        if (!fallo) fallo=ruta_apoyos(&act);
+        if (!fallo && reserva<minimo) fallo="Falta combustible para el descenso";
+    }
     rect(0,0,ANCHO,ALTO,0x9014100cu);
     panel(X0,90,ANCHO_LISTA,364);
     rect(X0,90,ANCHO_LISTA,3,CORAL_);
-    texto(T_TIT,X0+18,98,CREMA_,IZQ,"Órbita de llegada");
+    texto(T_TIT,X0+18,98,CREMA_,IZQ,"Destino del viaje");
     if (hayLista) texto(T_NOR,X0+390,100,TURQ_,CEN,"{C} Encuentros");
     texto(T_PEQ,X1-24,106,GRIS_,DER,"Desde %s",cuerpos[act.cuerpo].nombre);
     for (int i=0;i<2;i++) {
@@ -75,19 +87,18 @@ static int orbitas(int hayLista,int cambio)
               act.cuerpo!=BRISA && c!=BRISA?"Escala en Talos":"Trayecto directo");
         texto(T_PEQ,X1-26,fila+12,CREMA_,DER,"%s",m);
     }
-    texto(T_PEQ,X0+24,259,GRIS_,IZQ,"Altitud de la órbita circular");
+    texto(T_PEQ,X0+24,259,GRIS_,IZQ,destino==BRISA?"Altitud de la órbita circular":"Órbita o superficie");
     texto(T_PEQ,X1-24,259,GRIS_,DER,"Izquierda / derecha");
-    for (int j=0;j<4;j++) {
-        int x=X0+14+170*j;
-        if (toque_breve(x,286,162,46)) { cota=j; sonido(SO_MOVER); }
-        char m[24]; snprintf(m,sizeof m,"%d km",cotas[destino==BRISA][j]);
-        opcion(x,288,162,m,j==cota,1);
+    for (int j=0;j<n;j++) {
+        char m[24]="Suelo";
+        if (j<4) snprintf(m,sizeof m,"%d km",cotas[destino==BRISA][j]);
+        opcion(X0+14+paso*j,288,paso-8,m,j==cota,1);
     }
     if (minimo>0) texto(T_PEQ,X0+24,343,CREMA_,IZQ,"Reserva mínima %.0f m/s",minimo);
     texto(T_PEQ,X1-24,343,reserva<minimo?ORO_:TURQ_,DER,"Disponibles %.0f m/s",reserva);
-    texto(T_PEQ,X0+24,372,fallo?ORO_:GRIS_,IZQ,"%s",fallo?fallo:"El piloto frenará en órbita y te devolverá el control.");
+    texto(T_PEQ,X0+24,372,fallo?ORO_:GRIS_,IZQ,"%s",fallo?fallo:suelo_elegido?"Captura a 40 km, búsqueda de terreno y descenso con patas.":"El piloto frenará en órbita y te devolverá el control.");
     opcion(X0+12,403,185,"{O} Volver",0,1);
-    opcion(X1-338,403,326,"{X} Viajar y orbitar",!fallo,!fallo);
+    opcion(X1-338,403,326,suelo_elegido?"{X} Viajar y aterrizar":"{X} Viajar y orbitar",!fallo,!fallo);
     if (toque_breve(X0+12,399,185,48)) return -1;
     if (!(en.nue&B_CRUZ) && !toque_breve(X1-338,399,326,48)) return 0;
     if (fallo) { sonido(SO_NO); return 0; }

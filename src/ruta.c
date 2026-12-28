@@ -22,6 +22,28 @@ double ruta_presupuesto(const Barco *b)
     return 1250+plano+velocidad(c->mu,o.pe,cuerpos[GUIJA].a)-sqrt(c->mu/o.pe)+
         1.4*o.e*sqrt(c->mu/o.pe)+(o.incl>M_PI/2?180:0);
 }
+/* Margen para la salida de una órbita lunar baja, el frenado horizontal
+   y la caída desde 10,5 km. El límite se revisa después de la captura. */
+double ruta_reserva_descenso(int luna)
+{
+    const Cuerpo *c=cuerpos+luna;
+    double rp=c->radio+10500;
+    return velocidad(c->mu,rp,c->radio+120000)+sqrt(2*c->g*10500)+125;
+}
+
+const char *ruta_apoyos(const Barco *b)
+{
+    const Geo *g=nave_geo(&b->v);
+    int apoyos=0;
+    for (int i=0;i<g->ni;i++) {
+        const Inst *o=g->in+i;
+        const Hueco *h=b->v.h+o->g;
+        if (!(piezas[h->p].marcas&F_PATA) || (h->est&E_ROTO)) continue;
+        if (pata_pie(o,g->lo).z<=g->lo-.12) apoyos++;
+    }
+    return apoyos<3?"Revisa las patas":NULL;
+}
+
 static void estado(const Barco *b,double dt,V3 *r,V3 *v)
 {
     kepler(cuerpos[b->cuerpo].mu,b->r,b->vel,dt,r,v);
