@@ -1,4 +1,5 @@
 #include "nave.h"
+#include "avion.h"
 #include "operaciones.h"
 #define G0 9.80665
 const char *categorias[NCATS] = {"Mando", "Tanques", "Motores", "Estructura", "Laterales", "Ciencia"};
@@ -49,6 +50,7 @@ const Pieza piezas[NPIEZAS] = {
  {"interceptor_azor","Misil Azor","Una salva por grupo. Se utiliza desde Operaciones en vuelo.",C_LATERAL,1,.34f,0,2.4f,.09f,0,0,0,0,690,2,0,0,0,0},
  {"bodega_pionera","Bodega Pionera","Sal de la nave para montar el rover, el laboratorio y los paneles.",C_ESTRUC,0,1.25f,1.25f,1.6f,.87f,0,0,0,0,2350,8,0,0,0,0},
  {"puerto_nexo","Puerto Nexo","Móntalo en la punta para acoplar dos vehículos y transferir combustible.",C_ESTRUC,0,1.25f,1.25f,.44f,.13f,0,0,0,0,1250,7,0,0,0,0},
+ {"ala_delta","Ala Vencejo","Depósito alado con tren fijo. Despega de pista y frena al cortar gas.",C_TANQUE,0,1.25f,1.25f,4.8f,1.02f,3.8f,0,0,0,2200,6,0,0,0,0},
 };
 Evento eventos[48]; int neventos;
 static Evento *evento(int tipo, const Barco *b)
@@ -111,6 +113,11 @@ const Geo *nave_geo(const Nave *v)
             else {
                 float zc = h->z * PASO_Z, r = a->lado ? a->db : (a->db + (a->dt - a->db) * clampf(zc / a->alto + .5f, 0, 1)) / 2; if (a->lado) o->a = q->a; else o->a += 2 * M_PI * m / h->num;
                 r += p->lado ? 0 : fmaxf(p->db, p->dt) / 2; o->x += r * cosf(o->a); o->y += r * sinf(o->a); o->z = q->z + (a->lado ? 0 : a->alto / 2) + zc - (p->lado ? 0 : p->alto / 2);
+                /* Dos puntos de anclaje bajo el ala. Los laterales libres
+                   conservan la posición marcada por quien edita la nave. */
+                if (v->h[j].p == P_DELTA && h->p == P_AZOR && h->num == 2 && !h->ang) {
+                    o->x = q->x + (m ? -1.83f : 1.83f); o->y = q->y - .37f;
+                }
             }
         }
     }
@@ -120,6 +127,7 @@ const Geo *nave_geo(const Nave *v)
     for (int i = 0; i < n; i++) { int c = i, d = i; while (g->arr[c] >= 0) c = g->arr[c]; while (g->aba[d] >= 0) d = g->aba[d]; g->cab[i] = c; g->bas[i] = d; }
     for (int i = 0; i < g->ni; i++) {
         Inst *o = &g->in[i]; const Pieza *p = PZ(v->h[o->g]); o->z -= z0; float d = sqrtf(o->x * o->x + o->y * o->y); g->r = fmaxf(g->r, p->lado ? d + p->db : d + fmaxf(p->db, p->dt) / 2);
+        if (v->h[o->g].p == P_DELTA) g->r = fmaxf(g->r, d + 4.1f);
         float a = p->lado ? o->z - p->alto / 2 : o->z; if (!p->lado || p->empuje > 0 || n == 1) { g->lo = fminf(g->lo, a); g->hi = fmaxf(g->hi, a + p->alto); }
     }
     if (g->lo > g->hi) g->lo = g->hi = 0;
@@ -173,6 +181,7 @@ double nave_inercia(const Nave *v, V3 *com, double I[6])
         if (h->p==P_PIONERA) q-=.26*!!(h->est&32)+.28*!!(h->est&64)+.15*!!(h->est&128);
         V3 r = centro(&g->in[i], p); m += q; c = mad(c, r, q); if (!I) continue;
         double d = (p->lado ? p->db : fmax(p->db, p->dt)) / 2, ax = q * d * d / 2, tr = ax / 2 + q * p->alto * p->alto / 12;
+        if (h->p == P_DELTA) { s[1] += 2.4; s[2] += 2.4; } /* masa de las semialas */
         s[0] += q * (r.y * r.y + r.z * r.z) + tr; s[1] += q * (r.x * r.x + r.z * r.z) + tr; s[2] += q * (r.x * r.x + r.y * r.y) + ax; s[3] -= q * r.x * r.y; s[4] -= q * r.x * r.z; s[5] -= q * r.y * r.z;
     }
     if (m < .01) m = .01;
@@ -348,7 +357,7 @@ const char *plano_aviso(const Plano *p)
     if (!motor) return "Falta un motor";
     Etapa e[2]; int n = etapas(&v, 9.81, e, 1);
     if (n && e[0].twr < 1.05f) return "No despega: le falta empuje o le sobra peso";
-    return nave_tripu(&v) && !nave_marca(&v, F_PARA) ? "Aviso: sin paracaídas" : NULL;
+    return nave_tripu(&v) && !nave_marca(&v, F_PARA) && !avion_es(&v) ? "Aviso: sin paracaídas" : NULL;
 }
 
 /* --- barco --- */
@@ -391,7 +400,9 @@ static int extremo(const Nave *v, const Geo *g, int i) { const Pieza *p = PZ(v->
 V3 pata_recorrido(const Inst *o, double base)
 {
     double baja=clampd(o->z+PIE_Z-base+.50,0,2.50);
-    return v3(.48*baja,0,-baja);
+    /* Los motores cortos necesitan también una base de apoyo ancha.
+       Abrir al menos 60 cm la zapata antes de extender el vástago. */
+    return v3(fmax(.60,.48*baja),0,-baja);
 }
 V3 pata_pie(const Inst *o, double base)
 {
@@ -437,6 +448,11 @@ double barco_altura(const Barco *b, double t)
     double altura=len(b->r)-cuerpos[b->cuerpo].radio-hs;
     for (int i = 0; i < g->ni; i++) { /* extremo más bajo */
         const Inst *o = &g->in[i]; int e = extremo(v, g, o->g);
+        if (v->h[o->g].p == P_DELTA) {
+            V3 origen = sub(v3(o->x, o->y, o->z), com);
+            for (int j = 0; j < LEN(avion_apoyo); j++)
+                baja = fmax(baja, -dot(add(origen, avion_apoyo[j]), u));
+        }
         if (b->patas && (PZ(v->h[o->g])->marcas&F_PATA)) {
             V3 pie=sub(pata_pie(o,g->lo),com);
             double fondo=-dot(pie,u);
@@ -470,6 +486,7 @@ void barco_en_rampa(Barco *b, const Plano *p, double t)
     /* +Y de la nave mira al norte y +X al sur-este: cabecear hacia abajo inclina al este */
     V3 z = base_dir, este = v3(-z.y, z.x, 0); b->qf = qbase(cross(mul(este, -1), z), mul(este, -1), z);
     b->rf = add(mul(z, cuerpos[BRISA].radio + BASE_H_M + 1.2 + com.z - nave_geo(&b->v)->lo), qrot(b->qf, v3(com.x, com.y, 0)));
+    if (avion_es(&b->v)) avion_pista(b, com);
     b->estado = S_POSADA; barco_posado(b, t); b->qsas = b->q; b->tripu = nave_tripu(&b->v);
 }
 double empuje_disponible(const Barco *b)
@@ -723,6 +740,14 @@ static void paso(Barco *b, double t, double h, V3 mando)
         for (int i = 0; i < g->ni; i++) { /* el giro también mueve el aire: amortigua */
             const Inst *o = &g->in[i]; const Pieza *p = PZ(v->h[o->g]); if (p->lado && !(p->empuje > 0) && !(p->marcas & F_ALETA)) continue;
             V3 e = sub(p->lado ? centro(o, p) : v3(o->x, o->y, o->z + p->alto / 2), com), w = sub(aire, cross(b->w, e));
+            if (v->h[o->g].p == P_DELTA) {
+                /* Elevones compensan el desplazamiento del centro de masa
+                   dentro de la cuerda central. Fuera de ella sí hay par. */
+                V3 cp = e; cp.z -= clampd(e.z, -.8, .8);
+                anade(&fa, &par, cp, avion_ala(mul(aire, -1), qd, b->mach));
+                ctl_aire += fmin(20, qd * .0018);
+                par = mad(par, b->w, -fmin(8, qd * .00035));
+            }
             if (p->marcas & F_ALETA) { V3 n = v3(-sinf(o->a), cosf(o->a), 0); anade(&fa, &par, e, mul(n, dot(w, n) * rho * vm * 1.3 * p->extra / 1000)); if (p->marcas & F_MANDOALETA) ctl_aire += qd * p->extra * 0.35 * fabs(e.z) / 1000; continue; }
             double s = p->alto * (p->lado ? p->db : (p->db + p->dt) / 2) * 1.1 * (g->cab[o->g] == g->cab[0] ? 1 : .5), k = 0.5 * rho * (sqrt(w.x * w.x + w.y * w.y) * s + vm * 0.12 * s) / 1000; anade(&fa, &par, e, v3(w.x * k, w.y * k, 0));
         }
@@ -775,10 +800,14 @@ static void paso(Barco *b, double t, double h, V3 mando)
             V3 e1 = norm(cross(v3(0.13, 0.2, 1), up)), e2 = cross(up, e1); double d = 2 / c->radio;
             double h1 = suelo(b->cuerpo, a_fijo(b->cuerpo, norm(mad(up, e1, d)), t)), h2 = suelo(b->cuerpo, a_fijo(b->cuerpo, norm(mad(up, e2, d)), t));
             V3 no = norm(sub(sub(up, mul(e1, (h1 - hs) / 2)), mul(e2, (h2 - hs) / 2))); int enbase = b->cuerpo == BRISA && len(sub(a_fijo(b->cuerpo, up, t), base_dir)) * c->radio < 20; if (enbase) hs += 1.2;
-            static struct { V3 p; int i, pata; double tol; } pt[8 * MAXI]; int np = 0;
+            static struct { V3 p; int i, pata; double tol; } pt[13 * MAXI]; int np = 0;
             #define ANILLO(ra, zz) for (int k = 0; k < 4; k++) { double an = o->a + M_PI / 2 * k; pt[np].p = v3(ox + (ra) * cos(an), oy + (ra) * sin(an), zz); pt[np].i = o->g; pt[np].pata = 0; pt[np++].tol = tol; }
             for (int i = 0; i < g->ni; i++) {
                 const Inst *o = &g->in[i]; const Pieza *p = PZ(v->h[o->g]); int e = extremo(v, g, o->g);
+                if (v->h[o->g].p == P_DELTA) for (int j = 0; j < LEN(avion_apoyo); j++) {
+                    pt[np].p = add(v3(o->x, o->y, o->z), avion_apoyo[j]);
+                    pt[np].i = o->g; pt[np].pata = j < 3 ? 2 : 0; pt[np++].tol = j < 3 ? 9 : 6;
+                }
                 /* las patas son telescópicas: bajan hasta pasar la tobera */
                 if (p->marcas & F_PATA && b->patas) { pt[np].p = pata_pie(o,g->lo); pt[np].i = o->g; pt[np].pata = 1; pt[np++].tol = 13; }
                 if (e <= 0) continue;
@@ -793,9 +822,11 @@ static void paso(Barco *b, double t, double h, V3 mando)
                 V3 tang = sub(pw, mul(up, dot(pw, up))); pro -= dot(tang, no) / fmax(dot(no, up), 0.3);
                 if (pro <= 0) continue;
                 V3 vp = add(vs, qrot(b->q, cross(b->w, pl))); double vn = dot(vp, no);
-                if (golpe(b, pt[k].i, -vn, pt[k].tol, pt[k].pata)) return;
+                if (golpe(b, pt[k].i, -vn, pt[k].tol, pt[k].pata == 1)) return;
                 toca++; double fn = fmax(0, kn * pro - kd * (vn > 0 ? 3 : 1) * vn); if (fn > m * 220) fn = m * 220;
                 V3 vt = mad(vp, no, -vn); double vtm = len(vt), ff = fmin((agua ? 0.3 : 0.85) * fn, 0.25 * m * vtm / h / (1 + dot(pl, pl) * m / it)); V3 ft = vtm > 1e-6 ? mul(vt, -ff / vtm) : v3(0, 0, 0);
+                if (pt[k].pata == 2 && !agua)
+                    ft = avion_rodadura(eje, no, vt, fn, .25 * m / h / (1 + dot(pl, pl) * m / it), F <= 0);
                 V3 fc = mad(ft, no, fn); apoyo = add(apoyo, fc); par = add(par, cross(pl, qrot(iq, fc)));
             }
             if (toca) { par = add(par, mul(b->w, -it * 1.2)); if (agua) apoyo = mad(apoyo, vs, -m * 0.8); }
@@ -821,5 +852,10 @@ void barco_paso(Barco *b, double t, double h, V3 mando)
 {
     /* Con aire o suelo cerca, pasos de 1/60 como mucho: así vuela igual a cualquier ritmo de imagen. */
     const Cuerpo *c = &cuerpos[b->cuerpo]; int n = len(b->r) - c->radio < fmax(c->atm, 9000) ? (int)ceil(h * 60 - 0.05) : (int)ceil(h * 10); if (n < 1) n = 1;
+    /* La carrera telescópica amplía el brazo de palanca. Limitar el
+       paso de los amortiguadores como en el bucle de vuelo, también
+       al simular fuera de cámara o con varios anillos de patas. */
+    if (b->patas && h>1./240. && b->estado==S_VUELO && len(b->r)-c->radio<9000 &&
+        barco_altura(b,t)<nave_alto(&b->v)+12) n=(int)ceil(h*240-.0001);
     for (int i = 0; i < n && b->estado != S_PERDIDA; i++) paso(b, t + h * i / n, h / n, mando);
 }

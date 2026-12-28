@@ -42,7 +42,13 @@ static void contacto(void)
     Pila m = l; m.h[1].nlat[0] = 8; m.h[0].lat[0] = P_PATA + 1; m.h[0].nlat[0] = 8; suelta(&b, &m, GUIJA, n, 1, 3, 0); b.patas = 1; while (b.estado == S_VUELO && T < 1e9 && neventos < 30) paso(&b, 1 / 60.); ver(b.estado == S_POSADA && en_pila(&b.v) == 3, "dieciséis patas no desbordan nada", en_pila(&b.v));
     /* pendiente: ancha aguanta, alta y estrecha vuelca */
     double pend = 0; V3 pn = n; for (int i = 0; i < 4000; i++) { V3 q = norm(v3(sin(i * 1.7), cos(i * 2.3), sin(i * .7) * .5)); double h = suelo(GUIJA, q), d = 3 / cuerpos[GUIJA].radio; V3 e1 = norm(cross(Z, q)), e2 = cross(q, e1); double x = hypot(suelo(GUIJA, norm(mad(q, e1, d))) - h, suelo(GUIJA, norm(mad(q, e2, d))) - h) / 3; if (x > pend && x < 0.42) { pend = x; pn = q; } }
-    suelta(&b, &l, GUIJA, pn, 0.5, 0.5, 0); b.patas = 1; for (int i = 0; i < 6000 && b.estado == S_VUELO; i++) paso(&b, 1 / 60.); ver(b.estado == S_POSADA && dot(eje(&b), norm(b.r)) > 0.8, "en pendiente fuerte, con patas, sigue en pie (tangente)", pend);
+    suelta(&b, &l, GUIJA, pn, 0.5, 0.5, 0); b.patas = 1;
+    /* suelta mide desde la tobera. Dejar 50 cm bajo la zapata monte
+       arriba para que el ensayo empiece en vuelo, sin penetrar el suelo. */
+    b.r = mad(b.r, norm(b.r), .5 - barco_altura(&b, T));
+    ver(fabs(barco_altura(&b, T)-.5)<.001, "en pendiente, caída libre de 50 cm desde las patas", barco_altura(&b, T));
+    for (int i = 0; i < 6000 && b.estado == S_VUELO; i++) paso(&b, 1 / 60.);
+    ver(b.estado == S_POSADA && dot(eje(&b), norm(b.r)) > 0.8, "en pendiente fuerte, con patas, sigue en pie (tangente)", pend);
     Pila al = PILA(P_GARZA, P_S3, P_S3, P_COLIBRI); suelta(&b, &al, GUIJA, pn, 0.5, 0.5, 0); for (int i = 0; i < 6000 && b.estado == S_VUELO; i++) paso(&b, 1 / 60.); ver(b.estado != S_VUELO && dot(eje(&b), norm(b.r)) < 0.6, "y una torre estrecha vuelca", dot(eje(&b), norm(b.r)));
     /* posada gira con el cuerpo, sin moverse del sitio */
     suelta(&b, &c, BRISA, llano(), 0.05, 1, 0); while (b.estado == S_VUELO) paso(&b, 1 / 60.); V3 f0 = a_fijo(BRISA, b.r, T); double a0 = barco_altura(&b, T); for (int i = 0; i < 5000; i++) paso(&b, 1); ver(len(sub(a_fijo(BRISA, b.r, T), f0)) < 1e-3 && fabs(barco_altura(&b, T) - a0) < 1e-3, "posada 5000 s: fija al suelo que gira (m)", len(sub(a_fijo(BRISA, b.r, T), f0)));

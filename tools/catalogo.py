@@ -640,6 +640,42 @@ def puerto_nexo():
         caja(.50*cos(a),.50*sin(a),.398,.115,.087,.067,CREMA,a)
 
 
+@modelo
+def ala_delta():
+    # Se modela de frente y se orienta a los ejes de vuelo al final.
+    perfil(20,[(0,.625,META),(.13,.625,NEG),(.17,.61,GRAF),(.54,.62,OLIVA),
+               (1.14,.624,ARENA),(1.2,.624,OLIVA),(4.33,.625,GRAF),
+               (4.39,.625,ARENA),(4.68,.625,META),(4.8,.625,META)])
+    for s in (-1,1):
+        def panel(pol,c,y=-.09,g=.17):
+            pol=[(x*s,z) for x,z in pol][::s]
+            prisma(*[[(x,r,z) for x,z in pol] for r in (y+g,y)],c)
+
+        # Flecha quebrada, borde de ataque, elevones y distintivo dividido.
+        panel([(.36,.16),(2.3,.16),(4.1,.42),(4.1,1.14),(1.55,3.54),(.36,4.65)],OLIVA)
+        panel([(.51,4.37),(4.1,.96),(4.1,1.14),(.51,4.53)],META,-.102,.184)
+        panel([(.65,.16),(2.18,.16),(2.18,.56),(.65,.56)],GRAF,-.106,.198)
+        panel([(2.26,.16),(3.86,.39),(3.86,.69),(2.26,.56)],GRIS,-.106,.198)
+        panel([(3.86,.39),(4.1,.42),(4.1,1.14),(3.86,1.36)],ORO,-.114,.214)
+        panel([(2.43,.95),(2.96,1.07),(2.43,1.58),(2.59,1.15)],CREMA,-.108,.02)
+        panel([(.65,.65),(.99,.65),(.99,3.22),(.65,3.72)],GRAF,-.178,.32)
+        # Derivas inclinadas gemelas con baliza y pilones de los Azor.
+        perfil_cola=[(0,.35),(0,1.98),(1.21,.84),(1.21,.31)]
+        prisma(*[[(s*(.87+.28*y+d),-y,z) for y,z in perfil_cola[::s]] for d in (-.055,.055)],GRAF)
+        caja(s*1.21,-1.2,.57,.137,.073,.55,ROJO if s<0 else TUR)
+        caja(s*2,.21,2.4,.09,.32,1.05,META)
+        eje((s*1.16,.06,1.1),(s*1.16,1,1.1),.064,META,8)
+        eje((s*.6,.08,1.7),(s*1.16,.78,1.1),.042,GRAF,6)
+    caja(0,-.596,2.58,.33,.13,3.04,GRAF)
+    caja(0,-.672,2.68,.084,.029,1.84,ARENA)
+    eje((0,.58,4.3),(0,1,4.3),.065,META,8)
+    for x,z in [(-1.16,1.1),(1.16,1.1),(0,4.3)]:
+        eje((x-.093,1,z),(x+.093,1,z),.2,NEG,12)
+        eje((x-.097,1,z),(x+.097,1,z),.098,META,8)
+    # +Z proa, +Y dorsal. Los apoyos coinciden con avion_apoyo en avion.c.
+    p.vertices[:]=[(-x,-y,z) for x,y,z in p.vertices]
+
+
 if __name__=="__main__":
     pedidos=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else list(serie)
     with (p.ROOT/'assets/lista.csv').open(encoding='utf-8',newline='') as h:

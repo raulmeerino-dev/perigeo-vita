@@ -2,6 +2,7 @@
 #include <stddef.h>
 #include "juego.h"
 #include "nexo.h"
+#include "avion.h"
 /* El identificador de pareja ocupa relleno del barco de 0.13. */
 _Static_assert(sizeof(Barco)==((offsetof(Barco,enlace)+7)&~(size_t)7),"tamaño del barco anterior");
 #define VERSION 6   /* súbela si cambia el orden de piezas, cuerpos, técnicas o experimentos */
@@ -15,7 +16,7 @@ const Tec tecs[NTEC] = {
  {"Más combustible", "Tanques medianos y propulsores grandes.", 16, {1, -1}, 2, 1},
  {"Medir el aire", "Barómetro y baterías.", 14, {2, -1}, 2, 4},
  {"Rumbo a la órbita", "Motor de vacío y tanque largo.", 40, {3, 2}, 3, 2},
- {"Vuelo estable", "Aletas móviles, cono y lateral grande.", 36, {3, -1}, 3, 0.4f},
+ {"Vuelo estable", "Ala Vencejo, aletas móviles, cono y lateral grande.", 36, {3, -1}, 3, 0.4f},
  {"Energía a bordo", "Sonda, paneles solares, antena y puerto Nexo.", 55, {4, -1}, 3, 4},
  {"Posarse lejos", "Cabina Garza, patas, motor Colibrí y bodega Pionera para montar un puesto en superficie.", 100, {5, -1}, 4, 2.6f},
  {"Ciencia orbital", "Semillas en órbita y magnetismo.", 110, {7, -1}, 4, 4},
@@ -97,7 +98,7 @@ static void plano_extra(Partida *q,const Pila *p)
     for (int i=0;i<q->nplanos;i++) if (!strcmp(q->planos[i].nombre,p->nombre)) return;
     plano_de_pila(&q->planos[q->nplanos++],p);
 }
-static void planos_extra(Partida *q)
+static void catalogo_base(Partida *q)
 {
     if (q->fase_ayuda&CATALOGO13) return;
     Pila *p=&pila_;
@@ -122,6 +123,23 @@ static void planos_extra(Partida *q)
     #undef DISENO
     q->fase_ayuda|=CATALOGO13;
 }
+static void planos_extra(Partida *q)
+{
+    catalogo_base(q);
+    if (q->catalogo17) return;
+    if (q->nplanos<NPLANOS) {
+        Plano avion; avion_plano(&avion);
+        int existe=0;
+        for (int i=0;i<q->nplanos;i++) if (!strcmp(q->planos[i].nombre,avion.nombre)) existe=1;
+        if (!existe) q->planos[q->nplanos++]=avion;
+    }
+    Pila alcance={.nombre="Alción"}; Pila *p=&alcance;
+    P0(P_NARIZ); P0(P_MIRLO); pon(p,P_S1,0,0,P_ANT,1);
+    pon(p,P_S2,0,0,P_MAGNE,1); pon(p,P_S3,0,0,P_SOLAR,2); P0(P_ATOMO);
+    P0(P_SEPS); P0(P_ADAPT); pon(p,P_M2,0,0,P_BAT,1); P0(P_COMETA);
+    P0(P_SEPM); P0(P_M3); pon(p,P_M2,P_ALETAM,4,0,0); P0(P_TITAN);
+    plano_extra(q,p); q->catalogo17=1;
+}
 void planos_base(void)
 {
     memset(pa.planos, 0, sizeof pa.planos); pa.nplanos = 0; Pila *p = &pila_;
@@ -131,7 +149,7 @@ void planos_base(void)
     NUEVO("Golondrina"); P0(P_PARA); pon(p, P_GORRION, 0, 0, P_TERMO, 1); P0(P_ESCS); P0(P_SEPS); P0(P_S2); P0(P_S1); P0(P_CHISPA); P0(P_SEPS); P0(P_S3); pon(p, P_S3, P_ALETA, 4, 0, 0); P0(P_YUNQUE); LISTO;
     NUEVO("Cigüeña"); P0(P_PARA); pon(p, P_GORRION, 0, 0, P_TERMO, 1); P0(P_ESCS); P0(P_SEPS); pon(p, P_S3, P_PATA, 4, P_SOLAR, 2); P0(P_CHISPA); P0(P_SEPS); P0(P_S3); P0(P_CHISPA); P0(P_SEPS); P0(P_S3); pon(p, P_S3, P_LTRU, 2, 0, 0); pon(p, P_S2, P_ALETAM, 4, 0, 0); P0(P_YUNQUE); LISTO;
     NUEVO("Correo orbital"); P0(P_NARIZ); pon(p, P_MIRLO, 0, 0, P_ANT, 1); pon(p, P_S1, 0, 0, P_SOLAR, 2); P0(P_CHISPA); P0(P_SEPS); P0(P_S3); pon(p, P_S2, P_ALETA, 4, 0, 0); P0(P_YUNQUE); LISTO;
-    pa.fase_ayuda&=~CATALOGO13; planos_extra(&pa);
+    pa.fase_ayuda&=~CATALOGO13; pa.catalogo17=0; planos_extra(&pa);
 }
 void partida_nueva(int libre)
 {
@@ -247,6 +265,7 @@ int rapido_lee(Instante *i)
         for (int j=0;j<NFLOTA;j++) if (b->enlace && p->flota[j].usada &&
             p->flota[j].enlace==b->enlace && p->flota[j].cuerpo==b->cuerpo) pareja=j;
         ok=repara(p);
+        if (ok) planos_extra(p);
         if (pareja>=0 && p->flota[pareja].usada && b->enlace<=NFLOTA)
             p->flota[pareja].enlace=b->enlace;
         else b->enlace=0;

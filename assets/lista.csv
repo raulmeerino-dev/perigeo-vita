@@ -61,3 +61,4 @@ rover_tejon,Rover Tejón,entorno,,,,2700,2,seis ruedas con suspensión y cámara
 lab_refugio,Laboratorio Refugio,entorno,,,,2400,2,módulo científico presurizado
 solar_alba,Generador Alba,entorno,,,,1800,2,alas solares y batería de superficie
 puerto_nexo,Puerto Nexo,pila,1.25,1.25,0.44,1800,2,anillo de atraque axial con balizas de aproximación
+ala_delta,Ala Vencejo,pila,1.25,1.25,4.8,2800,2,fuselaje delta con depósito y tren triciclo fijo

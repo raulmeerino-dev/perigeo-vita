@@ -26,7 +26,7 @@ typedef struct {
     Huella huella[NHUELLAS];
     int nhuellas;
     u8 taller, rampa, grupo[NGRUPOS], configurado;
-    u32 bajas_extra; u8 contacto_extra;
+    u32 bajas_extra; u8 contacto_extra, catalogo17;
 } Partida;
 void marcar_impacto(int c,V3 r,double t);
 double relieve_impacto(int c,V3 n,float *carbon,float *lava);
