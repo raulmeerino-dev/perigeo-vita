@@ -3,6 +3,8 @@
 #define MUNDO_H
 #include "base.h"
 enum { LUMBRE, CENIZA, BRISA, GUIJA, NACAR, COBALTO, VENDAVAL, NCUERPOS };
+static inline int sistema_talos(int c) { return c==BRISA || c==GUIJA || c==NACAR; }
+static inline int hay_traslado(int a,int b) { return a==b || (sistema_talos(a) && sistema_talos(b)); }
 typedef struct {
     const char *nombre;
     int padre;

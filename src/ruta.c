@@ -2,9 +2,9 @@
    impulsos se convierten en nodos y se ejecutan con los motores del jugador. */
 #include "ruta.h"
 
-static double transferencia(double r)
+static double transferencia(int luna,double r)
 {
-    double a=(r+cuerpos[GUIJA].a)*.5;
+    double a=(r+cuerpos[luna].a)*.5;
     return M_PI*sqrt(a*a*a/cuerpos[BRISA].mu);
 }
 static double velocidad(double mu,double radio,double opuesto)
@@ -29,63 +29,76 @@ static void estado(const Barco *b,double dt,V3 *r,V3 *v)
 static int plano(RutaNix *p,const Barco *b,double t)
 {
     V3 n=norm(cross(b->r,b->vel));
-    if (hypot(n.x,n.y)<.001) return 0;
+    V3 eje=plano_lunar(ruta_luna(p));
+    if (len(cross(n,eje))<.001) return 0;
     Orbita o=orbita(cuerpos[BRISA].mu,b->r,b->vel);
     double lo=180,hi=lo+o.per*.5;
     V3 r,v;
-    estado(b,lo,&r,&v); double signo=r.z;
+    estado(b,lo,&r,&v); double signo=dot(r,eje);
     for (int i=0;i<32;i++) {
         double m=(lo+hi)*.5;
         estado(b,m,&r,&v);
-        if (r.z*signo>0) lo=m; else hi=m;
+        if (dot(r,eje)*signo>0) lo=m; else hi=m;
     }
     estado(b,hi,&r,&v);
-    V3 u=norm(r),l=norm(v3(-r.y,r.x,0));
-    V3 objetivo=mad(mul(u,dot(v,u)),l,copysign(len(cross(u,v)),n.z));
+    V3 u=norm(r),l=norm(cross(eje,r));
+    V3 objetivo=mad(mul(u,dot(v,u)),l,copysign(len(cross(u,v)),dot(n,eje)));
     p->impulso=sub(objetivo,v); p->cuando=t+hi;
     p->nombre="Alinear planos"; p->fase=R_PLANO;
     return 1;
 }
-/* Buscar la oposición con la posición futura de Nix, incluyendo el tiempo
+/* Buscar la oposición con la posición futura de la luna, incluyendo el tiempo
    que se tarda en llegar al otro extremo de la elipse de transferencia. */
-static double desfase(const Barco *b,double t,double dt)
+static double desfase(int luna,const Barco *b,double t,double dt)
 {
     V3 r,m;
     estado(b,dt,&r,NULL);
-    cuerpo_estado(GUIJA,t+dt+transferencia(len(r)),&m,NULL);
+    cuerpo_estado(luna,t+dt+transferencia(luna,len(r)),&m,NULL);
     return dot(norm(r),norm(m));
 }
-static void salida(RutaNix *p,const Barco *b,double t)
+static int salida(RutaNix *p,const Barco *b,double t)
 {
+    int luna=ruta_luna(p);
     double mu=cuerpos[BRISA].mu;
     double paso=orbita(mu,b->r,b->vel).per/48;
-    double mejor=2,dt=0;
-    for (int i=1;i<=64;i++) {
-        double x=150+i*paso,q=desfase(b,t,x);
-        if (q<mejor) { mejor=q; dt=x; }
+    /* Si el arco a Sira pasa por la esfera de Nix, esperar otra
+       ventana en lugar de dejar que interrumpa la transferencia. */
+    for (int intento=0;intento<(luna==NACAR?100:1);intento++) {
+        double mejor=2,dt=0;
+        for (int i=1;i<=64;i++) {
+            double x=150+(48*intento+i)*paso,q=desfase(luna,b,t,x);
+            if (q<mejor) { mejor=q; dt=x; }
+        }
+        double lo=dt-paso,hi=dt+paso;
+        for (int i=0;i<32;i++) {
+            double a=(2*lo+hi)/3,beta=(lo+2*hi)/3;
+            if (desfase(luna,b,t,a)<desfase(luna,b,t,beta)) hi=beta;
+            else lo=a;
+        }
+        dt=(hi+lo)*.5;
+        V3 r,v; estado(b,dt,&r,&v);
+        V3 l=norm(cross(cross(r,v),r));
+        V3 post=mul(l,velocidad(mu,len(r),cuerpos[luna].a));
+        if (luna==NACAR) {
+            Tramo tr;
+            if (!trayectoria(BRISA,r,post,t+dt,&tr,1) || (tr.fin==FIN_ENCUENTRO && tr.destino==GUIJA)) continue;
+        }
+        p->impulso=sub(post,v);
+        p->cuando=p->salida=t+dt; p->llegada=p->salida+transferencia(luna,len(r));
+        p->fase=R_SALIDA; p->nombre="Salida de Talos";
+        return 1;
     }
-    double lo=dt-paso,hi=dt+paso;
-    for (int i=0;i<32;i++) {
-        double a=(2*lo+hi)/3,beta=(lo+2*hi)/3;
-        if (desfase(b,t,a)<desfase(b,t,beta)) hi=beta;
-        else lo=a;
-    }
-    dt=(hi+lo)*.5;
-    V3 r,v; estado(b,dt,&r,&v);
-    V3 l=norm(cross(cross(r,v),r));
-    p->impulso=sub(mul(l,velocidad(mu,len(r),cuerpos[GUIJA].a)),v);
-    p->cuando=p->salida=t+dt; p->llegada=p->salida+transferencia(len(r));
-    p->fase=R_SALIDA; p->nombre="Salida de Talos";
+    return 0;
 }
 /* Recalcular desde el estado alcanzado después del encendido finito.
    El encuentro nominal ignora la gravedad lunar hasta cruzar la esfera. */
 static int correccion(RutaNix *p,const Barco *b,double t)
 {
     double mu=cuerpos[BRISA].mu;
-    p->cuando=p->salida+.14*(p->llegada-p->salida);
+    p->cuando=p->salida+(ruta_luna(p)==NACAR?.07:.14)*(p->llegada-p->salida);
     double dt=p->llegada-p->cuando;
     V3 r,v,m,q,d=v3(0,0,0);
-    estado(b,p->cuando-t,&r,&v); cuerpo_estado(GUIJA,p->llegada,&m,NULL);
+    estado(b,p->cuando-t,&r,&v); cuerpo_estado(ruta_luna(p),p->llegada,&m,NULL);
     for (int j=0;j<10;j++) {
         kepler(mu,r,add(v,d),dt,&q,NULL);
         V3 error=sub(m,q),a[3];
@@ -108,25 +121,26 @@ static int correccion(RutaNix *p,const Barco *b,double t)
 }
 const char *ruta_paso(RutaNix *p,const Barco *b,double t)
 {
-    const Cuerpo *n=cuerpos+GUIJA;
+    int luna=ruta_luna(p);
+    const Cuerpo *n=cuerpos+luna;
     if (p->fase==R_FIN && plano(p,b,t)) return NULL;
-    if (p->fase<=R_PLANO) { salida(p,b,t); return NULL; }
+    if (p->fase<=R_PLANO) return salida(p,b,t)?NULL:"No se encontró una salida segura";
     if (p->fase==R_SALIDA) {
         if (!correccion(p,b,t)) return "Sin solución de encuentro";
         if (len(p->impulso)>.15) return NULL;
     }
     if (p->fase==R_CORRIGE) {
-        p->fase=R_TRANSITO; p->nombre="En ruta a Nix";
+        p->fase=R_TRANSITO; p->nombre=luna==NACAR?"En ruta a Sira":"En ruta a Nix";
         p->cuando=p->llegada+900; return NULL;
     }
-    if (b->cuerpo!=GUIJA) return "No se alcanzó la esfera de Nix";
+    if (b->cuerpo!=luna) return "No se alcanzó la esfera lunar prevista";
     V3 r,v;
     Orbita o=orbita(n->mu,b->r,b->vel);
     if (p->fase==R_TRANSITO) {
         /* Conservando la velocidad radial, resolver la transversal para
-           situar el periapsis 40 km sobre la esfera de referencia. */
+           situar el periapsis a la altura elegida. */
         estado(b,90,&r,&v);
-        double rp=n->radio+40000,R=len(r),vr=dot(v,norm(r));
+        double rp=n->radio+(p->altura>0?p->altura:40000),R=len(r),vr=dot(v,norm(r));
         if (R<=rp || vr>=0) return "Paso lunar fuera de margen";
         double vt=sqrt((vr*vr+2*n->mu*(1/rp-1/R))/(R*R/(rp*rp)-1));
         V3 l=mad(v,norm(r),-vr);
@@ -137,9 +151,9 @@ const char *ruta_paso(RutaNix *p,const Barco *b,double t)
         if (len(p->impulso)>.15) return NULL;
     }
     if (p->fase==R_PERI) {
-        if (o.pe<n->radio+15000 || o.tpe<45) return "Periapsis de Nix inseguro";
+        if (o.pe<n->radio+15000 || o.tpe<45) return "Periapsis lunar inseguro";
         estado(b,o.tpe,&r,&v);
-        p->cuando=t+o.tpe; p->fase=R_CAPTURA; p->nombre="Captura en Nix";
+        p->cuando=t+o.tpe; p->fase=R_CAPTURA; p->nombre=luna==NACAR?"Captura en Sira":"Captura en Nix";
         p->impulso=mad(mul(v,-1),norm(v),sqrt(n->mu/len(r)));
         return NULL;
     }

@@ -1,4 +1,4 @@
-/* Vuelta desde Nix. El planificador trabaja sobre predicciones. La nave
+/* Vuelta desde las lunas. El planificador trabaja sobre predicciones. La nave
    mantiene su estado hasta que el piloto ejecuta cada impulso. */
 #include "ruta.h"
 
@@ -66,7 +66,7 @@ int ruta_capsula(const Barco *b)
 static V3 ajustar(const RutaNix *p,V3 r,V3 v)
 {
     const Cuerpo *c=cuerpos+BRISA;
-    double R=len(r),rp=c->radio+(p->encuentro?100000:25000);
+    double R=len(r),rp=c->radio+(p->encuentro?(p->destino==BRISA && p->altura>0?p->altura:100000):25000);
     V3 u=norm(r); double vr=dot(v,u);
     V3 lateral=mad(v,u,-vr);
     double vt=sqrt((vr*vr+2*c->mu*(1/rp-1/R))/(R*R/(rp*rp)-1));
@@ -76,28 +76,38 @@ static V3 ajustar(const RutaNix *p,V3 r,V3 v)
 }
 static int ventana(RutaNix *p,const Barco *b,double t,Orbita o)
 {
-    const Cuerpo *n=cuerpos+GUIJA;
+    const Cuerpo *n=cuerpos+ruta_luna(p);
     if (!isfinite(o.per) || o.pe<n->radio+6200 || o.ap>=n->soi) return 0;
     double mejor=INFINITY;
     /* Una vuelta de búsqueda. Propagar solo al borde lunar y sumar allí
-       la posición y velocidad de Nix en el instante calculado. */
+       la posición y velocidad de la luna en el instante calculado. */
     for (int i=0;i<64;i++) {
         double dt=95+i*o.per/64;
         V3 r,v; kepler(n->mu,b->r,b->vel,dt,&r,&v);
         V3 lado=norm(cross(o.en,r));
         for (int j=0;j<9;j++) {
-            double exceso=185+22*j;
+            double exceso=ruta_luna(p)==NACAR?100+18*j:185+22*j;
             V3 vv=mul(lado,sqrt(2*n->mu/len(r)+exceso*exceso));
             Orbita esc=orbita(n->mu,r,vv);
             double nu=acos(clampd((esc.pe*(1+esc.e)/(n->soi*1.0005)-1)/esc.e,-1,1));
             double vuelo=orbita_tiempo(&esc,nu);
             V3 rd,vd,rl,vl;
             kepler(n->mu,r,vv,vuelo,&rd,&vd);
-            cuerpo_estado(GUIJA,t+dt+vuelo,&rl,&vl);
+            cuerpo_estado(ruta_luna(p),t+dt+vuelo,&rl,&vl);
             V3 llegada=add(rd,rl),vel=add(vd,vl);
             if (dot(llegada,vel)>0 || len(llegada)<2*cuerpos[BRISA].radio) continue;
             double coste=len(sub(vv,v))+1.3*len(ajustar(p,llegada,vel));
             if (coste<mejor) {
+                if (ruta_luna(p)==NACAR) {
+                    /* Prever el ajuste del periapsis tras escapar de Sira.
+                       Cambiar la ventana si Nix interceptaría la caída. */
+                    V3 rr,vr;
+                    kepler(cuerpos[BRISA].mu,llegada,vel,90,&rr,&vr);
+                    V3 post=add(vr,ajustar(p,rr,vr));
+                    Tramo tr;
+                    trayectoria(BRISA,rr,post,t+dt+vuelo+90,&tr,1);
+                    if (tr.fin==FIN_ENCUENTRO && tr.t1<tr.t0+tr.o.tpe) continue;
+                }
                 mejor=coste; p->cuando=t+dt; p->impulso=sub(vv,v); p->llegada=p->cuando+vuelo;
             }
         }
@@ -106,7 +116,7 @@ static int ventana(RutaNix *p,const Barco *b,double t,Orbita o)
 }
 const char *ruta_retorno(RutaNix *p,const Barco *b,double t)
 {
-    const Cuerpo *n=cuerpos+GUIJA,*c=cuerpos+BRISA;
+    const Cuerpo *n=cuerpos+ruta_luna(p),*c=cuerpos+BRISA;
     Orbita o=orbita(cuerpos[b->cuerpo].mu,b->r,b->vel);
     V3 r,v;
     switch (p->fase) {
@@ -121,7 +131,7 @@ const char *ruta_retorno(RutaNix *p,const Barco *b,double t)
     }
     case R_CIRC:
         if (!ventana(p,b,t,o)) return "Sin ventana de regreso segura";
-        p->fase=R_ESCAPE; p->nombre="Escape de Nix";
+        p->fase=R_ESCAPE; p->nombre=ruta_luna(p)==NACAR?"Escape de Sira":"Escape de Nix";
         break;
     case R_ESCAPE:
         if (o.ap<n->soi) return "No se alcanzó el escape";
@@ -131,7 +141,7 @@ const char *ruta_retorno(RutaNix *p,const Barco *b,double t)
         if (b->cuerpo!=BRISA || o.tpe<300 || dot(b->r,b->vel)>=0) return "Revisa la llegada a Talos";
         kepler(c->mu,b->r,b->vel,90,&r,&v);
         p->impulso=ajustar(p,r,v); p->cuando=t+90;
-        p->fase=R_AJUSTAR; p->nombre="Ajustar entrada";
+        p->fase=R_AJUSTAR; p->nombre=p->encuentro?"Ajustar periapsis":"Ajustar entrada";
         if (len(p->impulso)>.04) break;
         /* Sin ajuste apreciable. */
         /* fall through */
