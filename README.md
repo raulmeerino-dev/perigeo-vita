@@ -8,14 +8,20 @@ piezas, los pilotos (gatos alienígenas con casco), los textos, la música y el 
 
 El repositorio y la carpeta de partidas conservan el nombre antiguo, `perigeo`.
 
-## Versión 0.17
+## Versión 0.18
 
-El hangar permite montar un avión desde cero y salir a la pista de Talos.
-El ala Vencejo, los depósitos, los motores y las cargas se eligen por separado.
-Los planos Vencejo X y Alción se pueden modificar. La campaña añade cuatro
-hitos, mejoras de instalaciones y siete encargos opcionales. En vuelo
-puedes regular el motor desde el mapa, configurar tres grupos de acciones
-y ampliar la imagen del Azor. La brújula graduada se mantiene en el HUD compacto.
+Pulsa **△ en la base** para abrir **Campaña**. Elige contratos de exploración,
+sigue la historia de Nimbo o escoge un encargo libre. Puedes combinar las tres
+actividades en un mismo vuelo. Los fondos y la ciencia se suman al completar
+los objetivos. Los premios de los hitos se recogen en **Hitos y premios**.
+
+**Investigación** reúne las tecnologías civiles y militares en un solo árbol.
+En **Instalaciones** puedes invertir fondos en el hangar y la rampa.
+En modo libre, △ abre las operaciones directamente.
+
+El mapa permite comparar la trayectoria de una maniobra con la órbita de otra
+nave o del satélite de una operación. En el hangar puedes montar un jet por
+piezas, añadir una torreta y salir con dos escoltas.
 
 Se ha probado en PC y empaquetado con VitaSDK. Falta comprobar reposo,
 batería, rendimiento y memoria en una PS Vita física.
@@ -162,12 +168,36 @@ cerrada e indica el astro, la entrada prevista y la altura del Pe cuando hay
 encuentro. Un sobrevuelo deja escapar la nave. Ajusta la maniobra para pasar
 sobre el terreno y la atmósfera, y reserva combustible para frenar al llegar.
 
-### Acoplamiento y Programa Faros
+### Encuentros orbitales
+
+1. Para buscar una nave de tu flota, pulsa **O → Buscar nave en órbita**.
+   Con **Otro destino** cambias de nave. Si quieres seguir al satélite de la
+   operación activa, usa **Dejar de seguir** para soltar la referencia de la flota.
+2. En **△ Mapa → □ Maniobra**, toca la tarjeta inferior o pulsa **L y R a la vez**
+   para cambiar de contacto. X confirma la selección en el mismo astro. O deshace
+   la edición. Con un impulso de cero puedes marcar un destino sin dejar un nodo.
+3. La curva coral representa tu vuelo después del impulso. La curva turquesa
+   corresponde al contacto. El punto dorado y el recuadro turquesa muestran dónde
+   estará cada nave **en el mismo instante**. Ajusta la hora y los tres ejes
+   hasta reducir tanto la distancia como la velocidad relativa. Las cifras se
+   vuelven turquesas dentro de los límites de aproximación.
+4. El cálculo usa un impulso instantáneo y busca el paso más cercano en el
+   tramo previsto, hasta una vuelta propia o dos del contacto. Una entrada en
+   la atmósfera o un cambio de esfera pueden acortarlo. Tras el encendido real,
+   comprueba de nuevo la distancia.
+5. Con las naves en órbitas estables del mismo astro, a menos de **25 km y
+   90 m/s relativos**, corta el gas y ejecuta o borra los nodos pendientes.
+   Pulsa **START → △ → Acercarme a la nave**. Comprueba el nombre del destino.
+   La asistencia consume combustible líquido y batería, frena a unos 150 m y
+   deja el control en tus manos. Pulsa **O → Cancelar aproximación** para
+   interrumpirla. Puedes acercarte sin puertos. Para unirte sigue estos pasos.
+
+### Acoplamiento y observatorios
 
 1. Investiga «Energía a bordo». En el hangar libre, coloca un **Puerto Nexo**
    en la punta de cada nave. Usa paracaídas laterales si los necesitas.
 2. Deja una nave en una órbita estable y vuelve al centro. Con la otra en el
-   mismo astro, pulsa O y elige «Buscar puerto en órbita». Consulta la órbita
+   mismo astro, pulsa O y elige «Buscar nave en órbita». Consulta la órbita
    turquesa en el mapa y apunta con el SAS en modo Objetivo.
 3. Acércate a 5 km o menos y reduce la velocidad relativa a 30 m/s o menos.
    Corta los motores, quita los nodos pendientes y comprueba las baterías y
@@ -176,14 +206,14 @@ sobre el terreno y la atmósfera, y reserva combustible para frenar al llegar.
    Puedes dejar la pareja en Seguimiento y retomarla desde cualquiera de las
    dos naves. Desacopla antes de volver a encender. Cada pareja admite dos naves.
 
-En campaña, pulsa **□ en el centro espacial** para abrir el Programa Faros.
+Abre **Campaña → Hitos y premios**. Si hay premios pendientes, □ en la base es un atajo.
 Completa los doce hitos en el orden que prefieras y cobra cada recompensa una vez.
 Cada nave con Nexo en la punta, antena y paneles desplegados que dejes en la
 flota en órbita estable de Talos genera un punto de ciencia por día simulado
-de Talos. Cuentan hasta tres observatorios. Recoge los puntos enteros en Faros
+de Talos. Cuentan hasta tres observatorios. Recoge los puntos enteros en Hitos y premios
 antes de llegar al límite de 12. El reloj se detiene durante el reposo.
 
-Usa **L o R en Faros** para abrir la segunda pestaña. El hangar admite
+Entra en **Campaña → Instalaciones** para ampliar la base. El hangar admite
 24, 64 o 128 piezas según el nivel. La rampa admite 38 t, 100 t y finalmente
 cualquier masa. Si te pasas del límite de tu instalación, puedes pagar un
 refuerzo para ese lanzamiento. La primera mejora cuesta 5 600 y la segunda
@@ -234,6 +264,17 @@ El reloj se detiene mientras configuras un grupo.
 
 ### Construye tu avión
 
+Investiga **Vuelo estable** para montar las alas y el tren por separado.
+En **Crear desde cero**, coloca una cabina, un tramo de **Tren Rodal**, un
+depósito S3, otro Rodal y un **Jet Boreal**. Añade dos **Alas Milano** a los
+lados del depósito en simetría. Ajusta la posición de las alas en edición libre.
+Cada Rodal incluye dos ruedas. Su posición determina los apoyos en la pista.
+El empuje del reactor varía con la velocidad y la densidad del aire. En el vacío
+se queda sin empuje y deja de gastar combustible. **Milano** es un plano editable
+de ejemplo con cabina Garza, que se desbloquea en **Posarse lejos**.
+
+Para probar un avión con ala y tren integrados, usa Vencejo.
+
 1. En el hangar pulsa △ y elige **Crear desde cero**. En modo fácil
    coloca una cápsula Gorrión, selecciona **Ver Ala Vencejo** o entra en
    **Tanques y alas**, y coloca el ala con X. Incluye tren fijo y un depósito
@@ -241,13 +282,25 @@ El reloj se detiene mientras configuras un grupo.
 2. Prueba el motor Yunque y un cono o un paracaídas en la punta. Elige un
    astro en la ficha para comparar el empuje y el impulso específico con el vacío.
    Puedes añadir cámaras Lince o cargas Azor. La vista del hangar es vertical.
-3. Pulsa **START · A pista**. En modo libre, antes de arrancar, pulsa
+3. Pulsa **START · A pista**. Antes de arrancar, pulsa
    **O → Formar escuadrilla** si quieres dos escoltas de tu mismo diseño.
    Usan una simulación simplificada con combustible propio y duran ese vuelo.
    Se retiran al cambiar de configuración por etapas, al rebobinar o si se alejan demasiado.
 4. Con X enciende el motor. En el montaje anterior deja que acelere hasta
    unos 150 m/s y tira suavemente del stick izquierdo. La velocidad necesaria
    cambia con la carga. Corta el gas al tomar tierra para frenar.
+
+### Escuadrilla y torreta
+
+- En campaña, **Formar escuadrilla** cuesta dos copias más de tu avión. Si
+  disuelves el grupo antes de arrancar, recuperas ese dinero. En libre es gratis.
+  Elige un encargo de ataque y monta Azor. Ya en vuelo, **O → Salva en formación**
+  lanza una salva por avión, con consumo independiente. Un fallo gasta las cargas.
+  Un acierto del grupo da una sola recompensa.
+- Investiga **Tripulación grande** y añade una **Torre Centella** lateral.
+  Embarca a dos pilotos en Garza o Albatros. Con un contacto de ataque a menos
+  de 7 km, usa **O → Ráfaga Centella**. El segundo tripulante opera la torre
+  mientras mantienes el SAS. Cada ráfaga consume 12 unidades de batería.
 
 ### Hangar
 
@@ -314,15 +367,16 @@ automática, de superficie y orbital. El SAS controla la orientación.
 
 ### Operaciones y plataformas propias
 
-- Abre **△ Operaciones** desde el centro espacial. L y R cambian entre el Frente de Nimbo,
-  sus seis proyectos y el Arsenal. Las ocho operaciones comparten reloj, ciencia, flota
-  y fondos con los contratos civiles. En el hangar, △ y **Mis planos** dan acceso a
-  Vigía, Cernícalo, Gavilán y Argos si hay espacio en tu colección.
+- Abre **△ Campaña → Historia de Nimbo** o **Encargos libres**. L y R cambian
+  entre ambos. Las ocho operaciones de la historia comparten reloj, ciencia,
+  flota y fondos con los contratos civiles. En el hangar, △ y **Mis planos**
+  dan acceso a Vigía, Cernícalo, Gavilán y Argos si queda espacio.
 - Para empezar, lanza Vigía y usa **○ Acciones → Reconocer con Lince** por encima
-  de 5 km y con visibilidad sobre Nimbo. Investiga Control Azor. En Arsenal, selecciona
+  de 5 km y con visibilidad sobre Nimbo. Investiga **Volver enteros** para usar Azor.
+  En Encargos libres, selecciona
   el frente o un objetivo opcional. ✕ fija el contacto de vuelo. Para contactos cercanos
   en la superficie de Talos, □ permite lanzar desde la base tras confirmar el coste.
-- En Arsenal pulsa **SELECT** o toca la pestaña para cambiar de sector.
+- En Encargos libres pulsa **SELECT** o toca la pestaña para cambiar de sector.
   Puedes seleccionar encargos de reconocimiento, ataque o abordaje sin
   completar la historia de Nimbo. El visor estima hasta 180 s de caída libre.
   Los impactos en terreno deformable dejan hasta 24 cráteres. Tres impactos
@@ -342,10 +396,10 @@ automática, de superficie y orbital. El SAS controla la orientación.
   telecontrol. En el silo el enlace se abre tras los primeros diez segundos
   simulados. El guiado del Azor es una asistencia simplificada del juego.
 - Construye tu propia plataforma con Mirlo, batería, antena, paneles y al menos un
-  grupo Azor. Conserva estas piezas al separar el lanzador. Investiga Intercepción
-  orbital. Una vez en órbita estable, despliega los paneles y corta el motor.
+  grupo Azor. Conserva estas piezas al separar el lanzador. Investiga **Energía a bordo**
+  para la intercepción orbital. Una vez en órbita estable, despliega los paneles y corta el motor.
   Con START elige **Volver al centro espacial**. La flota sigue moviéndose.
-  Puedes retomar la plataforma desde Arsenal o elegir otra en Seguimiento.
+  Puedes retomar la plataforma desde Encargos libres o elegir otra en Seguimiento.
 - En la rueda SAS, L cambia de referencia de objetivo y permite apuntar al contacto
   activo. El mapa muestra su órbita en coral. **○ Acciones** ofrece las acciones de
   la operación. Cada grupo Azor aporta una salva. Soltarla sin motor conserva la

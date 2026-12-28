@@ -2,6 +2,39 @@
 
 Lo más reciente, arriba. Formato: quién, hecho, siguiente, necesito.
 
+## 2026-12-28 · Codex y equipo · SPACE EMPEROR 0.18
+
+- **Hecho**. El centro agrupa contratos, Nimbo, encargos, hitos y obras en
+  Campaña. Las capacidades militares se aprenden en las 16 tecnologías del
+  árbol común. Se reconocen las capacidades ya compradas. El modo libre
+  conserva su acceso directo a Operaciones.
+- **Hangar y vuelo**. Cuatro modelos propios con fuente en Blender. Jet Boreal
+  atmosférico, alas Milano, pares de ruedas Rodal y torreta Centella.
+  El plano Milano se puede editar. Dos escoltas opcionales salen con tu diseño.
+  Cada aparato gasta energía y cargas propias. El segundo tripulante opera
+  Centella sin soltar el SAS. El tren es fijo y las escoltas usan vuelo simplificado.
+- **Encuentros**. El editor compara el tramo del nodo y el contacto en el mismo
+  instante. Pantalla táctil o L y R juntos para cambiar. X fija la referencia
+  local. La aproximación usa combustible y energía hasta unos 150 m, con
+  límites de 25 km y 90 m/s relativos. El acoplamiento conserva sus requisitos.
+- **Pruebas**. Pasaron 48 grupos en PC y coincidieron 11 controles numéricos.
+  La nave quedó a 152,97 m de Estela y 152,99 m de Velo, en ambos casos
+  por debajo de 0,5 m/s relativos. Se verificaron cancelación, atraque, despegue,
+  toma, consumo, fallo sin premio, impacto con premio único y segundo tripulante.
+  Compilación Release con VitaSDK, VPK 00.18 validado y 67 modelos correctos.
+- **Siguiente**. Medir tiempos de cuadro, memoria, consumo y reposo en Vita
+  física. Probar el cambio de objetivo con los dedos en pantalla real y revisar
+  encuentros tras cambios de esfera. El pronóstico usa un impulso instantáneo.
+- **Para Claude**. Sincronizar main y revisar el equilibrio de costes de
+  escuadrillas y ciencia en partidas nuevas. Conservar un solo árbol y las
+  pruebas de encuentro, escuadrilla y campaña.
+
+## 2026-12-28 · Coordinación de la 0.18
+
+- **Aviso para Claude**. Unificamos investigación y campaña, añadimos
+  cuatro piezas al final del catálogo y extendemos la simulación de vuelo
+  en formación. Sincronizar main antes de trabajar en estas pantallas.
+
 ## 2026-12-28 · Codex y equipo · SPACE EMPEROR 0.17
 
 - **Hecho**. El hangar permite partir de una mesa vacía, elegir el Ala Vencejo
