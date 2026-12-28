@@ -1,5 +1,6 @@
 /* Maneja el hangar solo con la entrada, como un jugador, y comprueba la nave en cada cuadro. */
-#include "../src/juego.h"
+#include "../src/hangar.h"
+#include "../src/avion.h"
 #include "host.h"
 #include "pila.h"
 #include <sys/stat.h>
@@ -95,10 +96,25 @@ int main(int c, char **v)
 
     /* aceleradores laterales, con partida libre y todas las piezas */
     partida_nueva(1); pa.hangar = 1; sal_y_entra(); nueva(); pon(P_GORRION); pon(P_PARA); foto("punta"); pon(P_ESCS); pon(P_SEPS); pon(P_S3); pon(P_CHISPA); pon(P_SEPS); pon(P_YUNQUE); pon(P_S3); pon(P_S3); foto("dos_etapas");
+    busca(P_CHISPA); foto("motor_talos");
+    float ep = cu.ep[0];
+    toca(920, 65); foto("motor_nix");
+    ver(hg.ref == GUIJA && cu.ep[0] > ep, "Nix cambia el empuje/peso al tocar la flecha derecha", cu.ep[0]);
+    toca(710, 65); ver(hg.ref == BRISA && cu.ep[0] == ep, "volver a Talos con la izquierda", cu.ep[0]);
     ver(AC->n == 10 && AC->h[9].p == P_YUNQUE && AC->h[8].p == P_S3, "los tanques se ponen encima del motor", AC->n); ver(!plano_aviso(&pa.actual), "la nave de dos etapas puede volar", 0);
     static const int ns[] = {1, 2, 3, 4, 6, 8}; busca(P_LPET); for (int i = 0; i < 6; i++) palo(-1, 0);
     for (int i = 0; i < 6; i++) { pulsa(B_CRUZ); ver(AC->h[8].lat[0] == P_LPET + 1 && AC->h[8].nlat[0] == ns[i], "propulsores laterales con simetría", AC->h[8].nlat[0]); palo(1, 0); } foto("laterales8");
     pon(P_LTRU); ver(AC->h[8].nlat[0] == 6, "ocho grandes no caben: se quedan en seis", AC->h[8].nlat[0]); foto("laterales");
+    {
+        static Partida original;
+        original = pa;
+        pa.libre = 0; pa.fondos = 100000; memset(pa.tec, 1, sizeof pa.tec);
+        foto("refuerzo");
+        ver(cu.precio > plano_precio(&pa.actual), "rampa inicial cobra el refuerzo", cu.precio);
+        pa.rampa = 1; foto("rampa");
+        ver(cu.precio == plano_precio(&pa.actual), "mejorar la rampa quita el recargo del mismo plano", cu.precio);
+        pa = original;
+    }
     busca(P_TERMO); palo(-1, 0); palo(-1, 0); palo(-1, 0); palo(-1, 0); palo(-1, 0); pulsa(B_CRUZ); ver(AC->h[8].lat[1] == P_TERMO + 1 && AC->h[8].nlat[1] == 1, "termómetro en la ranura pequeña", AC->h[8].nlat[1]);
     { Nave w; Etapa e[8]; nave_de_plano(&w, &pa.actual); int n = etapas(&w, 9.80665, e, 8); ver(n == 3 && e[0].twr > e[1].twr, "laterales, central y superior: tres etapas", n); }
     pulsa(B_CUAD); ver(!AC->h[8].lat[1] && AC->h[8].lat[0], "quitar solo el lateral elegido", 0); busca(P_LTRU); pulsa(B_CUAD); ver(!AC->h[8].lat[0] && AC->n == 10, "y luego los grandes", 0);
@@ -137,8 +153,34 @@ int main(int c, char **v)
     nueva(); cat_ahora = cur[C_MANDO] = 0; toca(100, 145); toca(100, 145); ver(AC->n == 1, "tocar una pieza la elige y otra vez la pone", AC->n); int lt = lanzadas; pon(P_YUNQUE); pon(P_S1); pon(P_PARA); toca(820, 485); ver(lanzadas == lt + 1, "tocar Lanzar lanza", lanzadas);
     for (int i = 0; i < NCUERPOS - 3; i++) toca(800, 60); foto("otro_mundo"); toca(470, 200); int n1 = AC->n; pulsa(B_CUAD); ver(AC->n == n1 - 1, "tocar la nave elige una pieza", AC->n);
 
+    busca(P_TITAN); foto("titan_orvantis");
+    toca(920, 65); toca(920, 65);
+    /* Avión propio sin abrir ningún plano. El acceso táctil solo busca el ala. */
+    nueva(); cuadro(180); foto("desde_cero");
+    ver(!pa.actual.n, "crear desde cero deja la mesa vacía", pa.actual.n);
+    cat_ahora = hg.cat; memcpy(cur, hg.cursor, sizeof cur);
+    pon(P_GORRION); toca(820, 411); foto("ala_delta");
+    ver(pa.actual.n == 1 && elegida() == P_DELTA, "el acceso al ala no la coloca por su cuenta", elegida());
+    cat_ahora = hg.cat; memcpy(cur, hg.cursor, sizeof cur);
+    pulsa(B_CRUZ); pon(P_YUNQUE); pon(P_NARIZ); foto("avion_aviso");
+    ver(AC->n == 4 && AC->h[0].p == P_NARIZ && AC->h[1].p == P_GORRION && AC->h[2].p == P_DELTA && AC->h[3].p == P_YUNQUE, "avión propio con cabina, ala, motor y cono", pa.actual.n);
+    int vuelos = lanzadas;
+    pulsa(B_START);
+    ver(lanzadas == vuelos + 1 && iguales(&lanzada, &pa.actual), "START envía el montaje propio a pista", lanzadas);
+    Barco avion; barco_en_rampa(&avion, &lanzada, 0);
+    double inclinacion = dot(norm(avion.rf), qrot(avion.qf, v3(0, 0, 1)));
+    ver(avion_es(&avion.v) && fabs(inclinacion) < .001, "en pista la nariz queda horizontal", inclinacion);
+    { extern int hangar_avisa(const char *); ver(avion_es(&cu.v) && !hangar_avisa("paracaídas"), "tren fijo en vez del aviso de paracaídas", cu.piezas); }
+    /* Deshacer el cono demasiado ancho, montar un paracaídas de 625 mm
+       y verificar que se conserva el diseño propio, incluido el tren. */
+    pulsa(B_L); pon(P_PARA); busca(P_YUNQUE); cuadro(180); foto("avion_propio");
+    ver(AC->n == 4 && AC->h[0].p == P_PARA && avion_es(&cu.v) && !cu.impide, "cambiar el morro sin perder ala ni motor", cu.piezas);
+
     /* campaña con piezas por investigar */
-    partida_nueva(0); pa.hangar = 1; pa.tec[1] = pa.tec[2] = 1; pa.fondos = 900; sal_y_entra(); busca(P_S1); foto("campana"); busca(P_YUNQUE); pulsa(B_ABA); foto("bloqueada"); Plano antes = pa.actual; pulsa(B_CRUZ); ver(!memcmp(&antes, &pa.actual, sizeof antes), "una pieza sin investigar no se pone", 0);
+    partida_nueva(0); pa.hangar = 1; pa.tec[1] = pa.tec[2] = 1; pa.fondos = 900; sal_y_entra();
+    /* Al abrir una partida sin nave el hangar vuelve a Mando. */
+    cat_ahora = hg.cat; memcpy(cur, hg.cursor, sizeof cur);
+    busca(P_S1); foto("campana"); busca(P_YUNQUE); pulsa(B_ABA); foto("bloqueada"); ver(elegida() == P_TRUENO && !pieza_libre(elegida()), "el catálogo muestra el sólido pendiente de investigar", elegida()); Plano antes = pa.actual; pulsa(B_CRUZ); ver(!memcmp(&antes, &pa.actual, sizeof antes), "una pieza sin investigar no se pone", 0);
     a_planos(); varias(B_ABA, 4); foto("plano_falta"); pulsa(B_CRUZ); ver(!memcmp(&antes, &pa.actual, sizeof antes), "un plano con piezas sin investigar no se abre", 0); pulsa(B_CIRC); pulsa(B_CIRC); int lz = lanzadas; pulsa(B_START); ver(lanzadas == lz, "sin fondos no despega", pa.fondos);
 
     libre();

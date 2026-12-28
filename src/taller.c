@@ -169,10 +169,10 @@ static void suelta_todo(void) { lleva = cogida = fija = 0; dedo = 0; }
 static void cancela(void) { *A = antes; hg.sel = antes_sel; suelta_todo(); sonido(SO_VOLVER); }
 static void coloca(int sigue)
 {
-    int b = A->n; if (!b) { mano.modo = PL_LIBRE | (antes.modo & PL_MANO); snprintf(mano.nombre, sizeof mano.nombre, "%s", antes.nombre[0] ? antes.nombre : "Mi cohete"); *A = mano; u8 q[MAXP]; for (int i = 0; i < A->n; i++) if (piezas[A->h[i].p].cat == C_MANDO) { reraiz(A, i, q); break; } if (A->modo & PL_MANO) encaja_etapas(A, 0); b = 0; }
+    int b = A->n; if (!b) { mano.modo = PL_LIBRE | (antes.modo & PL_MANO); snprintf(mano.nombre, sizeof mano.nombre, "%s", antes.nombre[0] ? antes.nombre : "Mi nave"); *A = mano; u8 q[MAXP]; for (int i = 0; i < A->n; i++) if (piezas[A->h[i].p].cat == C_MANDO) { reraiz(A, i, q); break; } if (A->modo & PL_MANO) encaja_etapas(A, 0); b = 0; }
     else if (!cogida || !pega(&prueba, &an)) { sonido(SO_NO); aviso(ORO_, cogida ? "No caben tantas piezas" : "Acércala a la nave: a un extremo o a un costado"); return; }
     else *A = prueba;
-    if (!A->nombre[0]) snprintf(A->nombre, sizeof A->nombre, "Mi cohete");
+    if (!A->nombre[0]) snprintf(A->nombre, sizeof A->nombre, "Mi nave");
     hg.sel = b; sonido(SO_PIEZA); apunta(0);
     if (sigue && A->n < MAXP) { antes = *A; antes_sel = hg.sel; calcula(A); prepara_mano(); del_catalogo = 1; propone(); return; }
     int c = del_catalogo; suelta_todo(); sobre = b; hg.foco = !c;
@@ -284,7 +284,7 @@ static void construir(float dt)
         if (en.rep & (B_ARR | B_ABA | B_IZQ | B_DER)) hg.foco = 0;
         if (en.toque_nuevo && en.tx < IZQ_X + IZQ_W) { int a = elegida(), b = catalogo_cuadro(), c = elegida(); hg.foco = 0; if (b || (a != c && en.ty > ARRIBA + 76)) { saca_catalogo(c); dedo = 2; entro = 0; return; } } else catalogo_cuadro();
     }
-    calcula(A); if (en.toque_nuevo && en.tx >= DER_X && en.ty >= ABAJO - 48 && en.ty < ABAJO) en.nue |= B_START; else if (tocado(DER_X, ARRIBA, DER_W, 28)) op_comun(OP_REF, 1);
+    calcula(A); if (en.toque_nuevo && en.tx >= DER_X && en.ty >= ABAJO - 48 && en.ty < ABAJO) en.nue |= B_START;
     tactil(); if (lleva && tocado(284, 446, 400, 60)) { int k = (en.tx - (MEDIO - 132)) / 44; if (k >= 0 && k < 6 && en.ty > 474) { simet = simetrias[k]; sonido(SO_MOVER); } }
     if (en.nue & B_START) { if (lleva) { sonido(SO_NO); aviso(ORO_, "Coloca antes la pieza que llevas"); } else lanza(); return; }
     if (lleva) {
@@ -330,7 +330,9 @@ void taller_dib(void)
         for (int i = 0; i < h->ni; i++) for (int k = J_ENCIMA; k <= J_LADO; k++) { int z = h->in[i].g; if ((k == J_LADO && v->h[z].p != P_SEPL) || !libre_en(v, h, z, k)) continue; Ancla a = {1, z, k, i, 0, 0}; V3 j, ce; sitio(v, h, &a, &j, &ce); if (proyV(&c, j, &x, &y) && dentro(x, y)) { int e = cogida && an.padre == z && an.como == k; disco(x, y, e ? 7 : 5.5f, 0xb0100a06u); disco(x, y, e ? 5 : 3.5f, e ? CORAL_ : TURQ_); } }
         if (vale) calcula(&prueba); }
     if (centros && cu.v.n && hg.zoom < 2) { V3 s = v3(0, 0, dz); marca(&c, add(cu.cop, s), 0xfff0b060u, 2); if (cu.ne) marca(&c, add(cu.cot, s), CORAL_, 1); marca(&c, add(cu.com, s), ORO_, 0); }
-    if (!b && !lleva) { texto(T_TIT, MEDIO, 176, CREMA_, CEN, "Construye tu nave"); texto(T_NOR, MEDIO, 214, CREMA_, CEN, "Elige una cápsula con {+} y cógela con {X}"); }
+    if (!b && !lleva) { texto(T_TIT, MEDIO, 176, CREMA_, CEN, "Construye desde cero");
+        texto(T_NOR, MEDIO, 214, CREMA_, CEN, "Elige una cabina con {+} y cógela con {X}");
+        texto(T_PEQ, MEDIO, 245, TURQ_, CEN, "Para un avión, busca el Ala Vencejo en Tanques"); }
     if (b && A->nombre[0]) { float w = ancho_texto(T_NOR, A->nombre) + 32; rect(MEDIO - w / 2, 50, w, 28, PANEL); texto(T_NOR, MEDIO, 51, CREMA_, CEN, "%s", A->nombre); }
     if (centros && b && hg.modo != CONSTRUIR) { const char *n[3] = {"Masas", "Empuje", "Aire"}; u32 k[3] = {ORO_, CORAL_, 0xfff0b060u}; for (int i = 0; i < 3; i++) { disco(330 + i * 110, 482, 5, k[i]); texto(T_PEQ, 342 + i * 110, 470, GRIS_, IZQ, "%s", n[i]); } }
     if (!ed) { if (b) { const Nodo *h = &A->h[hg.sel]; const Geo *q = nave_geo(&cu.v); const Inst *o = &q->in[q->ini[hg.sel]]; char s[64]; int sep = piezas[h->p].marcas & F_SEP; if (sep) snprintf(s, sizeof s, "Fuerza al %d %%, se aleja a %.2f m/s", sep_porcentaje(h->sep), sep_prevista(&cu.v, hg.sel)); if (proy(&c, o->x, o->y, o->z + (piezas[h->p].lado ? 0 : piezas[h->p].alto / 2), &x, &y)) cartel(clampf(x, VX0, VX1), clampf(y, VY0, VY1), piezas[h->p].nombre, sep ? s : NULL, CORAL_); }
