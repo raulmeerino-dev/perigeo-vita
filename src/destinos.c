@@ -14,22 +14,27 @@ static float reserva;
 int destinos_hay(void)
 {
     if (act.estado!=S_VUELO || act.enlace || nexo_automatico() || op_en_curso()) return 0;
-    int astro,vec=cita_vecino();
-    V3 r,v;
     int id;
-    if (nexo_hay_destino() || cita_satelite(&astro,&r,&v) || op_destinos(act.cuerpo,vec,&id,1)) return 1;
-    for (int i=0;i<NFLOTA && vec>=0;i++) {
-        const Barco *b=pa.flota+i;
-        if (b->usada && b->estado==S_VUELO && !b->enlace && b->cuerpo==vec) return 1;
-    }
-    return 0;
+    return sistema_talos(act.cuerpo) || nexo_hay_destino() || op_destinos(act.cuerpo,&id,1)
+        || op_orbital(act.cuerpo,pa.t,&(V3){0},&(V3){0})!=NULL;
 }
+
+static int tab,indice,cota;
+static const int cotas[2][4]={{25,40,75,120},{85,100,150,250}};
+static int astro_fila(int i)
+{
+    if (i==0) return act.cuerpo==BRISA?GUIJA:BRISA;
+    return act.cuerpo==NACAR?GUIJA:NACAR;
+}
+int destinos_astro(void) { return astro_fila(indice); }
+double destinos_altura(void) { return 1000*cotas[destinos_astro()==BRISA][cota]; }
 
 void destinos_abrir(void)
 {
     const Barco *actual=nexo_seguida();
     Etapa e;
     reserva=cita_motor() && etapas(&act.v,9.80665,&e,1)?e.dv:0;
+    tab=indice=0; cota=1;
     calculado=-1;
     seleccion=actual?(int)(actual-pa.flota):NFLOTA;
 }
@@ -40,6 +45,53 @@ static void distancia(char *s,int n,double m)
     else if (m<1e6) snprintf(s,n,"%.1f km",m/1000);
     else if (m<1e9) snprintf(s,n,"%.0f km",m/1000);
     else snprintf(s,n,"%.2f Gm",m/1e9);
+}
+
+static int orbitas(int hayLista,int cambio)
+{
+    indice=menu_mover(indice,2);
+    for (int i=0;i<2;i++) if (!cambio && toque_breve(X0+12,149+i*50,ANCHO_LISTA-24,48)) indice=i;
+    if (en.nue&(B_IZQ|B_DER)) {
+        cota=(cota+((en.nue&B_DER)?1:3))%4;
+        sonido(SO_MOVER);
+    }
+    int destino=destinos_astro();
+    double minimo;
+    const char *fallo=cita_traslado(destino,reserva,&minimo);
+    rect(0,0,ANCHO,ALTO,0x9014100cu);
+    panel(X0,90,ANCHO_LISTA,364);
+    rect(X0,90,ANCHO_LISTA,3,CORAL_);
+    texto(T_TIT,X0+18,98,CREMA_,IZQ,"Órbita de llegada");
+    if (hayLista) texto(T_NOR,X0+390,100,TURQ_,CEN,"{C} Encuentros");
+    texto(T_PEQ,X1-24,106,GRIS_,DER,"Desde %s",cuerpos[act.cuerpo].nombre);
+    for (int i=0;i<2;i++) {
+        int c=astro_fila(i),fila=149+i*50;
+        V3 d=sub(cuerpo_abs(c,pa.t),add(act.r,cuerpo_abs(act.cuerpo,pa.t)));
+        char m[32]; distancia(m,sizeof m,len(d));
+        rect(X0+12,fila,ANCHO_LISTA-24,47,i==indice?PANEL2:0xb01a1008u);
+        if (i==indice) rect(X0+12,fila,4,47,CORAL_);
+        texto(T_NOR,X0+26,fila+8,i==indice?CREMA_:GRIS_,IZQ,"%s",cuerpos[c].nombre);
+        texto(T_PEQ,X0+190,fila+12,i==indice?TURQ_:GRIS_,IZQ,
+              act.cuerpo!=BRISA && c!=BRISA?"Escala en Talos":"Trayecto directo");
+        texto(T_PEQ,X1-26,fila+12,CREMA_,DER,"%s",m);
+    }
+    texto(T_PEQ,X0+24,259,GRIS_,IZQ,"Altitud de la órbita circular");
+    texto(T_PEQ,X1-24,259,GRIS_,DER,"Izquierda / derecha");
+    for (int j=0;j<4;j++) {
+        int x=X0+14+170*j;
+        if (toque_breve(x,286,162,46)) { cota=j; sonido(SO_MOVER); }
+        char m[24]; snprintf(m,sizeof m,"%d km",cotas[destino==BRISA][j]);
+        opcion(x,288,162,m,j==cota,1);
+    }
+    if (minimo>0) texto(T_PEQ,X0+24,343,CREMA_,IZQ,"Reserva mínima %.0f m/s",minimo);
+    texto(T_PEQ,X1-24,343,reserva<minimo?ORO_:TURQ_,DER,"Disponibles %.0f m/s",reserva);
+    texto(T_PEQ,X0+24,372,fallo?ORO_:GRIS_,IZQ,"%s",fallo?fallo:"El piloto frenará en órbita y te devolverá el control.");
+    opcion(X0+12,403,185,"{O} Volver",0,1);
+    opcion(X1-338,403,326,"{X} Viajar y orbitar",!fallo,!fallo);
+    if (toque_breve(X0+12,399,185,48)) return -1;
+    if (!(en.nue&B_CRUZ) && !toque_breve(X1-338,399,326,48)) return 0;
+    if (fallo) { sonido(SO_NO); return 0; }
+    return -3;
 }
 
 int destinos_cuadro(void)
@@ -54,19 +106,24 @@ int destinos_cuadro(void)
     if (contacto) ids[n++]=NFLOTA;
     for (int j=0;j<NFLOTA;j++) {
         const Barco *b=pa.flota+j;
-        if (!b->usada || b->estado!=S_VUELO || (b->cuerpo!=act.cuerpo && b->cuerpo!=cita_vecino()) || b->enlace) continue;
+        if (!b->usada || b->estado!=S_VUELO || !hay_traslado(act.cuerpo,b->cuerpo) || b->enlace) continue;
         if (j==seleccion) k=n;
         ids[n++]=j;
     }
-    int num=op_destinos(act.cuerpo,cita_vecino(),otros,LEN(otros));
+    int num=op_destinos(act.cuerpo,otros,LEN(otros));
     for (int i=0;i<num;i++) {
         int id=NFLOTA+1+otros[i];
         if (id==seleccion) k=n;
         ids[n++]=id;
     }
-    if (!n) return -1;
+    if (!n && !sistema_talos(act.cuerpo)) return -1;
     int visibles=n<FILAS?n:FILAS,paginas=(n+FILAS-1)/FILAS;
     int alto=214+PASO*visibles,y=(ALTO-alto)/2,fin=y+alto;
+    if (sistema_talos(act.cuerpo)) {
+        int cambio=n && ((en.nue&B_CUAD) || toque_breve(X0+296,(tab?90:y)+4,190,42));
+        if (cambio) { tab=!tab; sonido(SO_MOVER); }
+        if (tab || !n) return orbitas(n,cambio);
+    }
     k=menu_mover(k,n);
     if (paginas>1) {
         int dir=0;
@@ -79,6 +136,7 @@ int destinos_cuadro(void)
     panel(X0,y,ANCHO_LISTA,alto);
     rect(X0,y,ANCHO_LISTA,3,CORAL_);
     texto(T_TIT,X0+18,y+8,CREMA_,IZQ,"Encuentro orbital");
+    if (sistema_talos(act.cuerpo)) texto(T_NOR,X0+390,y+10,TURQ_,CEN,"{C} Órbitas");
     if (paginas>1) {
         texto(T_NOR,X1-163,y+10,TURQ_,CEN,"{L}");
         texto(T_PEQ,X1-102,y+14,GRIS_,CEN,"%d / %d",base/FILAS+1,paginas);
@@ -110,8 +168,14 @@ int destinos_cuadro(void)
         V3 dr=sub(pos,act.r),dv=sub(vel,act.vel);
         if (c!=act.cuerpo) {
             V3 luna,vl;
-            cuerpo_estado(GUIJA,pa.t,&luna,&vl);
-            dr=mad(dr,luna,c==GUIJA?1:-1); dv=mad(dv,vl,c==GUIJA?1:-1);
+            if (c!=BRISA) {
+                cuerpo_estado(c,pa.t,&luna,&vl);
+                dr=add(dr,luna); dv=add(dv,vl);
+            }
+            if (act.cuerpo!=BRISA) {
+                cuerpo_estado(act.cuerpo,pa.t,&luna,&vl);
+                dr=sub(dr,luna); dv=sub(dv,vl);
+            }
         }
         char d[32]; distancia(d,sizeof d,len(dr));
         rect(X0+12,fila,ANCHO_LISTA-24,PASO-3,i==k?PANEL2:0xb01a1008u);
@@ -129,7 +193,11 @@ int destinos_cuadro(void)
         }
     }
     if (error) texto(T_PEQ,X0+24,fin-90,ORO_,IZQ,"%s",error);
-    else if (plan.fase==C_TRASLADO) texto(T_PEQ,X0+24,fin-90,TURQ_,IZQ,"Traslado a %s y captura. Se recalcula el encuentro al llegar.",cuerpos[plan.cuerpo].nombre);
+    else if (plan.fase==C_TRASLADO) {
+        const char *via=act.cuerpo!=BRISA && plan.cuerpo!=BRISA?"Vía Talos":"Directo";
+        texto(T_PEQ,X0+24,fin-90,TURQ_,IZQ,"%s  ·  Captura y encuentro",via);
+        texto(T_PEQ,X1-24,fin-90,CREMA_,DER,"Reserva mínima %.0f / %.0f m/s",plan.minimo,reserva);
+    }
     else if (plan.fase==C_CIERRE) texto(T_PEQ,X0+24,fin-90,TURQ_,IZQ,"Aproximación directa   ·   Propulsores de maniobra");
     else {
         char t[40];

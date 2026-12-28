@@ -8,11 +8,11 @@ typedef struct {
     int fase, cuerpo;
     const char *nombre;
     Transferencia ruta;
-    double cuando;
+    double cuando,minimo;
     V3 impulso;
 } Cita;
 int cita_motor(void);
-int cita_vecino(void);
+const char *cita_traslado(int destino,double reserva,double *minimo);
 const char *cita_satelite(int *astro,V3 *r,V3 *v);
 int cita_contacto(const Cita *c,V3 *r,V3 *v);
 const char *cita_plan(Cita *c,const Barco *b,int encargo,double reserva);

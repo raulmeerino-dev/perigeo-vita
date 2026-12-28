@@ -4,7 +4,7 @@
 /* Dos rangos libres del registro de hitos de 0.12. */
 enum { OP_INICIO=18, OP_TOTAL=8, OP_TEC=26, OP_NTEC=6 };
 int op_actual(void);
-int op_destinos(int c,int vecino,int *ids,int capacidad);
+int op_destinos(int c,int *ids,int capacidad);
 const char *op_candidato(int id,int *astro,V3 *r,V3 *v);
 int op_marcar_orbita(int id);
 const char *op_orbital(int cuerpo,double t,V3 *r,V3 *v);

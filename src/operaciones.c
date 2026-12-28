@@ -108,11 +108,11 @@ static int visitable(int id)
     if (!tiene(orden[id].tec)) return 0;
     return id<OP_TOTAL?id==op_actual():!resuelto(id-OP_TOTAL);
 }
-int op_destinos(int c,int vecino,int *ids,int capacidad)
+int op_destinos(int c,int *ids,int capacidad)
 {
     int n=0;
     for (int id=0;id<LEN(orden) && n<capacidad;id++) {
-        if (orden[id].astro!=c && orden[id].astro!=vecino) continue;
+        if (!hay_traslado(c,orden[id].astro)) continue;
         if (id!=objetivo() && visitable(id)) ids[n++]=id;
     }
     return n;

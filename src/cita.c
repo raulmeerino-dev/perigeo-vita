@@ -7,17 +7,42 @@
 #include "cita.h"
 #include "ruta.h"
 
-int cita_vecino(void)
+const char *cita_traslado(int destino,double reserva,double *minimo)
 {
-    return act.cuerpo==BRISA?GUIJA:act.cuerpo==GUIJA?BRISA:-1;
+    *minimo=0;
+    if (destino==act.cuerpo || !hay_traslado(act.cuerpo,destino)) return "Sin ruta entre estos astros";
+    if (act.nodo || act.gas>0 || !barco_en_railes(&act)) return "Corta el motor y elimina los nodos pendientes";
+    if (act.cuerpo==BRISA) {
+        *minimo=ruta_presupuesto(&act);
+        if (!*minimo) return "Sal desde una órbita baja de Talos";
+        if (destino==NACAR) *minimo+=200;
+    } else {
+        const Cuerpo *c=cuerpos+act.cuerpo;
+        Orbita a=orbita(c->mu,act.r,act.vel);
+        if (!isfinite(a.per) || a.pe<c->radio+6200 || a.ap>=c->soi) return "Necesitas una órbita lunar estable";
+        *minimo=destino==BRISA?1450:3100;
+    }
+    /* En raíles la sonda consume 0,01 unidades/s. La travesía a Sira
+       dura más de 140 000 s, sin contar la espera ni una posible escala. */
+    int sira=destino==NACAR || act.cuerpo==NACAR;
+    double tiempo=sira?(destino!=BRISA && act.cuerpo!=BRISA?220000:175000):55000;
+    double energia=tiempo*(nave_tripu(&act.v)?.004:.01);
+    if (act.energia<1 || (!nave_marca(&act.v,F_SOLAR) && act.energia<energia))
+        return "Necesitas paneles o más batería";
+    if (reserva<*minimo) return "Falta combustible para el traslado y la captura";
+    if (empuje_disponible(&act)<5*nave_masa(&act.v,NULL,NULL,NULL)) return "Empuje insuficiente para el traslado";
+    return NULL;
 }
 
 const char *cita_satelite(int *astro,V3 *r,V3 *v)
 {
     *astro=act.cuerpo;
     const char *nombre=op_orbital(*astro,pa.t,r,v);
-    int vec=cita_vecino();
-    if (!nombre && vec>=0) { *astro=vec; nombre=op_orbital(vec,pa.t,r,v); }
+    for (int c=0;!nombre && c<NCUERPOS;c++) {
+        if (c==act.cuerpo || !hay_traslado(act.cuerpo,c)) continue;
+        nombre=op_orbital(c,pa.t,r,v);
+        if (nombre) *astro=c;
+    }
     return nombre;
 }
 
@@ -45,15 +70,11 @@ const char *cita_plan(Cita *c,const Barco *b,int encargo,double reserva)
         return "Corta el motor y elimina los nodos pendientes";
     if (act.energia<1) return "Recarga la batería";
     if (c->cuerpo!=act.cuerpo) {
-        if (c->cuerpo!=cita_vecino()) return "No hay enlace orbital entre estos astros";
+        const char *error=cita_traslado(c->cuerpo,reserva,&c->minimo);
+        if (error) return error;
         Orbita a=orbita(cuerpos[c->cuerpo].mu,r,v);
         if (!isfinite(a.per) || a.pe<cuerpos[c->cuerpo].radio+fmax(6000,cuerpos[c->cuerpo].atm)
             || a.ap>=cuerpos[c->cuerpo].soi) return "El destino necesita una órbita estable";
-        double coste=act.cuerpo==BRISA?ruta_presupuesto(&act):1450;
-        if (!coste) return "Sal desde una órbita baja de Talos";
-        if (!nave_marca(&act.v,F_SOLAR) && act.energia<550) return "Necesitas paneles o más batería";
-        if (reserva<coste) return "Falta combustible para el traslado y la captura";
-        if (empuje_disponible(&act)<5*nave_masa(&act.v,NULL,NULL,NULL)) return "Empuje insuficiente para el traslado";
         c->fase=C_TRASLADO; c->impulso=norm(cross(r,v));
         return NULL;
     }
