@@ -1,5 +1,7 @@
 #include "nexo.h"
 #include "encuentro.h"
+#include "destinos.h"
+#include "cita.h"
 #include "ruta.h"
 #include "avion.h"
 #include "escolta.h"
@@ -12,7 +14,7 @@ Barco act; int en_vuelo;
 /* --- estado de la pantalla; nada de esto se guarda --- */
 static const int niveles[] = {1, 2, 3, 4, 10, 50, 100, 1000, 10000, 100000};
 enum { FISICOS = 3, NNIV = LEN(niveles), NTR = 4 };
-enum { M_NO, M_ACCIONES, M_PAUSA, M_PERDIDA, M_TIEMPO, M_ATRAS, M_GUIA, M_GRUPOS };
+enum { M_NO, M_ACCIONES, M_PAUSA, M_PERDIDA, M_TIEMPO, M_ATRAS, M_GUIA, M_GRUPOS, M_DESTINOS };
 static Partida antes; static int antes_ok; static Plano plano_antes;      /* para volver a la rampa sin ganar ni perder */
 static int nivel, menu, msel, mapa, edita, esel, listado, lsel, primero, suelta_x, pide;
 static double meta; static const char *meta_que;                          /* "ir hasta": instante al que se acelera */
@@ -121,6 +123,10 @@ static struct {
 static Barco sin_editar;
 static int guia;
 static RutaNix ruta;
+static Cita cita;
+static int camara_libre;
+static void iniciar_cita(int remoto);
+int vuelo_encuentro(void) { return cita.fase || ruta.encuentro || nexo_automatico(); }
 int vuelo_ruta(void) { return ruta.fase; }
 enum { NATRAS=8 };
 static Instante puntos[NATRAS], salto;
@@ -150,7 +156,7 @@ static void recordar(const char *que)
 static void entra(void)
 {
     escolta_fin(); encuentro_inicio();
-    guia=0; ruta=(RutaNix){0}; nexo_entrar(); eva_fin(); op_reinicia(); memset(&hud,0,sizeof hud); hud.detalle=pref.detalle;
+    cita=(Cita){0}; guia=0; ruta=(RutaNix){0}; nexo_entrar(); eva_fin(); op_reinicia(); memset(&hud,0,sizeof hud); hud.detalle=pref.detalle;
     nivel = menu = msel = mapa = edita = listado = nodo_ej = pide = orbital = soltado = 0; meta = 0; sucio = primero = suelta_x = 1; causa[0] = 0; altmax = vmax = 0;
     t_etapa = t_pide = t_perdida = t_contrato = t_consejo = t_alarma = t_rep = 0; t_cad = 9; t_r = t_l = -9; t_modo = 9; consejo = -1;
     vista.giro = -2.2f; vista.alza = .12f;
@@ -231,7 +237,7 @@ static const char *no_se_deja(void)
 {
     int hueco = 0; for (int i = 0; i < NFLOTA; i++) hueco |= !pa.flota[i].usada;
     if (act.estado == S_PERDIDA) return "La nave está perdida";
-    if (nexo_automatico()) return "Aproximación en curso";
+    if (vuelo_encuentro()) return "Encuentro en curso";
     if (eva_activa()) return "Vuelve a entrar en la nave";
     if (op_en_curso()) return "Operación en curso";
     if (act.t0 < 0) return "Aún no has despegado";
@@ -631,6 +637,10 @@ static void hace(const Accion *a)
         }
         sonido(SO_ACEPTAR); menu=M_NO; suelta_x=1; return;
     case A_NEXO:
+        if (!act.enlace && !nexo_automatico() && nexo_activo() &&
+            (a->exp==3 || (!a->exp && (!nexo_puerto(&act) || !nexo_puerto(nexo_seguida()))))) {
+            iniciar_cita(-1); return;
+        }
         if (nexo_ejecutar(a->exp)) {
             encuentro_inicio();
             nivel=0; meta=0; sucio=1; menu=M_NO; suelta_x=1;
@@ -1023,7 +1033,7 @@ static void instrumentos(const Orbita *o, float dt)
     if (!(hud.detalle && lleva(F_ESCUDO)) && (hud.detalle || (!posada && !guia && (!entrada || net)))) etapas_dib();
     if (hud.detalle || act.alerta>.68f || calor>.55f || act.g>6 || (capacidad()>0 && act.energia<capacidad()*.15)) medidas_dib(dt);
     esfera_dib();
-    vidrio(736, 506, 105, 30); texto(T_PEQ, 788, 511, CREMA_, CEN, "{T} Mapa"); vidrio(847, 506, 105, 30); texto(T_PEQ, 899, 511, CREMA_, CEN, "{O} Acciones");
+    vidrio(736, 506, 105, 30); texto(T_PEQ, 788, 511, CREMA_, CEN, "{T} Mapa"); vidrio(847, 506, 105, 30); texto(T_PEQ, 899, 511, CREMA_, CEN, guia?"{O} Cancelar":"{O} Acciones");
 }
 
 static int motor_regulable(void);
@@ -1241,7 +1251,7 @@ static void circularizar(Barco *b)
 
 /* Piloto opcional. Solo actúa sobre SAS, patas y potencia de la etapa
    encendida y la secuencia de reentrada al volver de Nix. */
-enum { G_NODO=1, G_FRENO, G_SUELO, G_VIAJE, G_ASCENSO, G_ENTRADA };
+enum { G_NODO=1, G_FRENO, G_SUELO, G_VIAJE, G_ASCENSO, G_ENTRADA, G_CITA };
 static double freno;
 static int destino_guia;
 static const char *orden;
@@ -1257,8 +1267,8 @@ static int motor_regulable(void)
 }
 static void manual(const char *mensaje)
 {
-    if (ruta.fase || (guia==G_NODO && nodo_ej && mensaje)) nodo_quita();
-    ruta=(RutaNix){0};
+    if (cita.fase || ruta.fase || (guia==G_NODO && nodo_ej && mensaje)) nodo_quita();
+    cita=(Cita){0}; ruta=(RutaNix){0};
     guia=0; meta=nivel=0; act.gas=0;
     act.sas=SAS_FIJO; act.qsas=act.q;
     if (mensaje) aviso(TURQ_,"%s",mensaje);
@@ -1271,6 +1281,22 @@ static int encuentra(const Tramo *s,int n)
 static void tramo_nix(void)
 {
     nivel=0; meta=0; act.gas=0;
+    if (ruta.encuentro && (ruta.fase==R_CAPTURA || ruta.fase==R_CAPTURA_TALOS)) {
+        int id=ruta.encuentro-1;
+        V3 r,v;
+        manual(NULL);
+        if (id==NFLOTA) {
+            if (!op_orbital(act.cuerpo,pa.t,&r,&v)) { no("Contacto perdido"); return; }
+        } else {
+            const Barco *b=pa.flota+id;
+            if (!b->usada || b->estado!=S_VUELO || b->cuerpo!=act.cuerpo || b->enlace) {
+                no("La nave cambió de órbita"); return;
+            }
+        }
+        nexo_marcar(id);
+        iniciar_cita(-1);
+        return;
+    }
     const char *error=ruta.fase>=R_SUBIR?ruta_retorno(&ruta,&act,pa.t):ruta_paso(&ruta,&act,pa.t);
     if (error) { manual(error); return; }
     orden=ruta.nombre;
@@ -1293,6 +1319,73 @@ static void tramo_nix(void)
     act.nodo_dv=v3(dot(d,p),dot(d,n),dot(d,cross(p,n)));
     recalcula(); destino_guia=act.cuerpo; guia=G_NODO; act.sas=SAS_NODO;
 }
+/* Solo se permite activar la etapa siguiente cuando es exclusivamente
+   de propulsión regulable. Nunca se desacopla nada durante la cita. */
+int cita_motor(void)
+{
+    if (motor_regulable() && empuje_disponible(&act)>0) return 1;
+    if (siguiente_accion(&act.v)!=ACC_ENCENDER) return 0;
+    int etapa=siguiente_etapa(&act.v);
+    for (int i=0;i<act.v.n;i++) {
+        const Hueco *h=act.v.h+i;
+        if (motor_tira(&act.v,i)) return 0;
+        if (h->eta[0]==etapa && (piezas[h->p].marcas&(F_PARA|F_SEP|F_SOLIDO|F_JET))) return 0;
+    }
+    return 2;
+}
+
+static void tramo_cita(void)
+{
+    nivel=0; meta=0; act.gas=0;
+    if (cita.fase==C_CIERRE) {
+        manual(NULL);
+        nexo_aproximar();
+        return;
+    }
+    orden=cita.fase==C_SALIDA?"Salida orbital":cita.fase==C_CORRIGE?"Corrección":"Igualar órbita";
+    double dv=len(cita.impulso),dt=cita.cuando-pa.t;
+    net=etapas(&act.v,9.80665,et,LEN(et));
+    if (!net || dv+1>et[0].dv || !motor_regulable()) {
+        manual("Encuentro interrumpido. Falta combustible"); return;
+    }
+    if (dv<.16) { guia=G_CITA; act.sas=SAS_FIJO; act.qsas=act.q; return; }
+    if (dt<t_quemado(dv)*.5+3) { manual("Empuje insuficiente para la maniobra"); return; }
+    V3 r,v;
+    kepler(cuerpos[act.cuerpo].mu,act.r,act.vel,dt,&r,&v);
+    V3 p=norm(v), n=norm(cross(r,v)), d=cita.impulso;
+    act.nodo=1; act.nodo_t=cita.cuando; act.nodo_inic=nodo_ej=0;
+    act.nodo_dv=v3(dot(d,p),dot(d,n),dot(d,cross(p,n)));
+    recalcula(); destino_guia=act.cuerpo; guia=G_NODO; act.sas=SAS_NODO;
+}
+
+static void iniciar_cita(int remoto)
+{
+    menu=M_NO; suelta_x=1;
+    if (guia || !grabable() || act.enlace) { no("Nave ocupada"); return; }
+    int motor=cita_motor();
+    net=etapas(&act.v,9.80665,et,LEN(et));
+    Cita plan;
+    const Barco *destino=remoto<0?nexo_seguida():remoto==NFLOTA?NULL:pa.flota+remoto;
+    const char *error=cita_plan(&plan,destino,motor && net?et[0].dv:0);
+    if (error) { no(error); return; }
+    recordar("Antes del encuentro");
+    nivel=0; meta=0; sucio=1; soltado=0; listado=0;
+    encuentro_inicio();
+    camara_libre=0;
+    if (plan.fase==C_CIERRE) { nexo_aproximar(); return; }
+    if (motor==2) barco_etapa(&act,pa.t);
+    if (lleva(F_SOLAR)) act.solares=1;
+    if (plan.fase==C_TRASLADO) {
+        ruta=(RutaNix){.fase=act.cuerpo==BRISA?R_FIN:R_CIRC,
+                       .encuentro=remoto+1,.normal=plan.impulso};
+        act.objetivo=0;
+        tramo_nix();
+        return;
+    }
+    cita=plan;
+    tramo_cita();
+}
+
 static void menu_guia(void)
 {
     if (en.nue&(B_CIRC|B_START)) { menu=M_PAUSA; msel=0; return; }
@@ -1325,7 +1418,7 @@ static void menu_guia(void)
     }
     char margen[72];
     snprintf(margen,sizeof margen,"~%.0f / %.0f m/s",coste,net?et[0].dv:0);
-    const char *acercarse=nexo_meta();
+    int acercarse=destinos_hay() && !guia;
     const char *n[]={"Ejecutar maniobra","Entrar en órbita","Frenar 50 m/s","Aterrizar","Control manual",vuelta?"Volver a Talos":"Llévame a Nix","Acercarme a la nave"};
     int ok[]={listo && act.nodo && len(act.nodo_dv)>.2 && nodo_ini()>pa.t-1,
         listo && seguro && !act.nodo,listo && !act.nodo,listo && cerca && !act.nodo,1,!bloqueo,acercarse && !guia && !nexo_automatico()};
@@ -1334,17 +1427,15 @@ static void menu_guia(void)
     const char *v[]={act.nodo?"Orientar y encender":"Crea un nodo en el mapa",
         act.nodo?"Borra o ejecuta el nodo":seguro?astro:"Sin paso seguro",
         referencia_orbital(&act)?"Velocidad orbital":"Respecto al suelo",cerca?"Descenso final":"Por debajo de 12 km",
-        guia || nexo_automatico()?"Cancelar orden":"Volver al vuelo",bloqueo?bloqueo:margen,acercarse?acercarse:""};
+        guia || nexo_automatico()?"Cancelar orden":"Volver al vuelo",bloqueo?bloqueo:margen,acercarse?"Elegir destino":""};
     int x=caja("Piloto automático",n,v,ok,acercarse?7:6,0);
     panel(200,434,560,54);
-    texto(T_PEQ,480,440,(msel==6 || (msel==5?!bloqueo:listo))?TURQ_:ORO_,CEN,"%s",msel==6?"Dos órbitas estables   ·   Máx. 25 km y 90 m/s relativos":msel==5?(vuelta?"Separa el motor al llegar. Requiere escudo y paracaídas.":"Talos a Nix   ·   Salida, captura y alunizaje en una etapa"):listo?"Usa combustible de la etapa activa. No separa piezas.":"En vuelo, activa un motor líquido con combustible.");
-    texto(T_PEQ,480,461,CREMA_,CEN,msel==6?"Sin nodo ni empuje. Usa combustible y batería hasta 150 m.":"{O} Cancela la orden en vuelo. Comprueba el margen de frenado.");
+    texto(T_PEQ,480,440,(msel==6 || (msel==5?!bloqueo:listo))?TURQ_:ORO_,CEN,"%s",msel==6?"Calcula la salida, corrige el rumbo e iguala la órbita.":msel==5?(vuelta?"Separa el motor al llegar. Requiere escudo y paracaídas.":"Talos a Nix   ·   Salida, captura y alunizaje en una etapa"):listo?"Usa combustible de la etapa activa. No separa piezas.":"En vuelo, activa un motor líquido con combustible.");
+    texto(T_PEQ,480,461,CREMA_,CEN,msel==6?"Órbita local o traslado Talos y Nix. Corta el gas primero.":"{O} Cancela la orden en vuelo. Comprueba el margen de frenado.");
     if (!x) return;
     if (!ok[msel]) { sonido(SO_NO); return; }
     if (msel==6 && acercarse) {
-        recordar("Antes de aproximar");
-        if (nexo_aproximar()) { nivel=0; meta=0; sucio=1; suelta_x=1; }
-        menu=M_NO;
+        destinos_abrir(); menu=M_DESTINOS;
         return;
     }
     if (msel==4) { if (nexo_automatico()) nexo_ejecutar(0); if (guia) manual("Control manual"); menu=M_NO; return; }
@@ -1428,6 +1519,27 @@ static void entrar_talos(void)
 }
 static void guiar(float dt)
 {
+    if (ruta.encuentro && ruta.encuentro<=NFLOTA) {
+        const Barco *b=pa.flota+ruta.encuentro-1;
+        if (!b->usada || b->estado!=S_VUELO || b->cuerpo!=(ruta.fase>=R_SUBIR?BRISA:GUIJA)) {
+            manual("El destino abandonó su órbita"); return;
+        }
+    }
+    if (cita.fase) {
+        V3 r,v;
+        if (!cita_contacto(&cita,&r,&v)) { manual("Destino perdido"); return; }
+        if (guia==G_CITA) {
+            act.gas=0;
+            if (act.empuje>0) return;
+            if (cita.fase==C_FRENA && cita.cuando>pa.t+.1) {
+                meta=cita.cuando; meta_que="encuentro"; return;
+            }
+            const char *error=cita_siguiente(&cita);
+            if (error) manual(error);
+            else tramo_cita();
+            return;
+        }
+    }
     if (guia==G_ASCENSO) { ascenso_nix(); return; }
     if (guia==G_ENTRADA) { entrar_talos(); return; }
     if (act.estado!=S_VUELO) { manual(NULL); return; }
@@ -1751,7 +1863,7 @@ static void mapa_dib(const Orbita *o)
         texto(T_PEQ,65,470,CORAL_,CEN,"CORTAR");
         texto(T_PEQ,182,470,TURQ_,CEN,"MÁXIMO");
     }
-    if (listado) pie("{X} Ir    {O} Cancelar"); else if (edita) pie("{X} Aceptar    {O} Deshacer    {<} {>} Ajustar    {L} Fino    {R} Grueso"); else pie(act.nodo ? "{C} Editar maniobra    {X} Avanzar hasta…    {L} {R} Centrar    {T} Nave" : "{C} Crear maniobra    {X} Avanzar hasta…    {L} {R} Centrar    {T} Nave");
+    if (guia) pie("{T} Volver a la nave     {O} Cancelar piloto automático"); else if (listado) pie("{X} Ir    {O} Cancelar"); else if (edita) pie("{X} Aceptar    {O} Deshacer    {<} {>} Ajustar    {L} Fino    {R} Grueso"); else pie(act.nodo ? "{C} Editar maniobra    {X} Avanzar hasta…    {L} {R} Centrar    {T} Nave" : "{C} Crear maniobra    {X} Avanzar hasta…    {L} {R} Centrar    {T} Nave");
 }
 
 /* --- cuadro --- */
@@ -1770,6 +1882,29 @@ void vuelo_suspendido(void)
     memset(&hud,0,sizeof hud); hud.detalle=pref.detalle;
     audio_vuelo(0,1,0,0);
 }
+/* Al entrar en formación, deja los dos vehículos en cuadro. El stick
+   derecho y el gesto de cámara devuelven el control al jugador. */
+static void encuadre_final(float dt,double horizonte)
+{
+    if (nexo_automatico()<2 || camara_libre || menu!=M_NO) return;
+    if (hypot(en.rx,en.ry)>.18 || (en.toque==1 && fabs(gesto.dx)+fabs(gesto.dy)>.001)) {
+        camara_libre=1;
+        return;
+    }
+    V3 r,v;
+    const Barco *b=nexo_seguida();
+    if (b) r=b->r;
+    else if (!op_orbital(act.cuerpo,pa.t,&r,&v)) return;
+    V3 d=sub(r,act.r);
+    if (len(d)>500 || len(d)<40) return;
+    V3 up=norm(act.r),este=norm(cross(v3(0,0,1),up)),norte=cross(up,este);
+    double giro=atan2(dot(d,norte),dot(d,este))-.33;
+    double alza=.09-asin(clampd(dot(norm(d),up),-1,1))-.84*horizonte;
+    double k=1-exp(-dt*2);
+    vista.giro+=remainder(giro-vista.giro,2*M_PI)*k;
+    vista.alza+=(clampd(alza,-1.5,1.5)-vista.alza)*k;
+}
+
 void vuelo_cuadro(float dt)
 {
     static Barco buena; static double t_buena;
@@ -1793,7 +1928,7 @@ void vuelo_cuadro(float dt)
         else if (guia) {
             if ((en.nue&(B_CIRC|B_CRUZ|B_CUAD|B_L|B_R|B_ABA)) ||
                 (!mapa && (fabs(en.lx)>.25 || fabs(en.ly)>.25 || hud.dedo)) ||
-                (ruta.fase && !mapa && !hud.detalle?toque_breve(8,108,232,92):toque_breve(302,84,356,42))) {
+                (ruta.fase && !mapa && !hud.detalle?toque_breve(8,108,232,92):toque_breve(302,84,356,cita.fase?65:42))) {
                 manual("Control manual"); suelta_x=1;
             } else if (en.nue&B_TRI) mapa=!mapa;
         }
@@ -1815,6 +1950,8 @@ void vuelo_cuadro(float dt)
             manual(act.cuerpo==BRISA?"Talos · Bienvenidos a casa":"Nix · Contacto confirmado");
         else if (ruta.fase && guia==G_NODO && !act.nodo && act.estado==S_VUELO) {
             guia=G_VIAJE; nivel=0; meta=0;
+        } else if (cita.fase && guia==G_NODO && !act.nodo && act.estado==S_VUELO) {
+            guia=G_CITA; nivel=0; meta=0;
         } else if (guia && guia!=G_ASCENSO && (act.estado!=S_VUELO || (guia==G_NODO && !act.nodo))) manual(NULL);
         if (nexo_paso(pa.t-previo)) { nivel=0; sucio=1; guarda_vuelo(); }
         if (nexo_automatico() && t_tray>.25f) sucio=1;
@@ -1856,20 +1993,21 @@ void vuelo_cuadro(float dt)
         if (menu==M_NO) { eva_hud(); avisos_dib(105); }
     } else if (mapa) {
         mapa_dib(&o);
-        if (!listado && act.nodo) encuentro_dib(nn?tn:tr,nn?nn:nt,edita);
-        if (!edita && !listado && !act.nodo) {
+        if (!listado && act.nodo && !ruta.encuentro) encuentro_dib(nn?tn:tr,nn?nn:nt,edita);
+        if (!edita && !listado && !act.nodo && !ruta.encuentro) {
             eva_mapa(vmapa.foco<0?act.cuerpo:vmapa.foco);
             if (nexo_activo()) { nexo_mapa(); nexo_hud(1); }
             else if (nexo_automatico()) { op_mapa(&act,pa.t); nexo_hud(1); }
             else { op_mapa(&act,pa.t); if (!act.nodo) op_hud(&act,1); }
         }
-        avisos_dib(ruta.fase?156:guia?132:74);
+        avisos_dib(ruta.fase || cita.fase?156:guia?132:74);
     }
     else {
         float q = fmaxf(3, nave_alto(&act.v) + nave_ancho(&act.v) * .5f + (act.semi > .3f && act.estado == S_VUELO ? 9 : 0)); if (act.estado != S_PERDIDA) tamano += (q - tamano) * clampf(dt * 1.6f, 0, 1); vista.dist = clampf(tamano * 2.5f * zoomf, 5, 4000);
         /* Conserva el horizonte al subir sin cambiar el ángulo elegido a mano. */
-        Vista cam = vista;
         double horizonte = acos(clampd(cuerpos[act.cuerpo].radio/len(act.r),0,1));
+        encuadre_final(dt,horizonte);
+        Vista cam = vista;
         cam.alza = clampf(vista.alza + .84f*horizonte, -1.5f, 1.5f);
         cam.dist = fmaxf(5, vista.dist * .9f);
         escena_vuelo(&act, pa.t, &cam, primero); d2_fin();
@@ -1883,14 +2021,23 @@ void vuelo_cuadro(float dt)
             else { alertas(dt); if (!hud.detalle && menu == M_NO && !guia && (act.estado!=S_POSADA || (act.t0<0 && avion_es(&act.v)))) consejos(&o, dt); if (menu == M_ACCIONES) menu_acciones(1); }
             if (recuperable() && menu == M_NO) { rect(360, 300, 240, 36, CORAL_); texto(T_NOR, 480, 305, 0xff1a1008u, CEN, "{O} Recuperar la nave"); }
         }
-        avisos_dib(ruta.fase?156:guia?132:74); primero = 0;
+        avisos_dib(ruta.fase || cita.fase?156:guia?132:74); primero = 0;
     }
     if (guia && menu==M_NO) {
-        if (ruta.fase && !mapa && !hud.detalle) {
+        if (cita.fase) {
+            panel(302,84,356,65); rect(302,84,3,65,TURQ_);
+            char quedan[40];
+            duracion(quedan,sizeof quedan,fmax(0,cita.ruta.llegada-pa.t));
+            texto(T_PEQ,316,92,TURQ_,IZQ,"%s",cita.nombre);
+            texto(T_PEQ,645,92,GRIS_,DER,"%s",quedan);
+            texto(T_NOR,316,114,CREMA_,IZQ,"%s",orden);
+            texto(T_PEQ,645,119,ORO_,DER,"{O} Cancelar");
+        } else if (ruta.fase && !mapa && !hud.detalle) {
             vidrio(8,108,232,92); rect(8,108,3,92,TURQ_);
             int regreso=ruta.fase>=R_SUBIR;
             texto(T_PEQ,20,115,TURQ_,IZQ,"AUTO   /   %s",regreso?"TALOS":"NIX");
-            texto(T_PEQ,228,115,GRIS_,DER,"%d / %d",regreso?ruta.fase-R_SUBIR+1:ruta.fase,regreso?8:9);
+            if (ruta.encuentro) texto(T_PEQ,228,115,GRIS_,DER,"Encuentro");
+            else texto(T_PEQ,228,115,GRIS_,DER,"%d / %d",regreso?ruta.fase-R_SUBIR+1:ruta.fase,regreso?8:9);
             texto(T_NOR,20,138,CREMA_,IZQ,"%s",orden);
             if (len(ruta.sitio)>.5 && !regreso) texto(T_PEQ,20,169,ORO_,IZQ,"Suelo %.1f°",ruta.pendiente);
             else if (net && ruta.fase<R_REENTRA) texto(T_PEQ,20,169,ORO_,IZQ,"%.0f m/s",et[0].dv);
@@ -1901,6 +2048,11 @@ void vuelo_cuadro(float dt)
         }
     }
     if (menu==M_GRUPOS) grupos_dib();
+    else if (menu==M_DESTINOS) {
+        int accion=destinos_cuadro();
+        if (accion>0) iniciar_cita(accion-2);
+        if (accion<0) { menu=M_GUIA; msel=6; }
+    }
     else if (menu==M_GUIA) menu_guia();
     else if (menu == M_PAUSA) menu_pausa(); else if (menu == M_PERDIDA) menu_perdida(); else if (menu==M_TIEMPO || menu==M_ATRAS) tiempo_menu();
     d2_fin();

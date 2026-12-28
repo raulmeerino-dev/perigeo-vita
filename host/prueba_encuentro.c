@@ -87,7 +87,7 @@ int main(void)
     act.energia=0; assert(!nexo_aproximar()); act.energia=50;
     cuadros(100); pulsa(B_START); pulsa(B_TRI);
     for (int i=0;i<6;i++) pulsa(B_ABA);
-    foto("ayuda"); pulsa(B_CRUZ); assert(nexo_automatico());
+    foto("ayuda"); pulsa(B_CRUZ); pulsa(B_CRUZ); assert(nexo_automatico());
     cuadros(12); pulsa(B_CIRC); pulsa(B_CRUZ); assert(!nexo_automatico());
     assert(nexo_aproximar());
     cuadros(105); foto("aproximando");
