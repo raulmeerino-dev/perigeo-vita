@@ -6,7 +6,7 @@
 #define STBI_ONLY_PNG
 #include "stb_image.h"
 const M4 M2D = {{2.f / ANCHO, 0, 0, 0, 0, -2.f / ALTO, 0, 0, 0, 0, 1, 0, -1, 1, 0.5f, 1}};
-Modelo modelos[64]; int nmodelos;
+Modelo modelos[96]; int nmodelos;
 static int tfuente;
 typedef struct { u16 x, y, w, h; short ox, oy; float av; } Glifo;
 static Glifo glifos[4][256]; static int alto_f[4], base_f[4];
@@ -70,7 +70,7 @@ void dib_iniciar(void)
     tfuente = textura_jpg("fuente.png", 1, 0);
     d = plat_leer("modelos.pak", &n); if (!d || memcmp(d, "PGM1", 4)) { free(d); return; }
     u32 k; memcpy(&k, d + 4, 4); p = d + 8;
-    for (u32 i = 0; i < k && i < 64; i++) {
+    for (u32 i = 0; i < k && i < LEN(modelos); i++) {
         Modelo *m = &modelos[nmodelos++]; memcpy(m->id, p, 24); m->id[23] = 0; memcpy(&m->nv, p + 24, 4); memcpy(&m->ni, p + 28, 4); p += 32;
         m->pos = malloc(m->nv * 12); m->nor = malloc(m->nv * 4); m->alb = malloc(m->nv * 4); m->idx = plat_gpu(m->ni * 2);
         for (int v = 0; v < m->nv; v++, p += 20) { memcpy(m->pos + v * 3, p, 12); memcpy(m->nor + v * 4, p + 12, 4); memcpy(m->alb + v * 4, p + 16, 4); float *q = m->pos + v * 3; m->alto = fmaxf(m->alto, q[2]); m->radio = fmaxf(m->radio, hypotf(q[0], q[1])); }

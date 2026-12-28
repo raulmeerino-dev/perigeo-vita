@@ -676,6 +676,110 @@ def ala_delta():
     p.vertices[:]=[(-x,-y,z) for x,y,z in p.vertices]
 
 
+@modelo
+def jet_boreal():
+    # La corona de escape arranca en Z=0, donde el motor mide la boca.
+    perfil(20,[(.42,.155,NEG),(.17,.335,NEG),(0,.387,META),(0,.431,[GRAF,META]),
+               (.34,.545,GRAF),(.40,.558,COBRE),(.44,.558,NEG),(.47,.58,GRAF),
+               (.59,.602,OLIVA),(1.45,.624,ARENA),(1.52,.624,OLIVA),
+               (1.69,.61,GRAF),(1.74,.625,META),(1.8,.625,NEG)],tapas=False)
+    perfil(16,[(.29,.046,GRAF),(.456,.185,NEG),(.485,.4,NEG)])
+    radial(8,.579,.522,.04,.113,.067,META,pi/8)
+    # Conductos laterales con labios de aluminio y listones de admisión.
+    for s in (-1,1):
+        def caja_aire(x,r,a,z):
+            return [(s*x+u*r,v*a,z) for u,v in
+                    [(-1,-.7),(-.7,-1),(.7,-1),(1,-.7),(1,.7),(.7,1),(-.7,1),(-1,.7)]]
+        prisma(caja_aire(.517,.065,.166,.557),caja_aire(.736,.205,.352,1.556),OSC)
+        prisma(caja_aire(.736,.205,.352,1.546),caja_aire(.747,.21,.361,1.623),META)
+        prisma(caja_aire(.747,.21,.361,1.62),caja_aire(.747,.17,.312,1.643),NEG)
+        for i in (-1,0,1):
+            caja(s*.755,i*.155,1.65,.3,.026,.023,GRAF)
+        caja(s*.884,0,1.326,.085,.272,.072,ORO)
+        caja(0,s*.619,1.017,.204,.043,.661,GRAF)
+        caja(0,s*.646,1.181,.119,.018,.193,CREMA)
+
+
+@modelo
+def ala_milano():
+    # La simetría radial del hangar gira la pieza 180°. Las dos caras
+    # llevan el mismo acabado y el perfil tiene incidencia geométrica cero.
+    def seccion(x,cola,morro,h):
+        borde=cola+(morro-cola)*.68
+        return [(x,y,z) for y,z in [(-.022,cola),(-h,borde),(-h*.6,morro-.145),
+                                    (0,morro),(h*.6,morro-.145),(h,borde),(.022,cola)]]
+    raiz=seccion(-.035,-1.8,1.8,.126)
+    codo=seccion(1.97,-1.8,.565,.103)
+    punta=seccion(3.9,-1.8,-.8,.064)
+    # El contorno de la sección es horario desde +X.
+    for a,b in [(raiz,codo),(codo,punta)]:
+        prisma(a[::-1],b[::-1],OLIVA,[GRAF,OLIVA,OLIVA,META,META,OLIVA,OLIVA])
+    for s in (-1,1):
+        def paño(pol,y,c):
+            prisma(*[[(x,s*r,z) for x,z in pol[::s]] for r in (y+.009,y)],c)
+        paño([(.12,-1.78),(1.82,-1.78),(1.82,-1.412),(.12,-1.412)],.049,GRAF)
+        paño([(1.89,-1.78),(3.63,-1.78),(3.63,-1.526),(1.89,-1.406)],.049,OSC)
+        paño([(2.56,-1.28),(3.08,-1.28),(2.58,-.775),(2.714,-1.126)],.096,CREMA)
+        paño([(2.98,-1.17),(3.12,-1.17),(2.841,-.885),(2.701,-.885)],.094,ORO)
+    caja(.133,0,-.099,.267,.297,3.223,GRAF)
+    caja(.145,0,.98,.276,.304,.083,ARENA)
+    caja(3.788,0,-1.314,.219,.153,.928,ORO)
+    caja(3.851,0,-1.51,.086,.165,.365,GRAF)
+    caja(3.85,0,-1.513,.093,.173,.104,REF)
+
+
+@modelo
+def tren_lince():
+    perfil(16,[(0,.625,META),(.045,.625,GRAF),(.086,.608,OLIVA),(.364,.608,GRAF),
+               (.405,.625,META),(.45,.625,NEG)])
+    # Antena dorsal de balizamiento sobre el anillo.
+    caja(0,.61,.225,.264,.098,.281,OSC)
+    eje((0,.637,.225),(0,1.037,.174),.071,GRAF,6,.037)
+    caja(0,1.063,.17,.102,.083,.15,ORO)
+    for s in (-1,1):
+        caja(s*.591,-.217,.225,.198,.208,.354,GRAF)
+        eje((s*.563,-.251,.225),(s*.941,-.892,.225),.086,META,8,.066)
+        eje((s*.839,-.714,.225),(s*1.03,-1.15,.225),.057,GRIS,8)
+        eje((s*.384,-.432,.141),(s*.908,-.891,.22),.037,OSC,6)
+        eje((s*.685,-.479,.225),(s*.744,-.579,.225),.092,ORO,8)
+        # Leva, neumático y buje. El contacto más bajo es Y=-1,35 m.
+        def centro(x):
+            return (s*x,-1.15,.225)
+        eje(centro(.974),centro(1.236),.079,GRAF,8)
+        eje(centro(1.057),centro(1.223),.20,NEG,16)
+        eje(centro(1.051),centro(1.23),.113,META,12)
+        eje(centro(1.042),centro(1.244),.061,OSC,8)
+        eje(centro(1.24),centro(1.255),.033,ORO,6)
+
+
+@modelo
+def torre_luz():
+    # La bancada gira sobre +X. El eje del emisor queda paralelo a +Z.
+    def aro(i,j,r,q,c):
+        eje((i,0,-.136),(j,0,-.136),r,c,12,q)
+    aro(-.044,.092,.218,.221,GRAF)
+    aro(.092,.123,.216,.216,ORO)
+    aro(.123,.177,.212,.173,META)
+    aro(.177,.225,.156,.132,NEG)
+    def coraza(x,r,z):
+        return [(x,u*r,z+v*r) for u,v in [(-1,-.6),(-.6,-1),(.6,-1),(1,-.6),
+                                          (1,.63),(.45,1),(-.45,1),(-1,.63)]]
+    prisma(coraza(.192,.186,-.154),coraza(.436,.219,-.166),OLIVA)
+    prisma(coraza(.436,.219,-.166),coraza(.528,.139,-.159),GRAF)
+    caja(.525,0,-.14,.032,.178,.176,ARENA)
+    caja(.548,0,-.14,.031,.12,.086,CRISTAL)
+    caja(.56,0,-.115,.015,.096,.018,REF)
+    # Puerto frontal de luz, no lleva proyección ni animación en el GLB.
+    perfil(12,[(.007,.103,NEG),(.078,.105,META),(.104,.086,GRAF),
+               (.239,.076,OLIVA),(.276,.09,GRAF),(.336,.088,ORO),
+               (.363,.082,GRAF),(.379,.076,NEG)],.36,0)
+    eje((.36,0,.375),(.36,0,.385),.051,REF,10)
+    for s in (-1,1):
+        caja(.332,s*.177,-.038,.184,.073,.189,OSC)
+        caja(.341,s*.177,.061,.118,.053,.019,TUR)
+        caja(.348,s*.222,-.178,.115,.014,.078,CREMA)
+
+
 if __name__=="__main__":
     pedidos=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else list(serie)
     with (p.ROOT/'assets/lista.csv').open(encoding='utf-8',newline='') as h:

@@ -13,7 +13,7 @@
 #define ROJO_ 0xff4a4ae8u
 typedef struct { char id[24]; int nv, ni; float *pos; s8 *nor; u8 *alb; u16 *idx; float alto, radio, bajo;
                  int nn, nc; float *un, *lado; u16 *cn, *vc, *vt; u8 *ca; } Modelo; /* normales y colores distintos: se ilumina cada uno una vez */
-extern Modelo modelos[64]; extern int nmodelos;
+extern Modelo modelos[96]; extern int nmodelos;
 int modelo(const char *id);
 typedef struct { V3 pos, d, ar, at; M4 vp; float f; } Cam;     /* derecha, arriba, atrás; f: focal en píxeles */
 Cam camara(V3 pos, V3 mira, V3 arriba, float fov, float cerca, float lejos);

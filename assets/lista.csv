@@ -62,3 +62,7 @@ lab_refugio,Laboratorio Refugio,entorno,,,,2400,2,módulo científico presurizad
 solar_alba,Generador Alba,entorno,,,,1800,2,alas solares y batería de superficie
 puerto_nexo,Puerto Nexo,pila,1.25,1.25,0.44,1800,2,anillo de atraque axial con balizas de aproximación
 ala_delta,Ala Vencejo,pila,1.25,1.25,4.8,2800,2,fuselaje delta con depósito y tren triciclo fijo
+jet_boreal,Jet Boreal,pila,1.25,1.25,1.8,1900,2,turbina de doble entrada con tobera de pétalos
+ala_milano,Ala Milano,lateral,,,3.6,1000,2,semiala en flecha con elevón y luz de posición
+tren_lince,Tren Rodal,pila,1.25,1.25,0.45,1500,2,anillo de rodadura con dos ruedas y baliza
+torre_luz,Torre Centella,lateral,,,0.77,1250,2,cúpula de energía con visor lateral y emisor óptico
