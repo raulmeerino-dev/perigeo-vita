@@ -30,15 +30,15 @@ static void suelta(void) { en.toque = 0; en.pellizco = 0; cuadros(1); }
 static void toca(float x,float y) { dedo(x,y); suelta(); }
 
 #include <stddef.h>
-static void formato16(const char *nombre,int rapido)
+static void formato_anterior(const char *nombre,int rapido,int v)
 {
     static unsigned char buf[sizeof(Instante)+8];
     int n=plat_cargar(nombre,buf,sizeof buf);
-    int base=offsetof(Partida,huella),dif=sizeof(Partida)-base;
+    int base=v==21?offsetof(Partida,baliza):offsetof(Partida,huella),dif=sizeof(Partida)-base;
     assert(n==(int)(rapido?sizeof(Instante):sizeof(Partida))+8);
     if (rapido) memmove(buf+base,buf+base+dif,n-8-base-dif);
     n-=dif;
-    u32 firma=0x55524730u+base;
+    u32 firma=(v==21?0x56524730u:0x55524730u)+base;
     memcpy(buf,&firma,4);
     u32 crc=~0u;
     for (int i=0;i<n-8;i++) { crc^=buf[i]; for (int k=0;k<8;k++) crc=crc>>1^(0xedb88320u&(0u-(crc&1))); }
@@ -55,9 +55,17 @@ int main(void)
     static Instante i;
     i.p=pa; barco_en_rampa(&i.nave,pa.planos+1,pa.t);
     assert(partida_guardar() && rapido_escribe(&i));
-    formato16("campana.sav",0); formato16("salto_c.sav",1);
+    formato_anterior("campana.sav",0,16); formato_anterior("salto_c.sav",1,16);
     assert(partida_cargar(0) && pa.t==222 && pa.nhuellas==0);
     assert(rapido_lee(&i) && i.p.t==222 && !i.p.taller && i.nave.v.n);
+    assert(partida_guardar() && rapido_escribe(&i));
+    formato_anterior("campana.sav",0,21); formato_anterior("salto_c.sav",1,21);
+    assert(partida_cargar(0) && pa.t==222 && !len(pa.baliza[0]));
+    assert(rapido_lee(&i) && i.p.t==222 && i.nave.v.n && !len(i.p.baliza[1]));
+    i.p.baliza[0]=v3(1,0,0); i.p.baliza[1]=v3(0,0,1);
+    assert(rapido_escribe(&i) && rapido_lee(&i));
+    assert(i.p.baliza[0].x==1 && i.p.baliza[1].z==1);
+    puts("OK migración 0.21 y marcas en guardado rápido");
     assert(pa.nplanos>=10);
     for (int j=8;j<10;j++) {
         const Plano *q=pa.planos+j; Nave v; nave_de_plano(&v,q);

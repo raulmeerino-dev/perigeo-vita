@@ -27,7 +27,13 @@ typedef struct {
     int nhuellas;
     u8 taller, rampa, grupo[NGRUPOS], configurado;
     u32 bajas_extra; u8 contacto_extra, catalogo17;
+    V3 baliza[2]; /* direcciones fijas de Nix y Sira. Cero elige zona automática. */
 } Partida;
+static inline int luna_marcable(int c) { return c==GUIJA || c==NACAR; }
+static inline V3 zona_lunar(const Partida *p,int c)
+{
+    return luna_marcable(c)?p->baliza[c==NACAR]:v3(0,0,0);
+}
 void marcar_impacto(int c,V3 r,double t);
 double relieve_impacto(int c,V3 n,float *carbon,float *lava);
 int coste_lanzamiento(const Plano *p);

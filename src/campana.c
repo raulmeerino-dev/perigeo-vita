@@ -196,6 +196,10 @@ static int barco_ok(Barco *b)
 static int repara(Partida *q)
 {
     if (!isfinite(q->t) || q->t < 0 || !isfinite(q->fondos) || !isfinite(q->ciencia) || q->nplanos < 0 || q->nplanos > NPLANOS) return 0;
+    for (int i=0;i<2;i++) {
+        V3 u=q->baliza[i];
+        if (!finito(u) || (len(u)>0 && fabs(len(u)-1)>.0001)) return 0;
+    }
     if (q->nhuellas<0 || q->nhuellas>NHUELLAS || q->rampa>2 || q->taller>2) return 0;
     for (int i=0;i<q->nhuellas;i++) {
         const Huella *h=q->huella+i;
@@ -258,8 +262,9 @@ int rapido_lee(Instante *i)
     Partida *p=&f->i.p;
     Barco *b=&f->i.nave;
     int n=plat_cargar(ranura(pa.libre),f,sizeof *f);
-    const int base=offsetof(Partida,huella),dif=sizeof(Partida)-base;
-    if (n==(int)sizeof *f-dif && p->firma==0x55524730u+base) {
+    int previa=n>=4 && p->firma==0x56524730u+offsetof(Partida,baliza);
+    const int base=previa?offsetof(Partida,baliza):offsetof(Partida,huella),dif=sizeof(Partida)-base;
+    if (n==(int)sizeof *f-dif && (previa || p->firma==0x55524730u+base)) {
         u32 sello[2]; memcpy(sello,(u8*)f+n-8,8);
         if (sello[0]!=suma(f,n-8) || sello[1]!=~sello[0]) { free(f); return 0; }
         memmove((u8*)f+base+dif,(u8*)f+base,n-base-8);
@@ -370,13 +375,14 @@ static Fichero *leer(int libre)
     /* Importaciones por prefijo. La 0.13 termina después de los puestos. */
     int base12=offsetof(Partida,puestos),base13=offsetof(Partida,logros);
     int base16=offsetof(Partida,huella);
-    int base=f->p.firma==0x55524730u+(u32)base16?base16:f->p.firma==0x54524730u+(u32)base13?base13:base12;
-    if ((n==base+8 || n==base) && (base==base16 || base==base13 || f->p.firma==0x53524730u+(u32)base12)) {
+    int base21=offsetof(Partida,baliza);
+    int base=f->p.firma==0x56524730u+(u32)base21?base21:f->p.firma==0x55524730u+(u32)base16?base16:f->p.firma==0x54524730u+(u32)base13?base13:base12;
+    if ((n==base+8 || n==base) && (base==base21 || base==base16 || base==base13 || f->p.firma==0x53524730u+(u32)base12)) {
         u32 sello[2]={0};
         if (n>base) memcpy(sello,(u8*)f+base,8);
         if (n==base || (sello[0]==suma(f,base) && sello[1]==~sello[0])) {
             memset((u8*)&f->p+base,0,sizeof f->p-base);
-            if (base!=base16) for (int i=0;i<NFLOTA;i++) f->p.flota[i].enlace=0;
+            if (base<base16) for (int i=0;i<NFLOTA;i++) f->p.flota[i].enlace=0;
             f->p.firma=FIRMA;
             if (repara(&f->p)) { f->p.libre=!!libre; planos_extra(&f->p); return f; }
         }
