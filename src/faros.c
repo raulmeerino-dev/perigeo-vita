@@ -14,7 +14,9 @@ static const struct { const char *nombre,*texto; int modelo,fondos,ciencia; } re
     {"Huellas de gato","Aterriza en Nix con tres o más patas apoyadas. El motor no es una quinta pata. Mancha insiste.",P_PATA,5800,15},
     {"Archivo Ámbar","Vuelve a Talos con termómetro y escudo por delante. Desciende a más de 900 m/s por las franjas de 50 a 35, 35 a 25 y 25 a 15 km. Recupera la nave.",P_ESCS,7200,15},
     {"Correo de Nix","Trae un experimento con valor científico tomado en el suelo de Nix. Recupera la nave en Talos.",P_TERMO,14200,32},
-    {"Par de faros","Deja dos observatorios operativos en órbita de Talos. Al cobrar, la red produce un 50 % más de ciencia.",P_ANT,8500,14}
+    {"Par de faros","Deja dos observatorios operativos en órbita de Talos. Al cobrar, la red produce un 50 % más de ciencia.",P_ANT,8500,14},
+    {"Pisadas en Sira","Aterriza en Sira con al menos tres patas apoyadas. Frega quiere que el motor vuelva de una pieza.",P_PATA,11000,24},
+    {"El frío de Sira","Toma una medida con valor científico en el suelo de Sira y recupera la nave con los datos en Talos.",P_TERMO,23000,45}
 };
 void faro(int i)
 {
@@ -141,16 +143,17 @@ void faros_cuadro(void)
     }
     int anterior=sel;
     if ((en.nue&(B_L|B_R)) || tocado(18,43,360,35)) { tab=!tab; sel=tab?8:0; }
-    int fila=tab?(sel>=NFAROS?sel-NFAROS+4:sel-8):(sel==NFAROS?8:sel);
-    fila=menu_mover(fila,tab?7:9);
-    for (int i=0;i<(tab?7:9);i++) if (tocado(19,80+46*i,360,43)) fila=i;
+    int filas=tab?NFAROS-8+3:9;
+    int fila=tab?sel-8:(sel==NFAROS?8:sel);
+    fila=menu_mover(fila,filas);
+    for (int i=0;i<filas;i++) if (tocado(19,80+46*i,360,43)) fila=i;
     sel=tab?fila+8:fila==8?NFAROS:fila;
     if (anterior!=sel) confirmar=-1;
     rect(0,0,ANCHO,ALTO,0xff181008); barra_agencia("Hitos y mejoras");
     int n=0; for (int i=0;i<NFAROS;i++) n+=(pa.logros>>i)&1;
     texto(T_PEQ,24,51,TURQ_,IZQ,"{L}  %s  {R}",tab?"EXPLORACIÓN Y OBRAS":"PRIMEROS HITOS");
     texto(T_PEQ,366,51,CREMA_,DER,"%d / %d",n,NFAROS);
-    for (int j=0;j<(tab?7:9);j++) {
+    for (int j=0;j<filas;j++) {
         int i=tab?8+j:j==8?NFAROS:j;
         float y=80+j*46;
         if (i>NFAROS) {

@@ -560,9 +560,11 @@ void recuperar(Barco *b, double t)
             pa.ciencia+=3; anota("Perfil de reentrada completo    +3 ciencia");
             b->hitos&=~(7u<<24);
         }
-        for (int j=0;j<b->nexp;j++)
-            if (b->dat[j].cuerpo==GUIJA && b->dat[j].sit==0 && b->dat[j].valor>0)
-                faro(FARO_MUESTRA);
+        for (int j=0;j<b->nexp;j++) {
+            if (b->dat[j].sit!=0 || b->dat[j].valor<=0) continue;
+            if (b->dat[j].cuerpo==GUIJA) faro(FARO_MUESTRA);
+            if (b->dat[j].cuerpo==NACAR) faro(FARO_DATOS_SIRA);
+        }
     }
     if (b->nexp) { int n = b->nexp; float x = cobrar_datos(b, 0); anota("%d experimento%s: %.1f de ciencia", n, n > 1 ? "s" : "", x); }
     for (int i = 0; i < NCON; i++) { Contrato *c = &pa.con[i]; int ok = 0; if (!c->activo) continue;

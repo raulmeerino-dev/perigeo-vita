@@ -68,9 +68,9 @@ int main(void)
     }
     int antes=coste_lanzamiento(pa.planos+2);
     ir_a(PT_FAROS); cuadros(25); pulsa(B_R); foto("exploracion");
-    toca(170,329); foto("obra"); pulsa(B_CRUZ); pulsa(B_CRUZ);
+    toca(170,422); foto("obra"); pulsa(B_CRUZ); pulsa(B_CRUZ);
     assert(pa.taller==1 && pa.fondos==74400);
-    toca(170,376); pulsa(B_CRUZ); pulsa(B_CRUZ);
+    toca(170,468); pulsa(B_CRUZ); pulsa(B_CRUZ);
     assert(pa.rampa==1 && partida_cargar(0) && pa.taller==1 && pa.rampa==1);
     assert(coste_lanzamiento(pa.planos+2)<antes);
     V3 n=norm(v3(1,.125,.35)),r=a_inercial(GUIJA,n,pa.t);
