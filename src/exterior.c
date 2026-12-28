@@ -8,7 +8,8 @@
 
 static struct {
     int piloto,espacio,rover,recoge,menu,sel;
-    V3 r,v,u;
+    int libre,sujeto,freno;
+    V3 r,v,u,desplazamiento;
     double rumbo,dist;
     float velocidad,reserva,paso,rueda;
     Vista cam;
@@ -70,7 +71,9 @@ void eva_salir(int piloto)
         V3 lado=qrot(act.q,v3(1,0,0));
         e.r=mad(puerta(),lado,1.3);
         e.v=add(act.vel,cross(qrot(act.q,act.w),sub(e.r,act.r)));
-        e.v=mad(e.v,lado,.15);
+        /* Se sale con la velocidad de la escotilla, sin patada lateral. */
+        e.desplazamiento=sub(e.r,puerta());
+        e.sujeto=1;
         V3 up=norm(e.r);
         e.cam.giro=atan2(dot(lado,local(up,M_PI/2)),dot(lado,local(up,0)))+M_PI+.58;
         e.cam.alza=.12+acos(clampd(radio()/len(e.r),0,1))*.68;
@@ -89,27 +92,52 @@ static void espacio(float dt)
     V3 up=norm(e.r),frente=local(up,e.cam.giro),der=cross(frente,up);
     V3 dir=add(mul(frente,-en.ly),mul(der,en.lx));
     dir=mad(dir,up,!!(en.pul&B_R)-!!(en.pul&B_L));
-    V3 a=v3(0,0,0);
-    if (len(dir)>.12 && e.reserva>0) {
-        a=mul(dir,1.6/fmax(1,len(dir)));
-        e.reserva=fmaxf(0,e.reserva-len(a)*dt*2);
-        e.recoge=0;
+    if (!e.recoge && e.reserva>0 && ((en.nue&B_TRI) || toque_breve(362,439,236,51))) {
+        e.libre=!e.libre;
+        e.sujeto=0;
     }
-    if (en.nue&B_CUAD || tocado(14,439,214,51)) e.recoge=!e.recoge;
+    if ((en.nue&B_CUAD) || toque_breve(14,439,218,51)) {
+        e.recoge=!e.recoge;
+        e.sujeto=0;
+    }
+    V3 a=v3(0,0,0);
+    int maniobra=len(dir)>.16 && e.reserva>0;
+    if (maniobra) {
+        a=mul(dir,fmin(1.6,e.reserva/(2*dt))/fmax(1,len(dir)));
+        e.reserva=fmaxf(0,e.reserva-len(a)*dt*2);
+        e.recoge=e.sujeto=0;
+    }
     /* La nave ya está en t+dt. Comparamos ambos estados en ese instante. */
     e.v=mad(e.v,a,.5*dt);
     kepler(cuerpos[act.cuerpo].mu,e.r,e.v,dt,&e.r,&e.v);
     e.v=mad(e.v,a,.5*dt);
     V3 ancla=puerta(),d=sub(ancla,e.r);
+    V3 puerta_v=add(act.vel,cross(qrot(act.q,act.w),sub(ancla,act.r)));
+    V3 relativa=sub(e.v,puerta_v);
     if (e.recoge || len(d)>45) {
-        e.recoge=1;
-        V3 correccion=add(mul(d,.8),mul(sub(act.vel,e.v),1.8));
+        e.recoge=1; e.sujeto=0;
+        V3 correccion=sub(mul(d,.8),mul(relativa,1.8));
         e.v=mad(e.v,correccion,dt*fmin(1,3.4/fmax(1,len(correccion))));
+    } else if (!maniobra && !e.libre && e.reserva>0) {
+        /* Frenar con el traje antes de fijar la separación. No regresar
+           a la posición que ocupaba el piloto al soltar el stick. */
+        if (!e.sujeto && len(relativa)<.015) {
+            e.desplazamiento=mul(d,-1);
+            e.sujeto=1;
+        }
+        V3 dv=mul(relativa,-1);
+        if (e.sujeto) dv=mad(dv,add(d,e.desplazamiento),.9);
+        double limite=fmin(1.6*dt,e.reserva*.5);
+        dv=mul(dv,fmin(1,limite/fmax(1.e-12,len(dv))));
+        e.v=add(e.v,dv);
+        e.reserva=fmaxf(0,e.reserva-2*len(dv));
     }
-    e.dist=len(sub(e.r,ancla)); e.velocidad=len(sub(e.v,act.vel));
+    e.dist=len(d);
     if (e.dist<.58) {
-        e.r=mad(ancla,norm(sub(e.r,ancla)),.58); e.v=act.vel;
+        e.r=mad(ancla,norm(d),-.58); e.v=puerta_v;
+        e.sujeto=0; e.dist=.58;
     }
+    e.velocidad=len(sub(e.v,puerta_v));
 }
 static int bodega(int tipo)
 {
@@ -153,7 +181,7 @@ static void campo(void)
     if (!acepta) return;
     if (e.sel<3) { montar(e.sel+1); return; }
     if (e.sel==3) {
-        char msg[168]; V3 r=act.r; act.r=e.r;
+        char msg[168]; V3 r=act.r; act.r=pisar(act.cuerpo,e.u,pa.t);
         int ok=experimentar(&act,pa.t,1,msg,sizeof msg);
         act.r=r; aviso(ok?TURQ_:ORO_,"%s",msg); if (ok) { e.menu=0; sonido(SO_CIENCIA); }
         return;
@@ -175,6 +203,7 @@ static void campo(void)
 }
 static void superficie(float dt)
 {
+    if (e.rover<0) e.velocidad=0;
     if (e.rover<0 && (en.nue&B_TRI || tocado(14,439,218,51))) { e.menu=!e.menu; return; }
     if (e.menu) {
         if (en.nue&B_CIRC || tocado(618,411,317,43)) e.menu=0; else campo();
@@ -189,26 +218,29 @@ static void superficie(float dt)
             e.rover=cerca(EX_ROVER,e.u,4.2);
             if (e.rover<0) { aviso(ORO_,"Acércate a un rover"); return; }
             Puesto *p=pa.puestos+e.rover; e.u=p->suelo; e.rumbo=p->rumbo;
-            e.velocidad=0; e.cam.giro=e.rumbo; e.cam.dist=5.9;
+            e.velocidad=0; e.freno=1; e.cam.giro=e.rumbo; e.cam.dist=5.9;
         }
     }
     V3 dir;
     if (e.rover<0) {
         V3 f=local(e.u,e.cam.giro); dir=add(mul(f,-en.ly),mul(cross(f,e.u),en.lx));
-        e.velocidad=len(dir)>.12?fmin(1,len(dir))*2.35:0;
+        e.velocidad=len(dir)>.16?fmin(1,len(dir))*2.35:0;
         if (e.velocidad>0) e.rumbo=e.cam.giro+atan2(-en.lx,-en.ly);
         dir=norm(dir);
     } else {
         Puesto *p=pa.puestos+e.rover;
         double g=cuerpos[act.cuerpo].mu/(radio()*radio()),v=e.velocidad;
-        double giro=-en.lx*clampd(v*.38,-1.3,1.3)*dt;
+        double giro=-(fabsf(en.lx)>.12f?en.lx:0)*clampd(v*.38,-1.3,1.3)*dt;
         e.rumbo+=giro; e.cam.giro+=giro;
         dir=local(e.u,e.rumbo);
         V3 delante=norm(mad(e.u,dir,1/radio()));
         double pendiente=suelo(act.cuerpo,delante)-suelo(act.cuerpo,e.u);
-        double fuerza=p->bateria>0?-en.ly*fmin(3,g*.85):0;
+        double mando=fabsf(en.ly)>.16f?-en.ly:0;
+        if (mando) e.freno=0;
+        if ((en.pul&B_CUAD) || (en.toque==1 && origen(14,439,218,51))) e.freno=1;
+        double fuerza=p->bateria>0 && !e.freno?mando*fmin(3,g*.85):0;
         v+=(fuerza-g*clampd(pendiente,-.6,.6)-.012*v*fabs(v))*dt;
-        double freno=dt*((en.pul&B_CUAD)?6:.14);
+        double freno=dt*(e.freno?6:.14);
         e.velocidad=clampd(copysign(fmax(0,fabs(v)-freno),v),-5,13);
         p->bateria=clampf(p->bateria-dt*(fabs(fuerza)*.15+.022)+(alimentado(e.u,12)?dt*9:0),0,100);
         p->rumbo=e.rumbo;
@@ -221,16 +253,23 @@ static void superficie(float dt)
         pa.puestos[e.rover].suelo=e.u;
         e.rueda=fmodf(e.rueda+e.velocidad*dt/.235f,2*M_PI);
     } else e.paso=fmodf(e.paso+e.velocidad*dt*5.7f,2*M_PI);
-    e.r=pisar(act.cuerpo,e.u,pa.t); e.dist=distancia(e.u,base_nave());
 }
 int eva_paso(float dt)
 {
     if (act.estado==S_PERDIDA || (act.estado==S_VUELO)!=e.espacio || !act.piloto[0]) { eva_fin(); return 0; }
-    e.cam.giro-=en.rx*dt*2.35f+gesto.dx;
-    e.cam.alza=clampf(e.cam.alza+en.ry*dt*1.6f+gesto.dy,e.espacio?-1.35f:.12f,1.38f);
+    if (dt<=0) return 0;
+    float rx=fabsf(en.rx)>.10f?en.rx:0,ry=fabsf(en.ry)>.10f?en.ry:0;
+    e.cam.giro-=rx*dt*2.35f+gesto.dx;
+    e.cam.alza=clampf(e.cam.alza+ry*dt*1.6f+gesto.dy,e.espacio?-1.35f:.12f,1.38f);
     if (en.toque>1) e.cam.dist=clampf(e.cam.dist*expf(-en.pellizco*.006f),2,17);
     int volver=!e.menu && (en.nue&B_CIRC || tocado(727,439,219,51));
-    if (e.espacio) espacio(dt); else superficie(dt);
+    if (e.espacio) espacio(dt);
+    else {
+        superficie(dt);
+        /* La superficie sigue girando mientras se consulta Expedición. */
+        e.r=pisar(act.cuerpo,e.u,pa.t);
+        e.dist=distancia(e.u,base_nave());
+    }
     if (volver) {
         if (e.rover>=0) aviso(ORO_,"Baja del rover primero");
         else if (e.dist>(e.espacio?2.4:6)) aviso(ORO_,"Acércate a la nave");
@@ -372,7 +411,17 @@ void eva_hud(void)
         return;
     }
     panel(14,439,218,51); panel(727,439,219,51);
-    texto(T_NOR,123,449,ORO_,CEN,"%s",e.espacio?(e.recoge?"{C} Soltar cable":"{C} Recoger cable"):conduce?"{C} Freno":"{T} Expedición");
+    texto(T_NOR,123,449,ORO_,CEN,"%s",e.espacio?(e.recoge?"{C} Soltar cable":"{C} Recoger cable"):conduce?(e.freno?"{C} Freno puesto":"{C} Freno"):"{T} Expedición");
+    if (e.espacio) {
+        panel(362,439,236,51);
+        if (e.recoge || e.reserva<=0)
+            texto(T_NOR,480,449,ORO_,CEN,"%s",e.recoge?"Recogiendo cable":"Traje sin gas");
+        else {
+            int mando=hypotf(en.lx,en.ly)>.16f || (en.pul&(B_L|B_R));
+            const char *estado=e.libre?"Inercia":e.sujeto?"Estable":mando?"Impulso":"Frenando";
+            texto(T_NOR,480,449,e.libre?ORO_:TURQ_,CEN,"{T} Traje   ·   %s",estado);
+        }
+    }
     if (!e.espacio && (conduce || cerca(EX_ROVER,e.u,4.2)>=0)) {
         panel(382,439,195,51); texto(T_NOR,479,449,TURQ_,CEN,conduce?"{X} Bajar":"{X} Conducir");
     }
