@@ -1,6 +1,7 @@
 /* Vuelta desde las lunas. El planificador trabaja sobre predicciones. La nave
    mantiene su estado hasta que el piloto ejecuta cada impulso. */
 #include "ruta.h"
+#include "campana.h"
 
 static double desnivel(int luna,V3 u,V3 x,V3 y)
 {
@@ -20,13 +21,40 @@ static double desnivel(int luna,V3 u,V3 x,V3 y)
 void ruta_sitio(RutaNix *p,const Barco *b,double t)
 {
     int luna=b->cuerpo;
-    V3 u=a_fijo(luna,norm(b->r),t);
+    V3 u=len(p->marca)>.5?p->marca:a_fijo(luna,norm(b->r),t);
+    ruta_zona(p,luna,u);
+}
+
+/* No dirigir las patas sobre otra nave ni sobre módulos de una base.
+   Los vehículos posados ya se almacenan en coordenadas solidarias. */
+static double separacion(int luna,V3 q)
+{
+    double d=1e9,R=cuerpos[luna].radio;
+    for (int i=0;i<NPUESTOS;i++) {
+        const Puesto *m=pa.puestos+i;
+        if (m->tipo && m->cuerpo==luna) d=fmin(d,len(sub(q,m->suelo))*R);
+    }
+    for (int i=0;i<NFLOTA;i++) {
+        const Barco *b=pa.flota+i;
+        if (b->usada && b->estado==S_POSADA && b->cuerpo==luna)
+            d=fmin(d,len(sub(q,norm(b->rf)))*R);
+    }
+    return d;
+}
+void ruta_zona(RutaNix *p,int luna,V3 u)
+{
     V3 x=norm(cross(fabs(u.z)<.95?v3(0,0,1):v3(1,0,0),u)),y=cross(u,x);
     double mejor=INFINITY;
     for (int j=0;j<=36;j++) {
         double a=j*M_PI/6, d=j?15*(1+(j-1)/12):0;
         V3 q=norm(mad(u,mad(mul(x,cos(a)),y,sin(a)),d/cuerpos[luna].radio));
         double pendiente=desnivel(luna,q,x,y),coste=pendiente+d*.013;
+        if (len(p->marca)>.5) {
+            double libre=separacion(luna,q);
+            if (libre<13) coste+=1000+(13-libre)*10;
+            /* Mantener la marca si el suelo ya es suave. */
+            if (j) coste+=2;
+        }
         if (!j) p->pendiente_inicial=pendiente;
         if (coste<mejor) {
             mejor=coste; p->sitio=q; p->pendiente=pendiente;

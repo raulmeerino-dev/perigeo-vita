@@ -39,7 +39,7 @@ static int resolver(double l,double t,double *xx,double *yy)
 }
 
 typedef struct {
-    int c;
+    int c,fija;
     double suelo,ahora,penalizacion,mejor,maxespera,duracion;
     Transferencia plan;
     V3 r,v,meta,vel;
@@ -62,6 +62,10 @@ static void prueba(Busqueda *q,V3 r,V3 v,V3 u,V3 llegada,V3 vel,double espera,do
     V3 d1=sub(u,v),d2=sub(vel,llegada);
     /* En una corrección tiene prioridad mantener la trayectoria en curso. */
     double coste=len(d1)+(q->penalizacion>0?1:.1)*len(d2)+q->penalizacion*(espera+dt);
+    if (q->fija && q->maxespera>0) {
+        V3 up=a_inercial(q->c,q->meta,q->ahora+espera+dt);
+        coste=len(d1)+len(d2)+fabs(dot(llegada,up))*.55+.0003*(espera+dt);
+    }
     if (!(coste<q->mejor) || !segura(b,r,u,q->suelo)) return;
     if (q->penalizacion>0) {
         /* Una luna puede truncar la transferencia. La espera ocurre en
@@ -82,7 +86,11 @@ static void arco(Busqueda *q,V3 r,V3 v,double espera,double dt)
     if (espera>q->maxespera || espera+dt>q->duracion) return;
     double mu=cuerpos[q->c].mu;
     V3 m,w;
-    kepler(mu,q->meta,q->vel,espera+dt,&m,&w);
+    if (q->fija) {
+        const Cuerpo *l=cuerpos+q->c;
+        m=mul(a_inercial(q->c,q->meta,q->ahora+espera+dt),l->radio+10500);
+        w=mul(v3(-m.y,m.x,0),l->giro);
+    } else kepler(mu,q->meta,q->vel,espera+dt,&m,&w);
     double a=len(r),b=len(m),c=len(sub(m,r)),s=.5*(a+b+c);
     if (c<1.e-9*s) {
         /* Tras una vuelta se vuelve al mismo punto. La duración determina
@@ -104,7 +112,7 @@ static void arco(Busqueda *q,V3 r,V3 v,double espera,double dt)
     for (int signo=-1;signo<=1;signo+=2) {
         /* Evita recorrer el arco al revés de ambas naves. Con empuje
            finito exigiría invertir el sentido orbital en los dos extremos. */
-        if (signo*dot(cross(i,v),h)<0 && signo*dot(cross(j,w),h)<0) continue;
+        if (!q->fija && signo*dot(cross(i,v),h)<0 && signo*dot(cross(j,w),h)<0) continue;
         double l=signo*lambda,x,y;
         if (!resolver(l,t,&x,&y)) continue;
         double p=l*y-x,k=l*y+x,z=signo*sigma*(y+l*x);
@@ -112,6 +120,33 @@ static void arco(Busqueda *q,V3 r,V3 v,double espera,double dt)
         V3 f=mul(mad(mul(j,-p-rho*k),cross(h,j),z),gamma/b);
         prueba(q,r,v,u,f,w,espera,dt);
     }
+}
+
+int transferencia_suelo(int c,V3 r,V3 v,V3 sitio,double t,double llegada,Transferencia *plan)
+{
+    const Cuerpo *b=cuerpos+c;
+    Busqueda q={.c=c,.meta=sitio,.ahora=t,.fija=1,.suelo=b->radio+6500,
+                .mejor=INFINITY,.duracion=INFINITY};
+    if (llegada>0) {
+        if (llegada<=t+40) return 0;
+        arco(&q,r,v,0,llegada-t);
+    } else {
+        Orbita o=orbita(b->mu,r,v);
+        if (!isfinite(o.per) || o.ap>=b->soi || o.pe<b->radio+12000) return 0;
+        q.maxespera=o.per+180;
+        /* Acotar la búsqueda en la Vita. Para cada salida se prueban
+           distintos tiempos de vuelo y ambos sentidos del arco. */
+        for (int i=0;i<36;i++) {
+            double espera=140+o.per*i/36;
+            V3 p,u; kepler(b->mu,r,v,espera,&p,&u);
+            double a=.5*(len(p)+b->radio+10500);
+            double medio=M_PI*sqrt(a*a*a/b->mu);
+            for (int j=0;j<10;j++) arco(&q,p,u,espera,medio*(.30+.076*j));
+        }
+    }
+    if (!isfinite(q.mejor)) return 0;
+    *plan=q.plan;
+    return 1;
 }
 
 static double limite(const Cuerpo *b) { return b->radio+fmax(6000,b->atm); }

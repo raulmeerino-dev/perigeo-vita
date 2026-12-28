@@ -1,8 +1,9 @@
 /* Planificación con cónicas enlazadas. Esta unidad solo lee la nave. Los
    impulsos se convierten en nodos y se ejecutan con los motores del jugador. */
 #include "ruta.h"
+#include "transferencia.h"
 
-static double transferencia(int luna,double r)
+static double tiempo_lunar(int luna,double r)
 {
     double a=(r+cuerpos[luna].a)*.5;
     return M_PI*sqrt(a*a*a/cuerpos[BRISA].mu);
@@ -75,7 +76,7 @@ static double desfase(int luna,const Barco *b,double t,double dt)
 {
     V3 r,m;
     estado(b,dt,&r,NULL);
-    cuerpo_estado(luna,t+dt+transferencia(luna,len(r)),&m,NULL);
+    cuerpo_estado(luna,t+dt+tiempo_lunar(luna,len(r)),&m,NULL);
     return dot(norm(r),norm(m));
 }
 static int salida(RutaNix *p,const Barco *b,double t)
@@ -106,7 +107,7 @@ static int salida(RutaNix *p,const Barco *b,double t)
             if (!trayectoria(BRISA,r,post,t+dt,&tr,1) || (tr.fin==FIN_ENCUENTRO && tr.destino==GUIJA)) continue;
         }
         p->impulso=sub(post,v);
-        p->cuando=p->salida=t+dt; p->llegada=p->salida+transferencia(luna,len(r));
+        p->cuando=p->salida=t+dt; p->llegada=p->salida+tiempo_lunar(luna,len(r));
         p->fase=R_SALIDA; p->nombre="Salida de Talos";
         return 1;
     }
@@ -181,10 +182,42 @@ const char *ruta_paso(RutaNix *p,const Barco *b,double t)
     }
     if (p->fase==R_CAPTURA) {
         if (o.e>=1 || o.pe<n->radio+12000 || o.ap>=n->soi) return "Captura incompleta";
+        if (len(p->marca)>.5) {
+            Transferencia tr;
+            if (!transferencia_suelo(luna,b->r,b->vel,p->marca,t,0,&tr))
+                return "Sin arco seguro hacia la marca";
+            Etapa e;
+            double coste=len(tr.dv1)+len(tr.dv2)+sqrt(2*n->g*10500)+90;
+            if (!etapas(&b->v,9.80665,&e,1) || e.dv<coste)
+                return "Falta combustible para llegar a la marca";
+            p->cuando=p->salida=tr.salida; p->llegada=tr.llegada;
+            p->fase=R_BAJA; p->nombre="Hacia la marca"; p->impulso=tr.dv1;
+            return NULL;
+        }
         double espera=.24*o.per;
         estado(b,espera,&r,&v);
         p->cuando=t+espera; p->fase=R_BAJA; p->nombre="Salida de órbita";
         p->impulso=mad(mul(v,-1),norm(cross(cross(r,v),r)),velocidad(n->mu,len(r),n->radio+10500));
+        return NULL;
+    }
+    if (p->fase==R_BAJA && len(p->marca)>.5) {
+        double dt=(p->llegada-t)*.64;
+        estado(b,dt,&r,&v);
+        Transferencia tr;
+        if (dt<40 || !transferencia_suelo(luna,r,v,p->marca,t+dt,p->llegada,&tr))
+            return "Revisa la aproximación a la marca";
+        p->fase=R_AFINA; p->nombre="Afinar llegada";
+        p->cuando=t+dt; p->impulso=tr.dv1;
+        if (len(p->impulso)>.04) return NULL;
+    }
+    if (p->fase==R_AFINA) {
+        double dt=p->llegada-t;
+        estado(b,dt,&r,&v);
+        if (dt<30 || len(r)<n->radio+6500 ||
+            len(sub(a_fijo(luna,norm(r),p->llegada),p->marca))*n->radio>1800)
+            return "Fuera del corredor de descenso";
+        p->cuando=p->llegada; p->fase=R_FRENA; p->nombre="Frenado lunar";
+        p->impulso=sub(mul(v3(-r.y,r.x,0),n->giro),v);
         return NULL;
     }
     if (p->fase==R_BAJA) {
