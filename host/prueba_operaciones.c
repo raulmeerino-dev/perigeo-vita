@@ -44,7 +44,7 @@ int main(void)
         assert(plano_sano(pa.planos+i) && !f);
     }
     ir_a(PT_BASE); cuadros(18); foto("centro");
-    pulsa(B_TRI); cuadros(18); foto("operaciones");
+    op_abrir(0); cuadros(18); foto("operaciones");
 
     assert(lanzar(pa.planos+4)); cuadros(18); pulsa(B_CRUZ);
     for (int i=0;i<1800 && barco_altura(&act,pa.t)<5500;i++) cuadros(1);
@@ -53,13 +53,17 @@ int main(void)
     assert(op_en_curso()); cuadros(21); foto("intel"); cuadros(40);
     assert(op_actual()==1 && pa.ciencia>=8);
     en_vuelo=0; ir_a(PT_OPERACIONES); cuadros(112);
-    pulsa(B_R); foto("proyectos"); pulsa(B_CRUZ); assert(pa.hechos[OP_TEC]);
+    pulsa(B_CRUZ); cuadros(22); assert(pantalla==PT_INVESTIGA);
+    foto("proyectos"); float saldoCiencia=pa.ciencia;
+    pulsa(B_CRUZ); cuadros(10); pulsa(B_CRUZ); cuadros(35);
+    assert(pa.tec[2] && pa.ciencia==saldoCiencia-tecs[2].coste);
+    pulsa(B_CRUZ); op_abrir(0); cuadros(25);
     pulsa(B_R); foto("arsenal"); int saldo=pa.fondos; pulsa(B_CUAD);
     assert(pa.fondos==saldo); pulsa(B_CUAD); cuadros(24); foto("silo");
     for (int i=0;i<1800 && op_actual()==1;i++) cuadros(1);
     foto("fuego"); cuadros(6); foto("onda"); cuadros(26); printf("Silo %.1f s, frente %d\n",pa.t,op_actual());
     assert(op_actual()==2 && pa.fondos==saldo-1200+4600);
-    assert(partida_cargar(0) && op_actual()==2 && pa.hechos[OP_TEC]);
+    assert(partida_cargar(0) && op_actual()==2 && pa.tec[2]);
     partida_nueva(1); Barco b; V3 r,v;
     for (int id=0;id<8;id++) {
         assert(op_actual()==id);

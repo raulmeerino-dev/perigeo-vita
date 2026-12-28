@@ -56,6 +56,7 @@ void juego_cuadro(float dt)
     switch (pantalla) {
     case PT_TITULO: titulo_cuadro(dt); break; case PT_BASE: base_cuadro(dt); break; case PT_HANGAR: hangar_cuadro(dt); break; case PT_INVESTIGA: investiga_cuadro(dt); break; case PT_CONTRATOS: contratos_cuadro(dt); break;
     case PT_FAROS: faros_cuadro(); break;
+    case PT_PROGRAMA: programa_cuadro(); break;
     case PT_OPERACIONES: op_cuadro(dt); break; case PT_SEGUIMIENTO: seguimiento_cuadro(dt); break; case PT_VUELO: vuelo_cuadro(dt); break; case PT_INFORME: informe_cuadro(dt); break; default: controles_cuadro(dt); }
     pantalla_nueva = 0;
     en = original;

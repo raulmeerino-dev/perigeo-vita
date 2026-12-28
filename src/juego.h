@@ -17,7 +17,7 @@ void gesto_leer(int bloqueado);
 void pie_activo(const char *s);
 int origen(float x,float y,float w,float h);
 int toque_breve(float x,float y,float w,float h);
-enum { PT_TITULO, PT_BASE, PT_HANGAR, PT_INVESTIGA, PT_CONTRATOS, PT_SEGUIMIENTO, PT_VUELO, PT_INFORME, PT_CONTROLES, PT_OPERACIONES, PT_FAROS };
+enum { PT_TITULO, PT_BASE, PT_HANGAR, PT_INVESTIGA, PT_CONTRATOS, PT_SEGUIMIENTO, PT_VUELO, PT_INFORME, PT_CONTROLES, PT_OPERACIONES, PT_FAROS, PT_PROGRAMA };
 void ir_a(int pantalla);             /* cambia al acabar el cuadro, con fundido */
 extern int pantalla;
 extern int pantalla_antes;           /* de dónde venimos */
@@ -38,6 +38,9 @@ void fecha(char *s, int n, double t);            /* "Día 3, 04:12" con días de
 void duracion(char *s, int n, double seg);       /* "1 h 04 min" / "3 min 12 s" */
 
 /* pantallas.c */
+void programa_cuadro(void);
+void faros_abrir(int obras);
+void programa_investigar(int tecnologia);
 void titulo_cuadro(float dt); void base_cuadro(float dt); void investiga_cuadro(float dt); void contratos_cuadro(float dt);
 void seguimiento_cuadro(float dt); void informe_cuadro(float dt); void controles_cuadro(float dt);
 /* hangar.c */

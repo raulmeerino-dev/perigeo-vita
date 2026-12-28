@@ -20,7 +20,7 @@ void faro(int i)
 {
     if (pa.libre || (pa.logros&(1u<<i))) return;
     pa.logros|=1u<<i;
-    aviso(TURQ_,"Faros   ·   %s",reto[i].nombre);
+    aviso(TURQ_,"Hito   ·   %s",reto[i].nombre);
 }
 int faros_pendientes(void)
 {
@@ -120,6 +120,12 @@ static void obras(int sel,int *confirmar)
         else sonido(SO_INVESTIGA);
     }
 }
+static int ver_obras;
+void faros_abrir(int obras)
+{
+    ver_obras=obras;
+    ir_a(PT_FAROS);
+}
 void faros_cuadro(void)
 {
     static int sel,tab,confirmar;
@@ -128,8 +134,11 @@ void faros_cuadro(void)
         while (sel<NFAROS && (pa.cobrados&(1u<<sel))) sel++;
         for (int i=NFAROS-1;i>=0;i--) if (pa.logros&~pa.cobrados&(1u<<i)) sel=i;
     }
-    if (en.nue&B_CIRC) { ir_a(PT_BASE); return; }
-    if (pantalla_nueva) { tab=sel>=8 && sel<NFAROS; confirmar=-1; }
+    if (en.nue&B_CIRC) { ir_a(pantalla_antes==PT_PROGRAMA?PT_PROGRAMA:PT_BASE); return; }
+    if (pantalla_nueva) {
+        if (ver_obras) sel=NFAROS+1;
+        tab=sel>=8 && sel!=NFAROS; confirmar=-1; ver_obras=0;
+    }
     int anterior=sel;
     if ((en.nue&(B_L|B_R)) || tocado(18,43,360,35)) { tab=!tab; sel=tab?8:0; }
     int fila=tab?(sel>=NFAROS?sel-NFAROS+4:sel-8):(sel==NFAROS?8:sel);
@@ -137,9 +146,9 @@ void faros_cuadro(void)
     for (int i=0;i<(tab?7:9);i++) if (tocado(19,80+46*i,360,43)) fila=i;
     sel=tab?fila+8:fila==8?NFAROS:fila;
     if (anterior!=sel) confirmar=-1;
-    rect(0,0,ANCHO,ALTO,0xff181008); barra_agencia("Programa Faros");
+    rect(0,0,ANCHO,ALTO,0xff181008); barra_agencia("Hitos y mejoras");
     int n=0; for (int i=0;i<NFAROS;i++) n+=(pa.logros>>i)&1;
-    texto(T_PEQ,24,51,TURQ_,IZQ,"{L}  %s  {R}",tab?"EXPLORACIÓN Y OBRAS":"RED CIVIL");
+    texto(T_PEQ,24,51,TURQ_,IZQ,"{L}  %s  {R}",tab?"EXPLORACIÓN Y OBRAS":"PRIMEROS HITOS");
     texto(T_PEQ,366,51,CREMA_,DER,"%d / %d",n,NFAROS);
     for (int j=0;j<(tab?7:9);j++) {
         int i=tab?8+j:j==8?NFAROS:j;
@@ -180,5 +189,5 @@ void faros_cuadro(void)
     rect(414,419,510,52,PANEL2);
     texto(T_NOR,669,430,ok?TURQ_:GRIS_,CEN,"%s",ok?"{X} Recoger":sel==NFAROS?"Recopilando datos":pa.cobrados&(1u<<sel)?"Recompensa recogida":"En curso");
     if (ok && ((en.nue&B_CRUZ) || tocado(414,419,510,52))) cobrar(sel);
-    pie("{L} {R} Sección     {^} {v} Elegir      {X} Recoger      {O} Centro espacial");
+    pie("{L} {R} Sección     {^} {v} Elegir      {X} Recoger      {O} Volver");
 }

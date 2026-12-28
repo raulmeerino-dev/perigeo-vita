@@ -36,12 +36,15 @@ static void flujo(void)
     /* cada pantalla desde el centro y vuelta */
     pa.ciencia = 47.5f; pa.hechos[0] = pa.hechos[1] = 1; pa.vuelos = 3; pa.t = 100000; pa.pil[0].vuelos = 2;
     pa.flota[0] = nave(1, "Exploradora", BRISA, 9e4, .01, 0, 1); pa.flota[1] = nave(3, "Correo", GUIJA, 3e4, 0, 1, 0); int gorr = pa.flota[0].piloto[0]; ok(gorr > 0, "la nave lleva piloto");
-    baja(2); ve(B_CRUZ); float c0 = pa.ciencia; ve(B_CRUZ); ok(pa.ciencia == c0 && !pa.tec[1], "investigar pide confirmación"); ve(B_CIRC); ok(!pa.tec[1], "cancelar no investiga");
+    baja(2); ve(B_CRUZ); ok(pantalla==PT_PROGRAMA,"el centro reúne la campaña");
+    baja(3); ve(B_CRUZ); float c0 = pa.ciencia; ve(B_CRUZ); ok(pa.ciencia == c0 && !pa.tec[1], "investigar pide confirmación"); ve(B_CIRC); ok(!pa.tec[1], "cancelar no investiga");
     ve(B_CRUZ); ve(B_CRUZ); ok(pa.tec[1] == 1 && pa.ciencia == c0 - tecs[1].coste, "investigar gasta la ciencia exacta"); ve(B_CRUZ); ok(pa.ciencia == c0 - tecs[1].coste, "cerrar la celebración no gasta más");
     ve(B_CRUZ); ve(B_CRUZ); int n = 0; float g = 0; for (int i = 0; i < NTEC; i++) { n += pa.tec[i]; g += pa.tec[i] ? tecs[i].coste : 0; } ok(n == 3 && fabsf(c0 - g - pa.ciencia) < 1e-3f, "segunda investigación, coste exacto"); ve(B_CRUZ);
     pa.ciencia = 0; for (int i = 0; i < 40; i++) { static const u32 d[4] = {B_DER, B_ABA, B_IZQ, B_ARR}; pulsa(d[i * 7 / 3 & 3]); pulsa(B_CRUZ); } int n2 = 0; for (int i = 0; i < NTEC; i++) n2 += pa.tec[i]; ok(n2 == n && pa.ciencia == 0, "sin ciencia no se investiga nada"); pa.ciencia = 12.25f;
     pulsa(B_R); for (int i = 0; i < 30; i++) pulsa(i % 3 ? B_DER : i % 2 ? B_TRI : B_ABA); ve(B_CIRC);
-    baja(1); ve(B_CRUZ); baja(3); ve(B_CIRC); baja(1); ve(B_CRUZ);
+    pulsa(B_ARR); pulsa(B_ARR); pulsa(B_ARR); ve(B_CRUZ);
+    ok(pantalla==PT_CONTRATOS,"exploración abre los contratos");
+    baja(3); ve(B_CIRC); ve(B_CIRC); baja(1); ve(B_CRUZ);
     double t0 = pa.t, r0 = len(pa.flota[0].r); pulsa(B_DER); pulsa(B_DER); pulsa(B_DER); cuadros(60); ok(pa.t > t0 + 300, "el tiempo avanza en seguimiento"); ok(fabs(len(pa.flota[0].r) - r0) < 1e5 && pa.flota[0].usada, "la flota sigue en órbita"); pulsa(B_START); t0 = pa.t; cuadros(20); ok(pa.t == t0, "START detiene el tiempo");
     ve(B_CUAD); ok(pa.flota[0].usada, "dar por perdida pide confirmación"); ve(B_CRUZ); ok(pa.flota[0].usada, "por defecto no se pierde nada");
     baja(1); ve(B_CUAD); pulsa(B_ARR); ve(B_CRUZ); ok(!pa.flota[1].usada && pa.flota[0].usada, "dar por perdida la sonda elegida");
@@ -112,7 +115,7 @@ static void fotos(void)
 }
 static void al_azar(int n)
 {
-    juego_iniciar(); u32 z = 20261227; int vistas[PT_FAROS+1] = {0}, volando = 0; host_sin_dibujo = 1;
+    juego_iniciar(); u32 z = 20261227; int vistas[PT_PROGRAMA+1] = {0}, volando = 0; host_sin_dibujo = 1;
     for (int i = 0; i < n; i++) {
         if (i % 3000 == 0) { agencia(i / 3000 % 4); if (i / 3000 % 5 == 4) { pa.libre = 1; memset(pa.con, 0, sizeof pa.con); } ir_a(i / 3000 % 9); if (i / 3000 % 9 == PT_HANGAR || i / 3000 % 9 == PT_VUELO) ir_a(PT_BASE); }
         if (azar(&z) % 4 == 0) { u32 b = 1u << azar(&z) % 12; if (b == B_CIRC && azar(&z) % 3) b = B_CRUZ; en.nue = en.rep = en.pul = b; if (azar(&z) % 9 == 0) en.nue |= 1u << azar(&z) % 12; } else if (azar(&z) % 6 == 0) en.pul = 0;

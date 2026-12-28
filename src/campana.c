@@ -12,16 +12,16 @@ Partida pa; Informe informe; static int embarcados; /* se ha lanzado algo desde 
 const Tec tecs[NTEC] = {
  {"Primeros vuelos", "Con esto empieza todo.", 0, {-1, -1}, 0, 2},
  {"Motor líquido", "Se enciende, se regula y se apaga.", 5, {0, -1}, 1, 1},
- {"Volver enteros", "Desacopladores y escudo térmico.", 8, {0, -1}, 1, 3},
+ {"Volver enteros", "Escudo, separación y control de Azor.", 8, {0, -1}, 1, 3},
  {"Más combustible", "Tanques medianos y propulsores grandes.", 16, {1, -1}, 2, 1},
- {"Medir el aire", "Barómetro y baterías.", 14, {2, -1}, 2, 4},
- {"Rumbo a la órbita", "Motor de vacío y tanque largo.", 40, {3, 2}, 3, 2},
- {"Vuelo estable", "Ala Vencejo, aletas móviles, cono y lateral grande.", 36, {3, -1}, 3, 0.4f},
- {"Energía a bordo", "Sonda, paneles solares, antena y puerto Nexo.", 55, {4, -1}, 3, 4},
- {"Posarse lejos", "Cabina Garza, patas, motor Colibrí y bodega Pionera para montar un puesto en superficie.", 100, {5, -1}, 4, 2.6f},
+ {"Medir el aire", "Barómetro, baterías y óptica orbital Lince.", 14, {2, -1}, 2, 4},
+ {"Rumbo a la órbita", "Motor de vacío, tanque largo y abordaje.", 40, {3, 2}, 3, 2},
+ {"Vuelo estable", "Jet Boreal, alas Milano, tren Rodal, Vencejo y estabilizadores.", 36, {3, -1}, 3, 0.4f},
+ {"Energía a bordo", "Sonda, paneles, antena, puerto Nexo e intercepción orbital.", 55, {4, -1}, 3, 4},
+ {"Posarse lejos", "Garza, patas, Colibrí, Pionera y enlace con otros mundos.", 100, {5, -1}, 4, 2.6f},
  {"Ciencia orbital", "Semillas en órbita y magnetismo.", 110, {7, -1}, 4, 4},
  {"Cohetes pesados", "Diámetro grande y motor Titán.", 170, {6, 5}, 4, 1},
- {"Tripulación grande", "Cápsula Albatros y paracaídas laterales.", 180, {8, -1}, 5, 2.6f},
+ {"Tripulación grande", "Albatros, paracaídas, torre Centella y carga de abordaje doble.", 180, {8, -1}, 5, 2.6f},
  {"Vacío de altura", "Motor Cometa y lateral líquido.", 270, {10, -1}, 5, 1},
  {"Superpesados", "El tanque más grande del catálogo.", 370, {12, -1}, 6, 0.6f},
  {"Oír las lunas", "Sismómetro.", 300, {9, 8}, 5, 4},
@@ -123,7 +123,7 @@ static void catalogo_base(Partida *q)
     #undef DISENO
     q->fase_ayuda|=CATALOGO13;
 }
-static void planos_extra(Partida *q)
+static void catalogo_17(Partida *q)
 {
     catalogo_base(q);
     if (q->catalogo17) return;
@@ -139,6 +139,17 @@ static void planos_extra(Partida *q)
     P0(P_SEPS); P0(P_ADAPT); pon(p,P_M2,0,0,P_BAT,1); P0(P_COMETA);
     P0(P_SEPM); P0(P_M3); pon(p,P_M2,P_ALETAM,4,0,0); P0(P_TITAN);
     plano_extra(q,p); q->catalogo17=1;
+}
+static void planos_extra(Partida *q)
+{
+    catalogo_17(q);
+    if (q->catalogo17>=2 || q->nplanos>=NPLANOS) return;
+    Plano jet;
+    avion_jet(&jet);
+    q->catalogo17=2;
+    for (int j=0;j<q->nplanos;j++)
+        if (!strcmp(jet.nombre,q->planos[j].nombre)) return;
+    q->planos[q->nplanos++]=jet;
 }
 void planos_base(void)
 {

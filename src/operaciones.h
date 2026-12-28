@@ -4,6 +4,10 @@
 /* Dos rangos libres del registro de hitos de 0.12. */
 enum { OP_INICIO=18, OP_TOTAL=8, OP_TEC=26, OP_NTEC=6 };
 int op_actual(void);
+const char *op_orbital(int cuerpo,double t,V3 *r,V3 *v);
+void op_abrir(int opcionales);
+const char *op_mision(int opcionales);
+int op_restantes(void);
 const char *op_rumbo(const Barco *b,double t,V3 *d);
 void op_ciclar(Barco *b);
 int op_plataforma(const Barco *b);

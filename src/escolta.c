@@ -6,13 +6,24 @@
    pieza y los contactos entre aviones. No produce eventos del jugador. */
 typedef struct {
     Barco b;
-    double masa, ancho;
+    double masa, ancho, sustentacion, tren;
 } Punto;
 static Punto ala[2];
 
 const Barco *escolta_ver(int i)
 {
     return i >= 0 && i < 2 && ala[i].b.usada ? &ala[i].b : NULL;
+}
+
+void escolta_soltar(int i,int grupo,int energia,V3 *r,V3 *v)
+{
+    if (!escolta_ver(i)) return;
+    Punto *p=ala+i;
+    if (grupo<0 || grupo>=p->b.v.n || p->b.v.h[grupo].p!=P_AZOR ||
+        (p->b.v.h[grupo].est&E_USADO) || p->b.energia<energia) return;
+    barco_soltar_azor(&p->b,grupo,r,v);
+    p->b.energia-=energia;
+    p->masa=nave_inercia(&p->b.v,NULL,NULL);
 }
 
 void escolta_fin(void) { memset(ala, 0, sizeof ala); }
@@ -32,6 +43,13 @@ void escolta_iniciar(const Barco *lider, double t)
         snprintf(b->nombre, sizeof b->nombre, "Escolta %d", i+2);
         p->masa = nave_inercia(&b->v, NULL, NULL);
         p->ancho = fmax(11, nave_ancho(&b->v)+2);
+        const Geo *g=nave_geo(&b->v);
+        p->tren=1.2;
+        for (int k=0;k<b->v.n;k++) {
+            int z=b->v.h[k].p;
+            if (z==P_ALA || z==P_DELTA) p->sustentacion+=(z==P_ALA?.5:1)*g->cop[k];
+            if (z==P_TREN) p->tren=1.35;
+        }
         b->rf = mul(norm(add(b->rf, qrot(b->qf, puesto(i)))), len(b->rf));
         barco_posado(b,t);
     }
@@ -77,7 +95,11 @@ static void avanza(Punto *p, const Barco *lider, V3 objetivo, double t, double h
         if (lider->v.h[i].est & E_ENC) x->est |= E_ENC;
         if (!(x->est & E_ENC)) continue;
         double gas = motor->marcas & F_SOLIDO ? 1 : b->gas;
-        double flujo = g->cop[i] * motor->empuje / (motor->isp * 9.80665);
+        int jet=motor->marcas&F_JET;
+        double empuje=jet?jet_empuje(rho,b->mach):motor->empuje;
+        double isp=jet?jet_isp(rho,b->mach):motor->isp;
+        if (empuje<=0 || isp<=0) continue;
+        double flujo = g->cop[i] * empuje / (isp * 9.80665);
         double resta = h * flujo * gas;
         for (int j = 0; j < b->v.n && resta > 0; j++) {
             Hueco *tanque = &b->v.h[j];
@@ -88,10 +110,10 @@ static void avanza(Punto *p, const Barco *lider, V3 objetivo, double t, double h
             resta -= gasto; p->masa -= gasto;
         }
         gas -= resta / (h * flujo);
-        b->empuje += gas * g->cop[i] * motor->empuje * (1 + (motor->isp0/motor->isp - 1)*rho/1.225);
+        b->empuje += gas * g->cop[i] * empuje * (jet?1:1 + (motor->isp0/motor->isp - 1)*rho/1.225);
     }
     V3 vel = qrot(qconj(b->q),vs);
-    V3 f = avion_ala(vel,qd,b->mach);
+    V3 f = mul(avion_ala(vel,qd,b->mach),p->sustentacion);
     double mach = b->mach;
     double cd = mach < .8 ? 1 : mach < 1.1 ? 1+1.3*(mach-.8)/.3 :
                 mach < 3 ? 2.3-(mach-1.1)/1.9 : 1.3;
@@ -103,7 +125,7 @@ static void avanza(Punto *p, const Barco *lider, V3 objetivo, double t, double h
     b->vel = mad(b->vel, a, h);
     if (alt < 9000) {
         arriba = norm(b->r);
-        double altura = suelo(BRISA, a_fijo(BRISA, arriba, t+h)) + c->radio + 1.2;
+        double altura = suelo(BRISA, a_fijo(BRISA, arriba, t+h)) + c->radio + p->tren;
         if (len(b->r) <= altura) {
             double vn = dot(b->vel, arriba);
             if (vn < -9) { b->usada = 0; return; }

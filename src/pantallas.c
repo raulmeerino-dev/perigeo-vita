@@ -196,33 +196,109 @@ static const char *siguiente_paso(void)
     if (ordena_con(o, &nh) && nh) return fmt("%s. Paga %s fondos.", enc(&pa.con[o[0]]), fon(pa.con[o[0]].pago));
     return "Explora: el archivo científico dice qué falta por medir.";
 }
+/* Un solo recorrido por la agencia y un único árbol de investigación. */
+static int tec_pedida=-1;
+void programa_investigar(int tecnologia)
+{
+    tec_pedida=tecnologia;
+    ir_a(PT_INVESTIGA);
+}
+void programa_cuadro(void)
+{
+    enum { CIVIL, HISTORIA, LIBRES, CIENCIA, PREMIOS, OBRAS, N };
+    static int sel;
+    int orden[NCON],nh,nc=ordena_con(orden,&nh),nt=0,hechos=0;
+    for (int i=0;i<NTEC;i++) nt+=pa.tec[i]!=0;
+    for (int i=0;i<OP_INICIO;i++) hechos+=pa.hechos[i]!=0;
+    int n=faros_pendientes(),barata=tec_barata();
+    if (pantalla_nueva && pantalla_antes==PT_BASE) sel=n?PREMIOS:CIVIL;
+    sel=menu_mover(sel,N);
+    int abrir=en.nue&B_CRUZ;
+    for (int i=0;i<N;i++) if (tocado(20,103+62*i,336,56)) {
+        abrir=i==sel; sel=i;
+    }
+    const char *nom[N]={"Exploración","Historia de Nimbo","Encargos libres",
+                        "Investigación","Hitos y premios","Instalaciones"};
+    const char *datos[N]={fmt("%d activos",nc),fmt("%d / %d",op_actual(),OP_TOTAL),
+        fmt("%d libres",op_restantes()),fmt("%d / %d",nt,NTEC),n?fmt("%d por cobrar",n):"Al día",
+        fmt("Nv. %d · %d",pa.taller+1,pa.rampa+1)};
+    const char *titulo[N]={nc?enc(pa.con+orden[0]):"Exploración libre",op_mision(0),op_mision(1),
+        barata>=0?tecs[barata].nombre:"Árbol tecnológico",n?"Hay premios disponibles":"Próximos hitos","Hangar y rampa"};
+    const char *texto1[N]={
+        "Cumple varios contratos en un mismo vuelo. Al completarlos, los fondos y la ciencia se suman automáticamente.",
+        "Sigue la historia de la agencia rival. Puedes dejarla y volver cuando quieras. Se cobra al terminar cada encargo.",
+        "Elige un contacto en tierra, mar o espacio. Fíjalo para verlo en vuelo. Cambiar de objetivo conserva tu historia.",
+        "Gasta la ciencia de cualquier vuelo en este árbol. Cada avance sirve tanto para explorar como para las operaciones.",
+        "Recoge aquí los premios por tus logros y la ciencia que generan tus observatorios en órbita.",
+        "Invierte fondos para aumentar la capacidad. Si superas la de tu instalación, puedes pagar un refuerzo por lanzamiento."};
+    const int pieza[N]={P_GORRION,P_LINCE,P_AZOR,P_JET,P_TERMO,P_TITAN};
+    const char *boton[N]={"Ver contratos","Abrir historia","Elegir objetivo","Abrir árbol","Ver y cobrar","Mejorar instalaciones"};
+    fondo_menu(); barra_agencia("Campaña");
+    texto(T_PEQ,22,62,TURQ_,IZQ,"AGENCIA    /    %d vuelos",pa.vuelos);
+    for (int i=0;i<N;i++) {
+        int y=103+i*62;
+        rect(20,y,336,56,i==sel?PANEL2:PANEL);
+        rect(20,y,4,56,i==sel?CORAL_:i<3?TURQ_:GRIS_);
+        texto(T_NOR,36,y+14,i==sel?CREMA_:GRIS_,IZQ,"%s",nom[i]);
+        texto(T_PEQ,342,y+18,i==PREMIOS && n?ORO_:TURQ_,DER,"%s",datos[i]);
+    }
+    panel(374,60,566,449);
+    texto(T_PEQ,396,76,TURQ_,IZQ,"%s",sel<3?"VUELOS":"DESARROLLO");
+    texto(T_PEQ,916,76,GRIS_,DER,"%s",nom[sel]);
+    if (sel==OBRAS) edificio_mini(1,reloj*.28f);
+    else pieza_dib(pieza[sel],596,106,120,reloj*.45f);
+    texto(T_TIT,396,231,CREMA_,IZQ,"%s",corta(T_TIT,titulo[sel],518));
+    parrafo(T_NOR,396,278,512,GRIS_,texto1[sel]);
+    const char *dato=sel==CIVIL && nc?fmt("+%d fondos   ·   +%d ciencia",pa.con[orden[0]].pago,pa.con[orden[0]].cien):
+        sel==CIENCIA && barata>=0?fmt("Disponible por %d de ciencia",tecs[barata].coste):
+        sel==CIENCIA?"Registra experimentos y recupera la nave":
+        sel==HISTORIA?"El progreso civil es independiente":
+        sel==LIBRES?"Usa tu diseño o una plataforma en órbita":
+        sel==PREMIOS?fmt("Observatorios   %.1f / 12 ciencia",pa.observacion):
+        sel==OBRAS?fmt("%d piezas    ·    %s",limite_hangar(),limite_rampa()?fmt("%d toneladas",limite_rampa()):"Sin recargo por masa"):"Todos los contratos resueltos";
+    texto(T_PEQ,396,385,ORO_,IZQ,"%s",dato);
+    rect(396,427,522,56,CORAL_);
+    texto(T_NOR,657,440,OSCURO,CEN,"{X} %s",boton[sel]);
+    texto(T_PEQ,24,484,GRIS_,IZQ,"Exploración    %d / %d",hechos,OP_INICIO);
+    barra(185,490,166,7,(float)hechos/OP_INICIO,TURQ_);
+    pie("{^} {v} Elegir     {X} Abrir     {C} Construir     {O} Centro espacial");
+    if (en.nue&B_CIRC) { ir_a(PT_BASE); return; }
+    if (en.nue&B_CUAD) { ir_a(PT_HANGAR); return; }
+    if (!abrir && !tocado(396,427,522,56)) return;
+    sonido(SO_ACEPTAR);
+    switch (sel) {
+        case CIVIL: ir_a(PT_CONTRATOS); break;
+        case HISTORIA: case LIBRES: op_abrir(sel==LIBRES); break;
+        case CIENCIA: programa_investigar(-1); break;
+        case PREMIOS: case OBRAS: faros_abrir(sel==OBRAS); break;
+    }
+}
 void base_cuadro(float dt)
 {
-    enum { HANGAR, RAMPA, INV, CON, SEG, AYUDA, GUARDA, SALIR, N }; static const s8 foco[N] = {1, 0, 2, 4, 3, -1, -1, -1}; static int sel, movido; static float t; static Nave nv; static double hora;
+    enum { HANGAR, RAMPA, PROGRAMA, SEG, AYUDA, GUARDA, SALIR, N }; static const s8 foco[N] = {1, 0, 4, 3, -1, -1, -1}; static int sel, movido; static float t; static Nave nv; static double hora;
     if (pantalla_nueva) { if (pantalla_antes == PT_TITULO || pantalla_antes == PT_VUELO || pantalla_antes == PT_INFORME) { sel = HANGAR; movido = 0; } t = 0; saca_historia(); nave_de_plano(&nv, &pa.actual); hora = hora_clara(pa.t); guarda(0); }
     empieza(); t += dt; explora_zonas(); int a = sel; sel = menu_mover(sel, N); if (sel != a) movido = 1;
     escena_base(hora, reloj, t < 1.6f && !movido ? -1 : foco[sel]); plat_estado(0, 0, 0); barra_agencia("Centro espacial");
-    const float X = 16, Y = 56, W = 292, H = 37; int o[NCON], nh, x = en.nue & B_CRUZ, nf = cuenta_flota(), nc = ordena_con(o, &nh), nt = 0, precio = plano_precio(&pa.actual); for (int i = 0; i < NTEC; i++) nt += al_alcance(i);
-    static const char *s[N] = {"Construir", "Lanzar", "Investigar", "Contratos", "Seguimiento", "Ajustes y controles", "Guardar", "Guardar y salir"}; static const u32 cd[N] = {GRIS_, CREMA_, TURQ_, ORO_, GRIS_, 0, 0, 0};
-    const char *nom = pa.actual.nombre[0] ? pa.actual.nombre : "Sin nombre", *d[N] = {NULL, pa.actual.n ? corta(T_PEQ, nom, 170) : "Sin nave", nt ? fmt("%d a tu alcance", nt) : NULL, nc ? fmt("%d", nc) : NULL, nf ? fmt("%d nave%s", nf, nf == 1 ? "" : "s") : NULL};
-    for (int i = 0; i < N; i++) if (fila(X, Y + i * (H + 2), W, H, s[i], d[i], cd[i], i == sel, i != RAMPA || pa.actual.n)) { sel = i; movido = x = 1; }
-
-    int frente=op_actual();
-    rect(16,380,292,44,PANEL); rect(16,380,4,44,CORAL_);
-    texto(T_NOR,32,388,CREMA_,IZQ,"{T} Operaciones");
-    texto(T_PEQ,292,392,TURQ_,DER,"%d / %d",frente,OP_TOTAL);
-    if ((en.nue&B_TRI) || tocado(16,380,292,44)) ir_a(PT_OPERACIONES);
-
-    if (!pa.libre) {
-        int n=faros_pendientes();
-        rect(16,431,292,44,PANEL); rect(16,431,4,44,TURQ_);
-        texto(T_NOR,32,439,CREMA_,IZQ,"{C} Programa Faros");
-        if (n) texto(T_PEQ,292,443,ORO_,DER,"+%d",n);
-        if ((en.nue&B_CUAD) || tocado(16,431,292,44)) ir_a(PT_FAROS);
+    const float X=16,Y=56,W=292,H=41;
+    int x=en.nue&B_CRUZ,nf=cuenta_flota(),precio=coste_lanzamiento(&pa.actual);
+    const char *nom=pa.actual.nombre[0]?pa.actual.nombre:"Sin nombre";
+    const char *s[N]={"Construir","Lanzar",pa.libre?"{T} Operaciones":"{T} Campaña",
+                      "Seguimiento","Ajustes y controles","Guardar","Guardar y salir"};
+    int n=pa.libre?0:faros_pendientes();
+    const char *d[N]={NULL,pa.actual.n?corta(T_PEQ,nom,154):"Sin nave",
+                       n?fmt("%d por cobrar",n):NULL,nf?fmt("%d nave%s",nf,nf==1?"":"s"):NULL};
+    for (int i=0;i<N;i++) if (fila(X,Y+i*(H+2),W,H,s[i],d[i],i==PROGRAMA?ORO_:GRIS_,i==sel,i!=RAMPA||pa.actual.n))
+        { sel=i; movido=x=1; }
+    if (en.nue&B_TRI) {sel=PROGRAMA; x=1;}
+    if (n) {
+        rect(16,380,292,44,PANEL); rect(16,380,4,44,ORO_);
+        texto(T_NOR,32,388,CREMA_,IZQ,"{C} Recoger premios");
+        texto(T_PEQ,286,391,ORO_,DER,"%d",n);
+        if ((en.nue&B_CUAD) || tocado(16,380,292,44)) ir_a(PT_FAROS);
     }
-    rect(326,431,276,44,PANEL);
-    texto(T_NOR,464,439,TURQ_,CEN,"{E} Cargar vuelo rápido");
-    if ((en.nue&B_SELECT) || tocado(326,431,276,44))
+    rect(16,431,292,44,PANEL);
+    texto(T_NOR,162,439,TURQ_,CEN,"{E} Cargar vuelo rápido");
+    if ((en.nue&B_SELECT) || tocado(16,431,292,44))
         pregunta(D_SALTO,ORO_,"¿Cargar vuelo rápido?","Volverás al instante guardado, incluidos flota, fondos y ciencia. Se perderán los cambios posteriores.",1,"Cargar","Cancelar",NULL);
     /* ficha del edificio */
     const float fx = 716, fw = 228, fy = 56; static const char *ti[N] = {"Hangar", "Plataforma", "Investigación", "Control de misión", "Seguimiento"};
@@ -241,7 +317,7 @@ void base_cuadro(float dt)
     if (x) {
         const char *av = plano_aviso(&pa.actual); int leve = av && !strncmp(av, "Aviso", 5); if (leve) av = NULL; int no = sel == RAMPA && (av || (!pa.libre && pa.fondos < precio)); sonido(no ? SO_NO : SO_ACEPTAR);
         switch (sel) {
-        case HANGAR: ir_a(PT_HANGAR); break; case INV: ir_a(PT_INVESTIGA); break; case CON: ir_a(PT_CONTRATOS); break; case SEG: ir_a(PT_SEGUIMIENTO); break; case AYUDA: ir_a(PT_CONTROLES); break; case GUARDA: guarda(1); break; case SALIR: sale = 1; break;
+        case HANGAR: ir_a(PT_HANGAR); break; case PROGRAMA: if (pa.libre) op_abrir(0); else ir_a(PT_PROGRAMA); break; case SEG: ir_a(PT_SEGUIMIENTO); break; case AYUDA: ir_a(PT_CONTROLES); break; case GUARDA: guarda(1); break; case SALIR: sale = 1; break;
         case RAMPA: if (!pa.actual.n) aviso(ORO_, "Construye antes una nave en el hangar"); else if (av) aviso(ORO_, "%s", av); else if (no) aviso(ORO_, "Faltan %s fondos para lanzar \"%s\"", fon(ceil(precio - pa.fondos)), nom);
             else pregunta(D_LANZAR, CORAL_, fmt("Lanzar \"%s\"", nom), leve ? "No lleva paracaídas: quien viaja dentro no podrá volver." : pa.libre ? "La nave espera en la plataforma." : fmt("Cuesta %s fondos. Al recuperarla vuelve buena parte.", fon(precio)), 0, "Lanzar", "Revisarla en el hangar", "Cancelar");
             break; }
@@ -323,6 +399,13 @@ static void archivo(void)
 void investiga_cuadro(float dt)
 {
     static int tab, sel, fiesta = -1; static float tf; if (pantalla_nueva) { fiesta = -1; tab = 0; int k = tec_barata(); if (k >= 0) sel = k; else for (int i = 0; i < NTEC && tec_disponible(sel) == 2; i++) if (tec_disponible(i) == 1) sel = i; }
+    if (pantalla_nueva && tec_pedida>=0) {
+        sel=tec_pedida; tec_pedida=-1;
+        while (tec_disponible(sel)==0) {
+            int r=tecs[sel].req[0];
+            sel=r>=0 && !pa.tec[r]?r:tecs[sel].req[1];
+        }
+    }
     empieza(); explora_zonas(); Entrada e0 = en; if (fiesta >= 0) memset(&en, 0, sizeof en);
     fondo_menu(); barra_agencia("Investigación"); if (en.nue & (B_L | B_R)) { tab ^= 1; sonido(SO_MOVER); }
     static const char *tn[2] = {"Árbol", "Archivo científico"}; float x = 16; x += texto(T_PEQ, x, 54, GRIS_, IZQ, "{L}") + 6; for (int i = 0; i < 2; i++) { float w = ancho_texto(T_PEQ, tn[i]) + 28; rect(x, 51, w, 27, i == tab ? CORAL_ : 0xd0281a12u); texto(T_PEQ, x + 14, 54, i == tab ? OSCURO : CREMA_, IZQ, "%s", tn[i]); if (tocado(x, 51, w, 27) && tab != i) { tab = i; en.toque_nuevo = 0; sonido(SO_MOVER); } x += w + 4; } texto(T_PEQ, x + 4, 54, GRIS_, IZQ, "{R}");
@@ -336,7 +419,7 @@ void investiga_cuadro(float dt)
             else { sonido(SO_NO); if (e == 2) aviso(TURQ_, "Ya está investigada"); else if (e == 1) aviso(ORO_, "Faltan %.1f de ciencia. Haz experimentos y tráelos a casa", tecs[sel].coste - pa.ciencia); else aviso(ORO_, "Primero hay que investigar lo que va delante"); } }
         else if (en.nue & B_CUAD) { sonido(SO_ACEPTAR); ir_a(PT_HANGAR); }
     } else { archivo(); pie("{C} {T} Cambiar de mundo"); }
-    if (en.nue & B_CIRC) { sonido(SO_VOLVER); ir_a(PT_BASE); }
+    if (en.nue & B_CIRC) { sonido(SO_VOLVER); ir_a(pantalla_antes==PT_OPERACIONES?PT_OPERACIONES:pantalla_antes==PT_PROGRAMA?PT_PROGRAMA:PT_BASE); }
     en = e0;
     if (fiesta >= 0) {
         tf += dt; float k = suave(0, .35f, tf); d2_fin(); rect(0, 0, ANCHO, ALTO, conalfa(0xfa100804u, k)); for (int i = 0; i < 3; i++) { float r = (tf - i * .16f) * 520; if (r > 0 && r < 620) arco(480, 210, r, r + 5, 0, 6.2832f, conalfa(i & 1 ? CORAL_ : TURQ_, 1 - r / 620)); }
@@ -393,7 +476,7 @@ void contratos_cuadro(float dt)
         const char *ps[2]; int ok[2], np = pasos(c, ps, ok); y += 5; if (np) rect(iz, y, an, 1, BORDE); y += 7; for (int i = 0; i < np; i++) { if (ok[i]) visto(iz + 8, y + 11, 7, TURQ_); else marco(iz + 2, y + 5, 12, 12, 2, APAGADO); texto(T_PEQ, iz + 26, y, ok[i] ? TURQ_ : CREMA_, IZQ, "%s", corta(T_PEQ, ps[i], an - 26)); y += 24; }
         if (pa.vuelos < 3) { caja(px, 440, pw, 68, 0xf0281a12u); parrafo(T_PEQ, iz, 453, an, 0xffd0c4b8u, "Se cumplen volando, sin aceptarlos antes. Un mismo vuelo puede cumplir varios."); }
     }
-    pie("{X} Al hangar"); if (en.nue & B_CRUZ) { sonido(SO_ACEPTAR); ir_a(PT_HANGAR); } else if (en.nue & B_CIRC) { sonido(SO_VOLVER); ir_a(PT_BASE); } dialogo(dt);
+    pie("{X} Al hangar"); if (en.nue & B_CRUZ) { sonido(SO_ACEPTAR); ir_a(PT_HANGAR); } else if (en.nue & B_CIRC) { sonido(SO_VOLVER); ir_a(pantalla_antes==PT_PROGRAMA?PT_PROGRAMA:PT_BASE); } dialogo(dt);
 }
 
 /* --- seguimiento --- */
