@@ -542,13 +542,16 @@ void escena_vuelo(const Barco *b, double t, Vista *vi, int precarga)
     cam_contactos=cer;
     /* entre 36 y 52 km el terreno se funde sobre la esfera con textura */
     float f = hay_terreno(c) ? 1 - suave(36000, 52000, alt) : 0; fondo(&lej, c, pos, t, sol, f < 1); Luz l = luz_de(c, enlace?foco:b->r, sol);
-    if (alt < 80000) terreno_dib(&cer, c, pos, t, sol, precarga, f);
+    int trabajo=!enlace && b->estado!=S_PERDIDA && b->patas && b->energia>0 &&
+        (c==NACAR || c==GUIJA) && alt<9000 && dot(norm(b->r),sol)<.15 &&
+        len(b->r)-k->radio-suelo(c,a_fijo(c,norm(b->r),t))<115;
+    if (alt < 80000) terreno_dib(&cer, c, pos, t, sol, precarga, f, trabajo?&b->r:NULL);
     if (c == BRISA && f > 0) { const Sol1 *s = sol_en(c, dot(up, sol)); float q = fmaxf(dot(up, sol), 0); plat_estado(0, 0, 0); nubes(&lej, mul(pos, -1), t, f * clampf((alt - 9000) / 20000, 0, 1), rgbaf(s->a[0] * 1.5f + s->s[0] * q, s->a[1] * 1.5f + s->s[1] * q, s->a[2] * 1.5f + s->s[2] * q, 0)); }
     plat_estado(1, 1, 0); if (c == BRISA && alt < 12000) { base_dib(&cer, pos, t, l); focos(&cer, pos, t, sol); }
     const Barco *contacto=b==&act?nexo_seguida():NULL;
     V3 orbital,vel;
     int proximidad=b==&act && b->estado==S_VUELO && op_orbital(c,t,&orbital,&vel) && len(sub(orbital,b->r))<350;
-    if (servicio || proximidad || (contacto && len(sub(contacto->r,b->r))<350)) {
+    if (trabajo || servicio || proximidad || (contacto && len(sub(contacto->r,b->r))<350)) {
         /* Luz de trabajo de las cámaras de atraque durante el eclipse. */
         float f=1-suave(.05f,.52f,l.luz);
         l.amb+=.15f*f;
@@ -587,7 +590,7 @@ void escena_base(double t, float fase, int foco)
 {
     tic(); preparar(); static float fe = -160, fn = 0, fd = 420; float te = foco < 0 ? -170 : edif[foco].e, tn = foco < 0 ? 0 : edif[foco].n, td = foco < 0 ? 430 : foco == 0 ? 95 : 130; fe += (te - fe) * .06f; fn += (tn - fn) * .06f; fd += (td - fd) * .06f;
     V3 up = a_inercial(BRISA, base_dir, t), es = v3(-up.y, up.x, 0), no = v3(0, 0, 1), sol = dir_sol(BRISA, mul(up, cuerpos[BRISA].radio), t); double R = cuerpos[BRISA].radio + BASE_H_M; V3 obj = add(mul(up, R + 14), add(mul(es, fe), mul(no, fn))); float g = .55f + .14f * sinf(fase * .11f); V3 mira = norm(add(add(mul(es, cosf(g) * .95f), mul(no, sinf(g) * .95f)), mul(up, -.27f))), pos = mad(obj, mira, -fd); pos = add(pos, mul(cross(mira, up), 0));
-    pos = mad(pos, cross(mira, up), -fd * .20f); Cam lej = camara(pos, mira, up, .8f, .05f, 5000), cer = camara(pos, mira, up, .8f, 2, 200000); static int ya; fondo(&lej, BRISA, pos, t, sol, 0); terreno_dib(&cer, BRISA, pos, t, sol, !ya, 1); ya = 1; Luz l = luz_de(BRISA, pos, sol); base_dib(&cer, pos, t, l); focos(&cer, pos, t, sol); plat_estado(0, 0, 0);
+    pos = mad(pos, cross(mira, up), -fd * .20f); Cam lej = camara(pos, mira, up, .8f, .05f, 5000), cer = camara(pos, mira, up, .8f, 2, 200000); static int ya; fondo(&lej, BRISA, pos, t, sol, 0); terreno_dib(&cer, BRISA, pos, t, sol, !ya, 1, NULL); ya = 1; Luz l = luz_de(BRISA, pos, sol); base_dib(&cer, pos, t, l); focos(&cer, pos, t, sol); plat_estado(0, 0, 0);
 }
 /* La nave descansa en el suelo aunque algún lateral baje más que ella. */
 double hangar_suelo(const Nave *v) { return .1 - (v->n ? nave_geo(v)->lo : 0); }

@@ -87,6 +87,7 @@ static int presupuesto(void) { return pref.grafica==1?21:pref.grafica==2?36:30; 
 #define PX_ERROR 3.5f
 typedef struct {
     s8 cuerpo; u8 cara, d, luz; int x, y; short padre, hijo[4]; u32 usado, part; V3 centro, up; float radio, cel, err, hmin, hmax, elc, tau, alfa;
+    unsigned foco;
     VC *v; VT *w; float p[TV][3]; s8 n[TV][4]; u8 a[TV][3];
 } Trozo;
 static Trozo *tz; static u16 *tidx; static int tidxn, tgrano; static u32 tc = 10; void terreno_tic(void) { tc++; }
@@ -102,7 +103,7 @@ static int borde(int i) { int l = i / (TN - 1), k = i % (TN - 1); return l == 0 
 static void trozo_crea(Trozo *t, int c, int cara, int d, int x, int y, int padre)
 {
     static V3 P[TN + 2][TN + 2]; static float H[TN + 2][TN + 2], Z[TN + 2][TN + 2]; double s = 2.0 / (1 << d), u0 = -1 + x * s, v0 = -1 + y * s, R = cuerpos[c].radio;
-    t->cuerpo = c; t->cara = cara; t->d = d; t->x = x; t->y = y; t->padre = padre; t->luz = 0; t->part = 0; for (int i = 0; i < 4; i++) t->hijo[i] = -1;
+    t->cuerpo = c; t->cara = cara; t->d = d; t->x = x; t->y = y; t->padre = padre; t->luz = 0; t->foco=0; t->part = 0; for (int i = 0; i < 4; i++) t->hijo[i] = -1;
     t->hmin = 1e9f; t->hmax = -1e9f; t->cel = R * M_PI / 2 / (1 << d) / (TN - 1); t->up = cubo(cara, u0 + s / 2, v0 + s / 2);
     for (int j = 0; j < TN + 2; j++) for (int i = 0; i < TN + 2; i++) {
         V3 n = cubo(cara, u0 + s * (i - 1) / (TN - 1), v0 + s * (j - 1) / (TN - 1)); double h = altura(c, n), z = c == BRISA && h < 0 ? 0 : h; H[j][i] = h; Z[j][i] = z; P[j][i] = mul(n, R + z);
@@ -143,6 +144,7 @@ void terreno_iniciar(void)
 enum { NTAU = 64 };
 typedef struct {
     int c, atm; V3 cam, n, sol, vd, va, vt; const Cam *k; M4 rot; double alt, hor0, rocl; float lx, ly, nx, ny, esc, alfa; int prisa;
+    V3 faro; unsigned foco; float brillo;
     float tau[NTAU + 2], s0, G[256], E[258][4];
 } Ter;
 static struct { short t; u8 i; float e; } ped[NPED]; static int nped;
@@ -191,14 +193,34 @@ static int crea(int cupo)
     terreno_creados += h; return h;
 }
 static float tau_en(const Ter *T, float s) { float u = s / (s + T->s0) * NTAU; int i = (int)u; u -= i; return T->tau[i] + (T->tau[i + 1] - T->tau[i]) * u; }
+/* La luz de trabajo se suma a la malla del terreno, de modo que sigue
+   las laderas y no requiere otra pasada de dibujo. */
+static unsigned foco_local(const Trozo *t,const Ter *T)
+{
+    if (!T->foco) return 0;
+    V3 d=sub(T->faro,t->centro);
+    double r=t->radio+115;
+    return dot(d,d)<r*r?T->foco:0;
+}
 static void trozo_luz(Trozo *t, const Ter *T)
 {
+    t->foco=foco_local(t,T);
+    V3 foco=sub(T->faro,t->centro);
     u32 alfa = (u32)(T->alfa * 255) << 24;
     V3 O = sub(t->centro, T->cam); float ox = O.x, oy = O.y, oz = O.z, sx = T->sol.x, sy = T->sol.y, sz = T->sol.z, ir = 1 / (float)cuerpos[T->c].radio, el0 = dot(t->up, T->sol); const Sol1 *ts = tsol[T->atm]; const float g = 1 / 127.f; VC *v = t->v;
     for (int i = 0; i < TV; i++) {
         float x = t->p[i][0], y = t->p[i][1], z = t->p[i][2], el = el0 + (x * sx + y * sy + z * sz) * ir; const Sol1 *s = &ts[(int)((el > 1 ? 1 : el < -1 ? -1 : el) * (NSOL / 2) + NSOL / 2)]; VC w = {x, y, z, 0};
         const s8 *n = t->n[i]; const u8 *a = t->a[i]; float d = (n[0] * sx + n[1] * sy + n[2] * sz) * g; if (d < 0) d = 0;
         float r0 = a[0] * (s->a[0] + s->s[0] * d), r1 = a[1] * (s->a[1] + s->s[1] * d), r2 = a[2] * (s->a[2] + s->s[2] * d);
+        if (t->foco) {
+            float dx=foco.x-x,dy=foco.y-y,dz=foco.z-z;
+            float d2=dx*dx+dy*dy+dz*dz;
+            if (d2<115*115) {
+                float incidencia=fmaxf(0,(dx*n[0]+dy*n[1]+dz*n[2])*g/sqrtf(1+d2));
+                float luz=T->brillo*(.26f+.74f*incidencia)*(1-d2/(115*115))/(1+.008f*d2);
+                r0+=a[0]*luz*.82f; r1+=a[1]*luz*.94f; r2+=a[2]*luz;
+            }
+        }
         if (T->atm) {
             x += ox; y += oy; z += oz; float l = sqrtf(x * x + y * y + z * z) + 1, q = tau_en(T, l) * T->G[(u8)n[3]]; const float *E = T->E[(int)(q / (q + 1.5f) * 256)];
             float f = .5f + .5f * (x * sx + y * sy + z * sz) / l, c = s->cal * (.14f + .86f * f * f * f) * (.25f + .75f * E[0]), k = (.30f + .62f * s->dia) * c * E[0] * 255, m = s->dia * (1 - c * .92f) * 255;
@@ -210,7 +232,7 @@ static void trozo_luz(Trozo *t, const Ter *T)
 }
 /* Menos detalle si no cabe; con un suelo, porque cuando faltan trozos por crear la lista no encoge y no hay que hundirlo. */
 static void ajusta(Ter *T, float *esc) { for (int i = 0; i < 12 && nlista > presupuesto() && *esc > .15f; i++) { T->esc = *esc *= .9f; recorre(T); } }
-void terreno_dib(const Cam *k, int c, V3 pos, double t, V3 sol, int precarga, float opaco)
+void terreno_dib(const Cam *k, int c, V3 pos, double t, V3 sol, int precarga, float opaco, const V3 *faro)
 {
     static Ter T; static int antes = -1; static V3 cam0; static float esc = 1; static int urg; if (!hay_terreno(c)) return;
     /* Invalidar el árbol al cambiar la partida, también tras rebobinar.
@@ -228,6 +250,18 @@ void terreno_dib(const Cam *k, int c, V3 pos, double t, V3 sol, int precarga, fl
     }
     const Cuerpo *b = &cuerpos[c]; double g = cuerpo_giro(c, t), R = b->radio, D = len(pos);
     T.c = c; T.atm = b->atm > 0; T.cam = rotz(pos, -g); T.n = mul(T.cam, 1 / D); T.sol = rotz(sol, -g); T.vd = rotz(k->d, -g); T.va = rotz(k->ar, -g); T.vt = rotz(k->at, -g); T.k = k; T.alt = D - R; T.esc = esc; T.alfa = opaco;
+    static unsigned revision;
+    static V3 anterior_faro;
+    static float intensidad;
+    T.foco=0;
+    if (faro) {
+        V3 p=rotz(*faro,-g);
+        float brillo=1.1f*(1-suave(-.06f,.15f,dot(norm(p),T.sol)));
+        if (!revision || len(sub(p,anterior_faro))>.18 || fabsf(intensidad-brillo)>.025f) {
+            anterior_faro=p; intensidad=brillo; revision++;
+        }
+        T.foco=revision; T.faro=anterior_faro; T.brillo=intensidad;
+    }
     M4 r = {{cos(g), sin(g), 0, 0, -sin(g), cos(g), 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}}; T.rot = r;
     /* el horizonte lo tapa, como mínimo, la esfera del punto más bajo */
     float lo = 0; for (int f = 0; f < 6; f++) lo = fminf(lo, tz[raiz_de[c] + f].hmin);
@@ -263,7 +297,7 @@ void terreno_dib(const Cam *k, int c, V3 pos, double t, V3 sol, int precarga, fl
     }
     /* luz: primero lo nuevo o muy cambiado; del resto, unos pocos por cuadro */
     float di[NTROZOS]; int cupo = precarga ? 60 : 6;
-    for (int i = 0; i < nlista; i++) { Trozo *q = &tz[lista[i]]; float a = T.atm ? tau_en(&T, len(sub(q->centro, T.cam))) : 0; di[i] = !q->luz ? 9 : fabsf(a - q->tau) / (1 + a) + fabsf((float)dot(q->up, T.sol) - q->elc) * 3 + fabsf(opaco - q->alfa) * 2; if (di[i] > .22f) { trozo_luz(q, &T); cupo--; di[i] = 0; } }
+    for (int i = 0; i < nlista; i++) { Trozo *q = &tz[lista[i]]; float a = T.atm ? tau_en(&T, len(sub(q->centro, T.cam))) : 0; di[i] = !q->luz || q->foco!=foco_local(q,&T) ? 9 : fabsf(a - q->tau) / (1 + a) + fabsf((float)dot(q->up, T.sol) - q->elc) * 3 + fabsf(opaco - q->alfa) * 2; if (di[i] > .22f) { trozo_luz(q, &T); cupo--; di[i] = 0; } }
     while (cupo-- > 0) { int m = -1; for (int i = 0; i < nlista; i++) if (di[i] > .004f && (m < 0 || di[i] > di[m])) m = i; if (m < 0) break; trozo_luz(&tz[lista[m]], &T); di[m] = 0; }
     plat_estado(1, 1, 0); int ni = tidxn;
     if (opaco < 1) { /* fundido: de cerca a lejos y sin faldones, para que cada punto se mezcle una sola vez */
