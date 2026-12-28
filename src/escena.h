@@ -25,6 +25,8 @@ void nave_mini(const Nave *v, float x, float y, float w, float h, float giro);
 typedef struct { int foco; float giro, alza; double dist; } VistaMapa; /* foco: cuerpo, o -1 la nave */
 void escena_mapa(const Barco *b, double t, VistaMapa *m, const Tramo *tr, int nt, const Tramo *tn, int nn);
 int escena_localiza(V3 r,float *x,float *y);
+int mapa_superficie(int cuerpo,float x,float y,V3 *u);
+int mapa_visible(int cuerpo,V3 u,float *x,float *y);
 int mapa_punto(int cuerpo, V3 r, float *x, float *y);
 double mapa_instante(const Barco *b, double t, float x, float y, float margen);
 void esfera_actitud(const Barco *b, double t, float x, float y, float r);

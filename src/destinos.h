@@ -3,6 +3,7 @@
 
 int destinos_hay(void);
 void destinos_abrir(void);
+void destinos_suelo(int c);
 int destinos_aterrizar(void);
 int destinos_astro(void);
 double destinos_altura(void);

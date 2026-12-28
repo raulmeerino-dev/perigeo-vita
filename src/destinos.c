@@ -41,6 +41,12 @@ void destinos_abrir(void)
     seleccion=actual?(int)(actual-pa.flota):NFLOTA;
 }
 
+void destinos_suelo(int c)
+{
+    destinos_abrir();
+    tab=1; indice=astro_fila(0)==c?0:1; cota=4;
+}
+
 static void distancia(char *s,int n,double m)
 {
     if (m<1000) snprintf(s,n,"%.0f m",m);
@@ -96,7 +102,7 @@ static int orbitas(int hayLista,int cambio)
     }
     if (minimo>0) texto(T_PEQ,X0+24,343,CREMA_,IZQ,"Reserva mínima %.0f m/s",minimo);
     texto(T_PEQ,X1-24,343,reserva<minimo?ORO_:TURQ_,DER,"Disponibles %.0f m/s",reserva);
-    texto(T_PEQ,X0+24,372,fallo?ORO_:GRIS_,IZQ,"%s",fallo?fallo:suelo_elegido?"Captura a 40 km, búsqueda de terreno y descenso con patas.":"El piloto frenará en órbita y te devolverá el control.");
+    texto(T_PEQ,X0+24,372,fallo?ORO_:GRIS_,IZQ,"%s",fallo?fallo:suelo_elegido?(len(zona_lunar(&pa,destino))>.5?"Zona del mapa activa. Se calcula el descenso tras la captura.":"Captura a 40 km, búsqueda de terreno y descenso con patas."):"El piloto frenará en órbita y te devolverá el control.");
     opcion(X0+12,403,185,"{O} Volver",0,1);
     opcion(X1-338,403,326,suelo_elegido?"{X} Viajar y aterrizar":"{X} Viajar y orbitar",!fallo,!fallo);
     if (toque_breve(X0+12,399,185,48)) return -1;

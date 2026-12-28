@@ -733,6 +733,23 @@ void esfera_actitud(const Barco *b, double t, float x, float y, float r)
 /* --- mapa --- */
 static V3 foco_pos(const Barco *b, int f, double t) { return f < 0 ? add(cuerpo_abs(b->cuerpo, t), b->r) : cuerpo_abs(f, t); }
 static V3 mp_cam, mp_c[NCUERPOS]; static Cam mc;
+/* El mapa dibuja esferas de radio medio. El rayo sale de la cámara
+   del último cuadro y corta exclusivamente el hemisferio visible. */
+int mapa_superficie(int cuerpo,float x,float y,V3 *u)
+{
+    if (!(mc.f>0)) return 0;
+    V3 d=norm(mad(mad(mul(mc.at,-1),mc.d,(x-ANCHO*.5)/mc.f),mc.ar,(ALTO*.5-y)/mc.f));
+    V3 p=mp_c[cuerpo];
+    double r=cuerpos[cuerpo].radio,s=dot(p,d),h=r*r-dot(cross(p,d),cross(p,d));
+    if (h<0 || s<=sqrt(h)) return 0;
+    *u=norm(sub(mul(d,s-sqrt(h)),p));
+    return 1;
+}
+int mapa_visible(int cuerpo,V3 u,float *x,float *y)
+{
+    double radio=cuerpos[cuerpo].radio;
+    return dot(u,mp_c[cuerpo]) < -radio && mapa_punto(cuerpo,mul(u,radio),x,y);
+}
 int mapa_punto(int cuerpo, V3 r, float *x, float *y)
 {
     V3 p = add(mp_c[cuerpo],r);

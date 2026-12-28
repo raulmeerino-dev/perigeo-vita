@@ -3,6 +3,7 @@
 #include "destinos.h"
 #include "cita.h"
 #include "ruta.h"
+#include "zona.h"
 #include "avion.h"
 #include "escolta.h"
 #include "operaciones.h"
@@ -14,7 +15,7 @@ Barco act; int en_vuelo;
 /* --- estado de la pantalla; nada de esto se guarda --- */
 static const int niveles[] = {1, 2, 3, 4, 10, 50, 100, 1000, 10000, 100000};
 enum { FISICOS = 3, NNIV = LEN(niveles), NTR = 4 };
-enum { M_NO, M_ACCIONES, M_PAUSA, M_PERDIDA, M_TIEMPO, M_ATRAS, M_GUIA, M_GRUPOS, M_DESTINOS };
+enum { M_NO, M_ACCIONES, M_PAUSA, M_PERDIDA, M_TIEMPO, M_ATRAS, M_GUIA, M_GRUPOS, M_DESTINOS, M_ZONA };
 static Partida antes; static int antes_ok; static Plano plano_antes;      /* para volver a la rampa sin ganar ni perder */
 static int nivel, menu, msel, mapa, edita, esel, listado, lsel, primero, suelta_x, pide;
 static double meta; static const char *meta_que;                          /* "ir hasta": instante al que se acelera */
@@ -253,11 +254,12 @@ static const char *no_se_deja(void)
     return NULL;
 }
 /* Copia de seguridad en vuelo: en el disco la nave está en la flota, una sola vez. */
-static void guarda_vuelo(void)
+static int guarda_vuelo(void)
 {
-    if (no_se_deja()) return;
-    Barco c = act; c.gas = c.empuje = 0; c.nodo_inic = 0; int i = barco_guardar_flota(&c); if (i < 0) return;
-    partida_guardar(); memset(&pa.flota[i], 0, sizeof(Barco));
+    if (no_se_deja()) return 0;
+    Barco c = act; c.gas = c.empuje = 0; c.nodo_inic = 0; int i = barco_guardar_flota(&c); if (i < 0) return 0;
+    int ok=partida_guardar(); memset(&pa.flota[i], 0, sizeof(Barco));
+    return ok;
 }
 static void deja(void)
 {
@@ -297,7 +299,7 @@ static void acaba_nodo(void) { act.gas = 0; aviso(TURQ_, "Maniobra completada");
 static void fisica(double T, V3 e)
 {
     double alt = alt_mar(), agl = alt < 9000 ? barco_altura(&act, pa.t) : 1e9, hm = act.estado == S_VUELO && agl < nave_alto(&act.v) + 60 ? 1 / 240. : 1 / 60.; int n = (int)ceil(T / hm - 1e-6); if (n < 1) n = 1; if (n > 40) { n = 40; T = fmin(T, n * hm); }
-    int precision=ruta.encuentro==RUTA_ORBITA;
+    int precision=ruta.encuentro==RUTA_ORBITA || len(ruta.marca)>.5;
     double h = T / n; int tira = len(e) > .001;
     if (act.nodo && !nodo_ej && act.empuje > 0 && pa.t > nodo_ini() - 20) { nodo_ej = 1; nodo_min = 1e9; }
     for (int i = 0; i < n && act.estado != S_PERDIDA; i++) {
@@ -983,7 +985,12 @@ static void instrumentos(const Orbita *o, float dt)
         int agua=es_agua(act.cuerpo,norm(act.rf));
         u32 c=act.patas && n<3 && !agua?ORO_:TURQ_;
         vidrio(351,8,258,54); rect(351,8,3,54,c);
-        texto(T_NOR,480,10,CREMA_,CEN,"%s",cuerpos[act.cuerpo].nombre);
+        V3 marca=zona_lunar(&pa,act.cuerpo);
+        if (len(marca)>.5) {
+            double dist=2*cuerpos[act.cuerpo].radio*asin(fmin(1,.5*len(sub(marca,norm(act.rf)))));
+            char s[32]; metros(s,sizeof s,dist);
+            texto(T_NOR,480,10,CREMA_,CEN,"%s  ·  Zona %s",cuerpos[act.cuerpo].nombre,s);
+        } else texto(T_NOR,480,10,CREMA_,CEN,"%s",cuerpos[act.cuerpo].nombre);
         if (act.patas && !agua)
             texto(T_PEQ,480,36,c,CEN,"TREN   ·   %d / %d apoyos",n,nave_marca(&act.v,F_PATA));
         else texto(T_PEQ,480,36,c,CEN,"%s",agua?"AMERIZAJE":"EN SUPERFICIE");
@@ -1327,7 +1334,7 @@ static void tramo_nix(void)
             const char *error=revisar_descenso();
             if (error) { manual(error); return; }
             recordar("Antes de bajar");
-            ruta=(RutaNix){.fase=R_CAPTURA,.luna=act.cuerpo,.aterrizar=1};
+            ruta=(RutaNix){.fase=R_CAPTURA,.luna=act.cuerpo,.aterrizar=1,.marca=zona_lunar(&pa,act.cuerpo)};
             tramo_nix();
             return;
         }
@@ -1442,6 +1449,7 @@ static void iniciar_cita(int remoto)
     if (motor==2) barco_etapa(&act,pa.t);
     if (lleva(F_SOLAR)) act.solares=1;
     if (orbitar) {
+        if (destinos_aterrizar()) mapa=0;
         traslado(destinos_astro(),RUTA_ORBITA,v3(0,0,1),destinos_altura());
         return;
     }
@@ -1501,7 +1509,7 @@ static void menu_guia(void)
     char margen[72];
     snprintf(margen,sizeof margen,"~%.0f / %.0f m/s",coste,net?et[0].dv:0);
     int acercarse=destinos_hay() && !guia;
-    const char *n[]={"Ejecutar maniobra","Entrar en órbita","Frenar 50 m/s",bajar?"Bajar a superficie":"Aterrizar","Control manual",ascender?"Despegar a órbita":vuelta?"Volver a Talos":"Llévame a Nix","Viajes y encuentros"};
+    const char *n[]={"Ejecutar maniobra","Entrar en órbita","Frenar 50 m/s",bajar?(len(zona_lunar(&pa,act.cuerpo))>.5?"Bajar a la marca":"Bajar a superficie"):"Aterrizar","Control manual",ascender?"Despegar a órbita":vuelta?"Volver a Talos":"Llévame a Nix","Viajes y encuentros"};
     int ok[]={listo && act.nodo && len(act.nodo_dv)>.2 && nodo_ini()>pa.t-1,
         listo && seguro && !act.nodo,listo && !act.nodo,listo && (bajar?!razon:cerca) && !act.nodo,1,!bloqueo,acercarse && !guia && !nexo_automatico()};
     char astro[72];
@@ -1553,7 +1561,7 @@ static void menu_guia(void)
         freno=fmin(50,fmax(0,len(referencia_orbital(&act)?act.vel:barco_vsup(&act))-2));
     } else if (bajar) {
         if (lleva(F_SOLAR)) act.solares=1;
-        ruta=(RutaNix){.fase=R_CAPTURA,.luna=act.cuerpo,.aterrizar=1};
+        ruta=(RutaNix){.fase=R_CAPTURA,.luna=act.cuerpo,.aterrizar=1,.marca=zona_lunar(&pa,act.cuerpo)};
         tramo_nix();
     } else {
         orden="Aterrizaje"; guia=G_SUELO;
@@ -1705,11 +1713,12 @@ static void guiar(float dt)
     double vertical=clampd(g+(-limite-vv)*1.5,0,a);
     V3 lateral=mad(v,z,-vv);
     /* Evitar tumbar la nave por una deriva leve durante la caída libre. */
-    if (ruta.fase==R_FINAL && h<1100) {
+    if (ruta.fase==R_FINAL && (h<1100 || len(ruta.marca)>.5)) {
         if (len(ruta.sitio)<.5) ruta_sitio(&ruta,&act,pa.t);
         V3 destino=a_inercial(act.cuerpo,ruta.sitio,pa.t);
         V3 error=mul(mad(destino,z,-dot(destino,z)),cuerpos[act.cuerpo].radio);
         double limite_lado=fmin(3.2,fmax(0,(h-12)*.032));
+        if (len(ruta.marca)>.5) limite_lado=fmin(24,fmax(0,(h-9)*.026));
         lateral=mad(lateral,error,-fmin(.24,limite_lado/fmax(.001,len(error))));
     }
     double lado=fmin(len(lateral)*.55,a*.78);
@@ -1842,8 +1851,18 @@ static int destinos(double *t, const char **s)
     if (isfinite(o->per)) { t[n] = pa.t + t_ap(o) - 1; s[n++] = "Punto más alto (Ap)"; } if (o->tpe > 1 && o->pe > cuerpos[act.cuerpo].radio) { t[n] = pa.t + o->tpe - 1; s[n++] = "Punto más bajo (Pe)"; }
     if (tr[0].fin == FIN_ENCUENTRO || tr[0].fin == FIN_ESCAPE) { t[n] = tr[0].t1 + 2; s[n++] = "Cambio de esfera"; } return n;
 }
+static int permite_zona(void)
+{
+    return sistema_talos(act.cuerpo) && !edita && !listado && !guia &&
+           !act.enlace && !nexo_automatico() && !op_en_curso() && !nodo_ej;
+}
 static void controles_mapa(float dt)
 {
+    if (permite_zona() && ((en.nue&B_SELECT) || toque_breve(250,8,194,44))) {
+        int c=luna_marcable(vmapa.foco)?vmapa.foco:act.cuerpo==NACAR?NACAR:GUIJA;
+        zona_abrir(c); nivel=0; meta=0; menu=M_ZONA; gesto.tap=0; en.nue=0;
+        return;
+    }
     vmapa.dist = clampd(vmapa.dist * exp(en.ly * dt * 2.4 - (en.toque > 1 ? en.pellizco * .006 : 0)), cuerpos[vmapa.foco < 0 ? act.cuerpo : vmapa.foco].radio * (vmapa.foco < 0 ? .02 : 1.4), 3e11);
     if (en.nue & B_TRI || (en.nue & B_CIRC && !edita && !listado)) { if (edita && len(act.nodo_dv)<.01) nodo_quita(); mapa = edita = listado = 0; sonido(SO_VOLVER); return; }
     if (listado) { double t[5]; const char *s[5]; int n = destinos(t, s); for (int i=0;i<n;i++) if (toque_breve(298,210+i*35,364,34)) { lsel=i; en.nue|=B_CRUZ; }
@@ -1908,6 +1927,11 @@ static void mapa_dib(const Orbita *o)
     if (act.nodo && act.nodo_inic && act.estado == S_VUELO) { /* marca del nodo, con la cámara de escena_mapa */
         V3 mira = norm(v3(-cos(vmapa.giro) * cos(vmapa.alza), -sin(vmapa.giro) * cos(vmapa.alza), -sin(vmapa.alza))), base = cuerpo_abs(act.cuerpo, pa.t), f = vmapa.foco < 0 ? add(base, act.r) : cuerpo_abs(vmapa.foco, pa.t), p = mad(f, mira, -vmapa.dist); Cam c = camara(p, mira, v3(0, 0, 1), .8f, .05f, 5000); float x, y;
         if (proyecta(&c, sub(add(base, nodo_r), p), &x, &y) && x > -20 && x < ANCHO + 20 && y > -20 && y < ALTO + 20) { disco(x, y, 9, 0xff20140eu); arco(x, y, 6, 9, 0, 6.2832f, CORAL_); disco(x, y, 3, CREMA_); }
+    }
+    if (luna_marcable(vmapa.foco)) zona_dibujar(vmapa.foco);
+    if (permite_zona()) {
+        vidrio(250,8,194,41);
+        texto(T_NOR,347,14,TURQ_,CEN,"{E} Aterrizaje");
     }
     tiempo_dib(8, 8); vidrio(8, 44, 232, 32); texto(T_NOR, 18, 47, CREMA_, IZQ, "%s", vmapa.foco < 0 ? act.nombre : cuerpos[vmapa.foco].nombre); texto(T_PEQ, 230, 50, GRIS_, DER, "{L} {R}");
     if (edita && act.nodo) {
@@ -2082,6 +2106,34 @@ void vuelo_cuadro(float dt)
         Vista fuera=eva_camara();
         escena_vuelo(&act,pa.t,&fuera,0); d2_fin();
         if (menu==M_NO) { eva_hud(); avisos_dib(105); }
+    } else if (menu==M_ZONA) {
+        int c=zona_editar(dt);
+        if (c) {
+            menu=M_NO; suelta_x=1;
+            if (c>0) {
+                int ir=c>=NCUERPOS;
+                if (ir) c-=NCUERPOS;
+                mapa_enfoca(c);
+                V3 u=zona_lunar(&pa,c);
+                if (len(u)>.5) {
+                    V3 p=a_inercial(c,u,pa.t);
+                    vmapa.giro=atan2(p.y,p.x); vmapa.alza=asin(clampd(p.z,-1,1));
+                    vmapa.dist=cuerpos[c].radio*3.4;
+                }
+                if (guarda_vuelo())
+                    aviso(TURQ_,"%s   ·   %s",cuerpos[c].nombre,len(u)>.5?"Zona fijada":"Zona automática");
+                else aviso(ORO_,"Zona activa. Pendiente de guardar el vuelo");
+                if (ir) {
+                    en.nue=en.rep=0; gesto.tap=0;
+                    if (c!=act.cuerpo) {
+                        destinos_suelo(c); menu=M_DESTINOS;
+                    } else if (isfinite(o.per) && o.pe>cuerpos[c].radio+12000 && o.ap<cuerpos[c].soi) {
+                        menu=M_GUIA; msel=3;
+                    } else no("Necesitas una órbita con Pe sobre 12 km");
+                }
+            }
+        }
+        avisos_dib(120);
     } else if (mapa) {
         mapa_dib(&o);
         if (!listado && act.nodo && !ruta.encuentro) encuentro_dib(nn?tn:tr,nn?nn:nt,edita);
@@ -2129,9 +2181,12 @@ void vuelo_cuadro(float dt)
             texto(T_PEQ,20,115,TURQ_,IZQ,"AUTO   /   %s",regreso && !ruta.solo_ascenso?"TALOS":ruta_luna(&ruta)==NACAR?"SIRA":"NIX");
             if (ruta.aterrizar || ruta.solo_ascenso) texto(T_PEQ,228,115,GRIS_,DER,ruta.aterrizar?"Suelo":"Órbita");
             else if (ruta.encuentro) texto(T_PEQ,228,115,GRIS_,DER,ruta.encuentro==RUTA_ORBITA?"Órbita":"Encuentro");
-            else texto(T_PEQ,228,115,GRIS_,DER,"%d / %d",regreso?ruta.fase-R_SUBIR+1:ruta.fase,regreso?8:9);
+            else texto(T_PEQ,228,115,GRIS_,DER,"%d / %d",regreso?ruta.fase-R_SUBIR+1:ruta.fase-(ruta.fase>R_AFINA),regreso?8:9);
             texto(T_NOR,20,138,CREMA_,IZQ,"%s",orden);
-            if (len(ruta.sitio)>.5 && !regreso) texto(T_PEQ,20,169,ORO_,IZQ,"Suelo %.1f°",ruta.pendiente);
+            if (len(ruta.marca)>.5 && ruta.fase==R_FINAL) {
+                double d=len(sub(a_fijo(act.cuerpo,norm(act.r),pa.t),ruta.marca))*cuerpos[act.cuerpo].radio;
+                texto(T_PEQ,20,169,ORO_,IZQ,"Zona %.0f m",d);
+            } else if (len(ruta.sitio)>.5 && !regreso) texto(T_PEQ,20,169,ORO_,IZQ,"Suelo %.1f°",ruta.pendiente);
             else if (net && ruta.fase<R_REENTRA) texto(T_PEQ,20,169,ORO_,IZQ,"%.0f m/s",et[0].dv);
             texto(T_PEQ,229,169,GRIS_,DER,"{O} Cancelar");
         } else {
