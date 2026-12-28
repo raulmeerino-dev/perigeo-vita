@@ -2,6 +2,7 @@
 #include "nexo.h"
 #include "operaciones.h"
 #include "exterior.h"
+#include "escolta.h"
 #include "escena.h"
 #include "terreno.h"
 static int tp[NCUERPOS], tnubes, tactitud; static VT *esf[2]; static u16 *esfi[2]; static int esfn[2], esfv[2]; static const int EU[2] = {28, 72}, EV[2] = {14, 36};
@@ -516,14 +517,18 @@ void escena_vuelo(const Barco *b, double t, Vista *vi, int precarga)
     V3 vertical=up;
     int enlace=op_camara(b,&foco,&mira,&vertical,&distancia);
     /* Reservar sitio para las zapatas sobre la brújula. */
-    if (!enlace && !servicio && b==&act && b->patas && !eva_activa())
-        foco=mad(foco,up,-.14*distancia);
+    if (!enlace && !servicio && b==&act && !eva_activa()) {
+        if (escolta_ver(0) || escolta_ver(1))
+            foco=mad(foco,up,-.17*distancia);
+        else if (b->patas) foco=mad(foco,up,-.14*distancia);
+    }
     if (enlace) {
         up=norm(foco); sol=dir_sol(c,foco,t);
         if (fabs(dot(mira,vertical))>.9999) vertical=v3(0,0,1);
     }
     V3 pos = mad(foco, mira, -distancia); const Cuerpo *k = &cuerpos[c]; double alt = len(pos) - k->radio; if (alt < 9000 && hay_terreno(c)) { double s = suelo(c, a_fijo(c, norm(pos), t)) + 1.8; if (alt < s) { pos = mul(norm(pos), k->radio + s); alt = s; mira = norm(sub(foco, pos)); } }
-    float ce = clampf(distancia * .06f, .3f, 40); Cam lej = camara(pos, mira, vertical, .95f, .05f, 5000), cer = camara(pos, mira, vertical, .95f, ce, 290000);
+    float fov=enlace?2*atanf(tanf(.475f)/op_zoom()):.95f;
+    float ce = clampf(distancia * .06f, .3f, 40); Cam lej = camara(pos, mira, vertical, fov, .05f, 5000), cer = camara(pos, mira, vertical, fov, ce, 290000);
     /* entre 36 y 52 km el terreno se funde sobre la esfera con textura */
     float f = hay_terreno(c) ? 1 - suave(36000, 52000, alt) : 0; fondo(&lej, c, pos, t, sol, f < 1); Luz l = luz_de(c, enlace?foco:b->r, sol);
     if (alt < 80000) terreno_dib(&cer, c, pos, t, sol, precarga, f);
@@ -540,6 +545,14 @@ void escena_vuelo(const Barco *b, double t, Vista *vi, int precarga)
     }
     if (b->estado != S_PERDIDA && !(enlace && b==&act)) { sombra(&cer, b, pos, t, sol); nave_dib(&b->v, sub(b->r, pos), b->q, &cer, l, b->empuje > 0 ? b->gas : 0, b->patas, b->solares, b->semi, clampf(densidad(c, len(b->r) - k->radio) / 1.225f, 0, 1), 0);
         V3 vs = barco_vsup(b); double ve = len(vs), rho = densidad(c, len(b->r) - k->radio); if (ve > 900 && rho > 1e-5) { float q = clampf(sqrt(rho) * pow(ve / 1000, 3) * .32, 0, 1); if (q > .03f) plasma(&cer,b,pos,mul(vs,1/ve),sqrtf(q)); } }
+    if (b==&act && !enlace && en_vuelo) for (int i=0;i<2;i++) {
+        const Barco *o=escolta_ver(i);
+        if (!o || o->cuerpo!=c) continue;
+        V3 d=sub(o->r,pos);
+        if (!cam_ve(&cer,d.x,d.y,d.z,nave_alto(&o->v)+nave_ancho(&o->v),1)) continue;
+        if (len(d)<100) sombra(&cer,o,pos,t,sol);
+        nave_dib(&o->v,d,o->q,&cer,l,o->empuje>0?o->gas:0,o->patas,o->solares,0,1,0);
+    }
     for (int i = 0; i < NFLOTA; i++) if (pa.flota[i].usada && pa.flota[i].cuerpo == c) { Barco *o = &pa.flota[i]; if (o->estado == S_POSADA) barco_posado(o, t); V3 d = sub(o->r, pos); if (len(d) < 12000) nave_dib(&o->v, d, o->q, &cer, l, -1, o->patas, o->solares, 0, 0, 0); }
     for (int i = 0; i < LEN(restos); i++) if (restos[i].usado) { Resto *r = &restos[i]; nave_dib(&r->n, sub(r->p, pos), r->q, &cer, l, -1, 0, 0, 0, 1, 0); }
     if (servicio) {
@@ -619,6 +632,11 @@ void puesto_mini(float x,float y,float tam,float giro)
     preparar();
     int m=modelo("puesto_nimbo");
     if (m>=0) mini(NULL,&modelos[m],0,x,y,tam,tam,giro);
+}
+void edificio_mini(int taller,float giro)
+{
+    int m=modelo(taller?"hangar":"plataforma");
+    if (m>=0) mini(NULL,modelos+m,0,523,98,292,131,giro);
 }
 void pieza_dib(int p, float x, float y, float t, float g) { preparar(); if (mod[p] >= 0) mini(NULL, &modelos[mod[p]], 0, x, y, t, t, g); }
 void nave_mini(const Nave *v, float x, float y, float w, float h, float g) { preparar(); mini(v, NULL, 0, x, y, w, h, g); }

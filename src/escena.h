@@ -4,6 +4,7 @@
 #include "campana.h"
 #include "dib.h"
 void escena_iniciar(void);
+void edificio_mini(int taller,float giro);
 void escena_estela(const Cam *cam,const M4 *m);
 void escena_impacto(int cuerpo,V3 pos,V3 velocidad,float escala,int cerca);
 void escena_reiniciar(void);                                  /* borra restos y partículas */

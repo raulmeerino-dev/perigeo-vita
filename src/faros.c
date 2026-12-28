@@ -103,7 +103,8 @@ static void obras(int sel,int *confirmar)
     u8 *nivel=taller?&pa.taller:&pa.rampa;
     int coste=*nivel?16500:5600;
     texto(T_PEQ,414,75,TURQ_,IZQ,"INFRAESTRUCTURA    /    NIVEL %d",1+*nivel);
-    pieza_dib(taller?P_GARZA:P_TITAN,581,99,125,reloj*.52f);
+    edificio_mini(taller,reloj*.36f);
+    for (int j=0;j<3;j++) rect(790+j*43,82,39,5,j<=*nivel?TURQ_:PANEL2);
     texto(T_TIT,414,238,CREMA_,IZQ,"%s",taller?"Hangar de montaje":"Rampa de lanzamiento");
     parrafo(T_PEQ,414,286,500,GRIS_,taller?
         "Capacidad de 24, 64 y 128 piezas. Cada pieza extra requiere 120 fondos de montaje externo.":

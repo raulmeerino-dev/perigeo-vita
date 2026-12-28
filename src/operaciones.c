@@ -23,7 +23,14 @@ static const Orden orden[]={
     {"Defensa","Base Ceniza","","",ATAQUE,BRISA,0,180,0,0,0,1.76},
     {"Defensa","Puesto Boreal","","",ATAQUE,GUIJA,0,145,5,0,0,2.95},
     {"Patrulla","Caravana Duna","","",ATAQUE,BRISA,0,135,0,5200,12,-.052},
-    {"Patrulla","Columna Ópalo","","",ATAQUE,GUIJA,0,125,5,18500,40,1.42}
+    {"Patrulla","Columna Ópalo","","",ATAQUE,GUIJA,0,125,5,18500,40,1.42},
+    {"Mar","Atolón Bruma","","",ATAQUE,BRISA,0,125,0,6800,12,.049},
+    {"Escucha","Faro Ocaso","","",FOTO,BRISA,0,120,-1,3700,9,.136},
+    {"Órbita","Dique Alfil","","",ATAQUE,GUIJA,75,240,5,22000,65,2.4},
+    {"Archivo","Cúpula Eco","","",FOTO,NACAR,0,125,5,31000,110,.78},
+    {"Defensa","Fortín Ascua","","",ATAQUE,CENIZA,0,160,5,42000,125,-1.23},
+    {"Defensa","Dársena Ocre","","",ATAQUE,COBALTO,0,150,5,54000,150,2.76},
+    {"Contrabando","Arca Mosto","","",ABORDAJE,VENDAVAL,310,9,5,85000,215,5.1}
 };
 static const struct { const char *nombre,*desc; int coste,anterior,pieza; } proyecto[OP_NTEC]={
     {"Control Azor","Activa el lanzador Azor contra puestos de superficie. Cada grupo equipado aporta una salva.",6,-1,P_AZOR},
@@ -31,7 +38,7 @@ static const struct { const char *nombre,*desc; int coste,anterior,pieza; } proy
     {"Intercepción orbital","Habilita las plataformas autónomas y el ataque a satélites. Monta Mirlo, antena, batería, paneles y Azor en el hangar.",28,1,P_AZOR},
     {"Lanzadera de enlace","Permite abordar cargueros desde una nave tripulada con antena. Iguala la velocidad antes de enviar la lanzadera.",42,2,P_GORRION},
     {"Bodega presurizada","Permite abordar transportes pesados y duplica los fondos extra al recuperar carga.",60,3,P_ALBATROS},
-    {"Red de espacio profundo","Permite operar en Nix. El enlace lunar reduce a la mitad la energía que consume cada operación.",95,4,P_ANT}
+    {"Red de espacio profundo","Permite operar en Nix y más allá. Reduce a la mitad la energía que consume cada operación.",95,4,P_ANT}
 };
 typedef struct {
     V3 r,v;
@@ -40,6 +47,12 @@ typedef struct {
     float mando_x,mando_y;
 } Capsula;
 static Capsula carga;
+static V3 impacto_fijo;
+static Cam camara_visor;
+static const float lentes[]={1,4,16,64,256};
+static int lente;
+static V3 origen_visor;
+static struct { int id,estado,soltada; double t,fin; V3 lugar; } visor;
 static struct {
     int id,botin,remoto;
     double inicio,fin,destello;
@@ -58,15 +71,30 @@ int op_actual(void)
 }
 
 /* Campos libres del registro de progreso de 0.12. El bit 23 es del catálogo. */
-enum { ELEGIDO=7<<20, NBLANCOS=LEN(orden)-OP_TOTAL };
+enum { ELEGIDO=7u<<20, LEGADO=6, FILAS=7, NBLANCOS=LEN(orden)-OP_TOTAL };
+_Static_assert(NBLANCOS<=LEGADO+32,"Faltan bits para los contactos nuevos");
+static int marino(int id) { return id==OP_TOTAL+6 || id==OP_TOTAL+7; }
 static int movil(int id) { return id==OP_TOTAL+4 || id==OP_TOTAL+5; }
-static int destruido(int i) { return pa.fase_ayuda & (1<<(24+i)); }
+/* El primer sector sigue en sus seis bits históricos. El segundo se
+   serializa aparte para no alterar las ayudas ni el catálogo de planos. */
+static int resuelto(int i)
+{
+    if (i<0 || i>=NBLANCOS) return 0;
+    return i<LEGADO?!!(pa.fase_ayuda & (1u<<(24+i))):!!(pa.bajas_extra & (1u<<(i-LEGADO)));
+}
 static int seleccionado(void)
 {
     int i=(pa.fase_ayuda&ELEGIDO)>>20;
-    return i>0 && i<=NBLANCOS && !destruido(i-1)?i:0;
+    if (i>LEGADO) i=0;
+    if (pa.contacto_extra>LEGADO && pa.contacto_extra<=NBLANCOS) i=pa.contacto_extra;
+    return i && !resuelto(i-1)?i:0;
 }
-static void elegir(int i) { pa.fase_ayuda=(pa.fase_ayuda&~ELEGIDO)|(i<<20); }
+static void elegir(int i)
+{
+    if (i<0 || i>NBLANCOS || resuelto(i-1)) return;
+    pa.contacto_extra=i>LEGADO?i:0;
+    pa.fase_ayuda=(pa.fase_ayuda&~ELEGIDO)|(i<=LEGADO?(u32)i<<20:0u);
+}
 static int objetivo(void)
 {
     int i=seleccionado(),a=op_actual();
@@ -86,7 +114,7 @@ int op_plataforma(const Barco *b)
     Orbita o=orbita(c->mu,b->r,b->vel);
     return o.pe>c->radio+c->atm && o.ap<c->soi && o.e<1;
 }
-void op_reinicia(void) { memset(&curso,0,sizeof curso); }
+void op_reinicia(void) { memset(&curso,0,sizeof curso); visor.estado=0; lente=0; }
 int op_en_curso(void) { return curso.fin>0; }
 static int alcance(const Orden *o) { return o->radio*(o->tipo==FOTO && tiene(1)?1250:1000); }
 
@@ -109,7 +137,7 @@ int op_contacto(int id,double t,V3 *r,V3 *v)
             w+=.009*cos(a)*(o->astro==BRISA?.006:.004);
         }
         V3 u=rotz(o->astro==BRISA?base_dir:v3(1,0,0),fase);
-        *r=mul(a_inercial(o->astro,u,t),c->radio+suelo(o->astro,u)+3);
+        *r=mul(a_inercial(o->astro,u,t),c->radio+suelo(o->astro,u)+(marino(id)?12:3));
         *v=mul(v3(-r->y,r->x,0),w);
     }
     return 1;
@@ -143,6 +171,9 @@ static int mover(Capsula *p,double hasta,double paso)
     const Cuerpo *k=cuerpos+c;
     V3 r,v;
     op_contacto(p->id,p->t,&r,&v);
+    /* Un puesto fijo conserva su cota. Evita volver a muestrear su
+       relieve en cada subpaso del visor y de la línea del mapa. */
+    int fijo=!orden[p->id].alt && !movil(p->id);
     while (p->t<hasta) {
         double h=fmin(paso,hasta-p->t);
         V3 d=sub(r,p->r);
@@ -165,7 +196,10 @@ static int mover(Capsula *p,double hasta,double paso)
         }
         p->r=mad(mad(p->r,p->v,h),a,.5*h*h);
         p->v=mad(p->v,a,h); p->t+=h;
-        op_contacto(p->id,p->t,&r,&v);
+        if (fijo) {
+            r=rotz(r,k->giro*h);
+            v=mul(v3(-r.y,r.x,0),k->giro);
+        } else op_contacto(p->id,p->t,&r,&v);
         V3 segmento=sub(sub(r,p->r),d);
         double u=clampd(-dot(d,segmento)/fmax(1e-12,dot(segmento,segmento)),0,1);
         if (len(mad(d,segmento,u))<(orden[p->id].alt?32:75)) return 1;
@@ -176,7 +210,11 @@ static int mover(Capsula *p,double hasta,double paso)
 static const char *impedimento(const Barco *b,const Orden *o,double t,int lanzado)
 {
     if (b->estado!=S_VUELO) return "Despega primero";
-    if (b->cuerpo!=o->astro) return o->astro==GUIJA?"Viaja a Nix":"Vuelve a Talos";
+    if (b->cuerpo!=o->astro) {
+        static char destino[48];
+        snprintf(destino,sizeof destino,"Viaja a %s",cuerpos[o->astro].nombre);
+        return destino;
+    }
     if (!tiene(o->tec)) return proyecto[o->tec].nombre;
     if (!lanzado && b->energia<(tiene(5)?2:4)) return "Sin energía";
     if (o->tipo==FOTO && pieza(b,P_LINCE)<0) return "Falta Lince";
@@ -191,7 +229,8 @@ static const char *impedimento(const Barco *b,const Orden *o,double t,int lanzad
     if (o->tipo==ABORDAJE && (!nave_tripu(&b->v) || !nave_marca(&b->v,F_ANTENA))) return "Faltan piloto o antena";
     double h=altura_local(b->cuerpo,b->r,t);
     if (o->alt && h<cuerpos[b->cuerpo].atm) return "Sal al espacio";
-    if (!o->alt && h<5000) return "Sube a 5 km";
+    if (!o->alt && o->tipo==ATAQUE && h<600) return "Sube a 600 m";
+    if (!o->alt && o->tipo==FOTO && h<5000) return "Sube a 5 km";
     V3 r,v; op_contacto((int)(o-orden),t,&r,&v);
     V3 d=sub(r,b->r);
     if (len(d)>alcance(o)) return "Fuera de alcance";
@@ -201,6 +240,56 @@ static const char *impedimento(const Barco *b,const Orden *o,double t,int lanzad
         if (altura_local(b->cuerpo,mad(b->r,d,j/8.),t)<0) return "Terreno interpuesto";
     if (o->tipo==ABORDAJE && len(sub(v,b->vel))>30) return "Iguala velocidad";
     return NULL;
+}
+/* Ensayo del mismo objeto que acabará en el mundo. Nunca escribe en
+   la nave real, ni activa eventos. El resultado se ancla al suelo, en vez
+   de dibujar el planeta con la rotación que tendrá en el futuro. */
+int op_prever_caida(const Barco *b,double t,V3 *lugar,double *segundos)
+{
+    int id=objetivo();
+    if (id>=LEN(orden) || orden[id].tipo!=ATAQUE || orden[id].alt || b->cuerpo!=orden[id].astro) return 0;
+    Capsula p;
+    if (op_en_curso()) {
+        if (id!=curso.id || !carga.libre) return 0;
+        p=carga;
+    } else {
+        if (impedimento(b,orden+id,t,0)) return 0;
+        static Barco copia;
+        copia=*b;
+        p=(Capsula){.id=id,.libre=1,.encendido=t,.t=t};
+        barco_soltar_azor(&copia,pieza(&copia,P_AZOR),&p.r,&p.v);
+    }
+    int fin=mover(&p,p.encendido+180,.20);
+    if (fin<=0 && altura_local(b->cuerpo,p.r,p.t)>0) return -1;
+    *lugar=a_inercial(b->cuerpo,a_fijo(b->cuerpo,p.r,p.t),t);
+    *segundos=p.t-t;
+    return fin>0?2:1;
+}
+static int prevision(const Barco *b,int id,double t,V3 *q)
+{
+    if (orden[id].tipo!=ATAQUE || orden[id].alt) return 0;
+    if (!visor.estado || visor.id!=id || visor.soltada!=op_en_curso() || t<visor.t || t-visor.t>.24) {
+        double segundos=0;
+        V3 sitio={0};
+        visor.estado=op_prever_caida(b,t,&sitio,&segundos);
+        visor.id=id; visor.t=t; visor.fin=t+segundos;
+        visor.lugar=a_fijo(b->cuerpo,sitio,t);
+        visor.soltada=op_en_curso();
+    }
+    *q=a_inercial(b->cuerpo,visor.lugar,t);
+    return visor.estado;
+}
+static void reticula(float x,float y,int estado)
+{
+    if (x<18 || x>ANCHO-18 || y<18 || y>ALTO-18) return;
+    u32 tono=estado==2?TURQ_:ORO_;
+    arco(x,y,9,13,0,2*M_PI,0x990c0905);
+    arco(x,y,10,12,0,2*M_PI,tono);
+    for (int i=-1;i<=1;i+=2) {
+        linea(x+i*7,y,x+i*17,y,2,tono);
+        linea(x,y+i*7,x,y+i*17,2,tono);
+    }
+    disco(x,y,2,tono);
 }
 static int equipado(const Barco *b)
 {
@@ -242,7 +331,7 @@ int op_empezar(Barco *b,int alternativa)
     curso.id=id; curso.botin=alternativa;
     curso.inicio=pa.t; curso.salida=b->r;
     curso.fin=pa.t+(o->tipo==ABORDAJE?8:o->tipo==ATAQUE?180:2);
-    curso.destello=0; curso.remoto=0;
+    curso.destello=0; curso.remoto=0; lente=0;
     b->energia-=tiene(5)?2:4;
     if (o->tipo==ATAQUE) {
         carga=(Capsula){.id=id,.libre=alternativa,.t=pa.t,.encendido=pa.t};
@@ -254,24 +343,31 @@ int op_empezar(Barco *b,int alternativa)
 }
 static int completar(int id)
 {
+    if (id<0 || id>=LEN(orden) || (id>=OP_TOTAL && resuelto(id-OP_TOTAL))) return 0;
     const Orden *o=orden+id;
     if (o->tipo==ATAQUE && !o->alt) {
-        V3 r,v; op_contacto(id,pa.t,&r,&v); marcar_impacto(o->astro,r,pa.t);
+        V3 r,v; op_contacto(id,pa.t,&r,&v);
+        impacto_fijo=a_fijo(o->astro,r,pa.t);
+        marcar_impacto(o->astro,r,pa.t);
     }
-    if (id>=OP_TOTAL) {
-        pa.fase_ayuda|=1<<(24+id-OP_TOTAL); elegir(0);
-        if (!pa.libre) { pa.fondos+=o->fondos; pa.ciencia+=o->ciencia; }
-        sonido(SO_EXPLOTA);
-        if (!pa.libre && movil(id)) aviso(TURQ_,"%s · +%d fondos   +%d ciencia",o->nombre,o->fondos,o->ciencia);
-        else aviso(TURQ_,"%s neutralizado",o->nombre);
-        return 1;
-    }
-    pa.hechos[OP_INICIO+id]=1;
     int dinero=o->fondos,ciencia=o->ciencia;
     if (o->tipo==ABORDAJE) {
         if (curso.botin) dinero+=tiene(4)?20000:10000;
         else ciencia+=45;
     }
+    if (id>=OP_TOTAL) {
+        int i=id-OP_TOTAL;
+        if (i<LEGADO) pa.fase_ayuda|=1u<<(24+i);
+        else pa.bajas_extra|=1u<<(i-LEGADO);
+        elegir(0);
+        sonido(o->tipo==ATAQUE?SO_EXPLOTA:SO_CONTRATO);
+        if (!pa.libre && dinero) {
+            pa.fondos+=dinero; pa.ciencia+=ciencia;
+            aviso(TURQ_,"%s · +%d fondos   +%d ciencia",o->nombre,dinero,ciencia);
+        } else aviso(TURQ_,"%s · %s",o->nombre,o->tipo==ATAQUE?"Neutralizado":o->tipo==FOTO?"Intel recibida":"Abordaje completo");
+        return 1;
+    }
+    pa.hechos[OP_INICIO+id]=1;
     pa.fondos+=dinero; pa.ciencia+=ciencia; pa.fama+=id+1;
     sonido(o->tipo==ATAQUE?SO_EXPLOTA:SO_CONTRATO);
     aviso(TURQ_,"%s · +%d fondos   +%d ciencia",o->titulo,dinero,ciencia);
@@ -295,6 +391,7 @@ int op_avanza(Barco *b,double t)
             aviso(ORO_,"Salva perdida · Sin impacto"); return 1;
         }
         V3 r,v; op_contacto(id,t,&r,&v);
+        if (!o->alt) v=mul(v3(-r.y,r.x,0),cuerpos[o->astro].giro);
         if (b==&act && b->cuerpo==o->astro)
             escena_impacto(o->astro,mad(r,v,inicio-t),v,o->alt?2.2f:3.5f,curso.remoto || len(sub(r,b->r))<250);
         curso.destello=t+1.6;
@@ -310,13 +407,18 @@ int op_avanza(Barco *b,double t)
 static const Nave *rival(const Orden *o)
 {
     static Nave v; static int previo=-1;
-    if (previo!=o->tipo) {
-        Plano p; Pila pila={0}; previo=o->tipo;
-        pila.n=o->tipo==ABORDAJE?5:3;
+    int estacion=o->astro==GUIJA && o->alt;
+    int tipo=estacion?3:o->tipo;
+    if (previo!=tipo) {
+        Plano p; Pila pila={0}; previo=tipo;
+        pila.n=estacion || o->tipo==ABORDAJE?5:3;
         pila.h[0].p=P_MIRLO; pila.h[1].p=P_S1;
         pila.h[1].lat[1]=P_SOLAR+1; pila.h[1].nlat[1]=2;
         if (pila.n==5) { pila.h[2].p=P_S2; pila.h[3].p=P_LAB; }
-        pila.h[pila.n-1].p=P_COLIBRI;
+        if (estacion) {
+            pila.h[3].lat[1]=P_SOLAR+1; pila.h[3].nlat[1]=4;
+            pila.h[4].p=P_MIRLO;
+        } else pila.h[pila.n-1].p=P_COLIBRI;
         plano_de_pila(&p,&pila); nave_de_plano(&v,&p);
     }
     return &v;
@@ -345,6 +447,22 @@ static Barco misil;
 static double salida_silo,fin_silo;
 static int resultado;
 static int silo=-1, confirmar=-1;
+float op_zoom(void)
+{
+    return (silo>=0?!resultado && pa.t-salida_silo>=10:op_remoto() && op_en_curso())?lentes[lente]:1;
+}
+/* Las teclas de gas solo ajustan la óptica durante el enlace remoto.
+   Cambiar la lente no modifica ni el tiempo ni los mandos del Azor. */
+static void aumentos(void)
+{
+    int menos=(en.nue&B_L) || tocado(728,376,68,58);
+    int mas=(en.nue&B_R) || tocado(884,376,68,58);
+    int anterior=lente;
+    if (tocado(796,376,88,58)) lente=0;
+    else if (mas && !menos && lente+1<LEN(lentes)) lente++;
+    else if (menos && !mas && lente>0) lente--;
+    if (lente!=anterior) sonido(SO_MOVER);
+}
 /* El mando del Azor no modifica la actitud de la nave que lo soltó. */
 int op_remoto(void)
 {
@@ -353,7 +471,7 @@ int op_remoto(void)
 }
 int op_mando(void)
 {
-    if (!op_en_curso() || orden[curso.id].tipo!=ATAQUE || carga.libre) return 0;
+    if (!op_en_curso() || orden[curso.id].tipo!=ATAQUE) return 0;
     if ((en.nue&B_SELECT) || tocado(736,167,216,167) || (curso.remoto && tocado(720,460,240,84))) {
         curso.remoto=!curso.remoto; sonido(SO_MOVER);
         carga.mando_x=carga.mando_y=0;
@@ -361,7 +479,10 @@ int op_mando(void)
     }
     if (!op_remoto()) return 0;
     if (en.nue&B_CIRC) { curso.remoto=0; carga.mando_x=carga.mando_y=0; }
-    else palanca(&carga);
+    else {
+        aumentos();
+        if (!carga.libre) palanca(&carga);
+    }
     return 1;
 }
 int op_camara(const Barco *b,V3 *foco,V3 *mira,V3 *vertical,float *dist)
@@ -375,7 +496,9 @@ int op_camara(const Barco *b,V3 *foco,V3 *mira,V3 *vertical,float *dist)
     int fin=tierra?resultado!=0:!op_en_curso();
     *vertical=norm(r);
     if (fin) {
-        *foco=tierra && resultado<0?misil.r:r;
+        /* Una patrulla destruida deja de desplazarse sobre el suelo. */
+        *foco=orden[id].alt?r:a_inercial(orden[id].astro,impacto_fijo,pa.t);
+        *vertical=norm(*foco);
         V3 arriba=norm(*foco),este=norm(cross(v3(0,0,1),arriba));
         *mira=norm(mad(este,arriba,-.47)); *dist=tierra?56:36;
     } else {
@@ -385,13 +508,60 @@ int op_camara(const Barco *b,V3 *foco,V3 *mira,V3 *vertical,float *dist)
         *vertical=norm(cross(lado,frente));
         /* El stick derecho solo desplaza la cámara. Al soltarlo se
            recupera la vista trasera y la distancia de seguimiento. */
-        double ang=en.rx*1.35;
+        double ang=en.rx*1.35/op_zoom();
         V3 vista=mad(mul(frente,cos(ang)),lado,sin(ang));
+        if (op_zoom()>1) {
+            /* Cámara frontal por delante del modelo. El paneo conserva
+               el recorrido aparente de pantalla en todas las lentes. */
+            *mira=norm(mad(vista,*vertical,-.60*en.ry/op_zoom()));
+            /* Aumenta el plano de recorte cercano para evitar el
+               parpadeo entre caras a distancias orbitales. */
+            *dist=clampd(.45*len(sub(r,carga.r)),4,680);
+            *foco=mad(mad(carga.r,frente,fmin(5,len(sub(r,carga.r))*.15)),*mira,*dist);
+            return 1;
+        }
         *mira=norm(mad(vista,*vertical,-.11));
         *dist=(tierra?12:6.5f)*(1+en.ry*(en.ry<0?.36f:1.6f));
         *foco=mad(*foco,*vertical,.19*(*dist));
     }
     return 1;
+}
+/* La marca sigue la proyección 3D del contacto incluso si aún ocupa
+   menos de un píxel. Las flechas no invierten el rumbo al pasar detrás. */
+static void marca_contacto(V3 r,double distancia,int remoto)
+{
+    V3 rel=sub(r,origen_visor);
+    float x=0,y=0;
+    int frente=proyecta(&camara_visor,rel,&x,&y);
+    float limite=remoto?434:316;
+    if (!frente || x<42 || x>718 || y<89 || y>limite) {
+        double dx=dot(rel,camara_visor.d),dy=-dot(rel,camara_visor.ar);
+        double n=hypot(dx,dy);
+        if (n<.00001) { dx=0; dy=1; }
+        else { dx/=n; dy/=n; }
+        float s=1/fmax(fabs(dx)/(dx<0?386:210),fabs(dy)/(dy<0?164:limite-282));
+        x=480+s*dx; y=272+s*dy;
+        disco(x,y,16,0xdd271b0fu);
+        tri2(x+12*dx,y+12*dy,x-7*dx+8*dy,y-7*dy-8*dx,x-7*dx-8*dy,y-7*dy+8*dx,CORAL_);
+        if (!frente) {
+            float a=x+(x>480?-55:55);
+            rect(a-34,y-12,68,24,PANEL);
+            texto(T_PEQ,a,y-10,CREMA_,CEN,"Detrás");
+        }
+        return;
+    }
+    float lado=clampf(camara_visor.f*4/fmax(1,len(rel)),15,51);
+    for (int i=-1;i<=1;i+=2) for (int j=-1;j<=1;j+=2) {
+        float a=x+i*lado,b=y+j*lado;
+        linea(a,b,a-i*9,b,4,TINTA); linea(a,b,a,b-j*9,4,TINTA);
+        linea(a,b,a-i*9,b,2,CORAL_); linea(a,b,a,b-j*9,2,CORAL_);
+    }
+    if (lado==15) { disco(x,y,3,TINTA); disco(x,y,2,CORAL_); }
+    if (remoto && silo<0) return; /* La distancia ya está en la cabecera. */
+    float a=clampf(x,65,694),b=y-lado-28;
+    if (b<68) b=y+lado+5;
+    rect(a-45,b,90,23,0xd022160eu);
+    texto(T_PEQ,a,b+1,CREMA_,CEN,distancia<1000?"%.0f m":"%.1f km",distancia<1000?distancia:distancia*.001);
 }
 void op_pantalla(void)
 {
@@ -399,22 +569,50 @@ void op_pantalla(void)
     V3 r,v; op_contacto(id,pa.t,&r,&v);
     if (silo<0 && !op_en_curso()) return;
     if (silo<0) {
-        panel(16,16,270,74);
-        texto(T_NOR,30,23,TURQ_,IZQ,"AZOR    /    ENLACE");
-        texto(T_PEQ,30,55,CREMA_,IZQ,"%s   ·   %.1f km",orden[id].nombre,len(sub(r,carga.r))*.001);
+        rect(10,10,278,36,PANEL);
+        rect(10,10,3,36,carga.libre?ORO_:TURQ_);
+        texto(T_PEQ,22,17,TURQ_,IZQ,carga.libre?"CAÍDA":"AZOR");
+        double d=len(sub(r,carga.r));
+        texto(T_PEQ,279,17,CREMA_,DER,d<1000?"%s   ·   %.0f m":"%s   ·   %.1f km",orden[id].nombre,d<1000?d:d*.001);
     }
-    if (fabsf(en.rx)>.1f) {
-        panel(248,470,464,48);
-        texto(T_NOR,480,480,CREMA_,CEN,"Vista lateral    ·    Suelta el stick derecho");
+    marca_contacto(r,len(sub(r,carga.r)),1);
+    panel(728,376,224,58);
+    rect(730,378,66,54,lente?PANEL2:TINTA);
+    rect(884,378,66,54,lente+1<LEN(lentes)?PANEL2:TINTA);
+    texto(T_NOR,763,391,lente?CREMA_:GRIS_,CEN,"{L} -");
+    texto(T_NOR,840,391,TURQ_,CEN,"%.0fx",op_zoom());
+    texto(T_NOR,917,391,lente+1<LEN(lentes)?CREMA_:GRIS_,CEN,"+ {R}");
+    if (fabsf(en.rx)>.1f || (lente && fabsf(en.ry)>.1f)) {
+        rect(310,497,340,36,PANEL);
+        texto(T_PEQ,480,504,CREMA_,CEN,"Suelta el stick derecho para centrar");
+        return;
+    }
+    if (carga.libre) {
+        V3 q; float x,y;
+        int estado=prevision(&act,id,pa.t,&q);
+        if (estado>0 && proyecta(&camara_visor,sub(q,origen_visor),&x,&y)) reticula(x,y,estado);
+        if (estado>0) {
+            rect(10,49,278,35,PANEL);
+            texto(T_PEQ,22,55,estado==2?TURQ_:ORO_,IZQ,"Caída estimada   %.1f s",fmax(0,visor.fin-pa.t));
+        }
+        rect(310,497,340,36,PANEL);
+        texto(T_PEQ,480,504,CREMA_,CEN,"Stick derecho   ·   Cámara    {O} Nave");
         return;
     }
     float dx=carga.mando_x*56,dy=-carga.mando_y*56;
-    arco(480,215,19,21,0,2*M_PI,0x809edfcau);
-    linea(467+dx,215+dy,493+dx,215+dy,2,ORO_);
-    linea(480+dx,202+dy,480+dx,228+dy,2,ORO_);
-    rect(185,456,590,71,PANEL);
-    texto(T_PEQ,480,461,TURQ_,CEN,"Stick derecho   ·   Girar y acercar la cámara");
-    texto(T_NOR,480,484,CREMA_,CEN,silo>=0?"Stick o táctil   ·   Suelta para asistencia":"Stick o táctil    ·    Suelta para asistencia    {O} Nave");
+    float cy=lente?272:215;
+    if (dx || dy) {
+        linea(471+dx,cy+dy,489+dx,cy+dy,2,ORO_);
+        linea(480+dx,cy-9+dy,480+dx,cy+9+dy,2,ORO_);
+    }
+    if (silo>=0 || pa.t-curso.inicio<4 || dx || dy) {
+        rect(290,497,380,36,PANEL);
+        texto(T_PEQ,480,504,CREMA_,CEN,"Stick o táctil   ·   Suelta para asistencia");
+    }
+    if (silo<0) {
+        rect(834,496,118,38,PANEL);
+        texto(T_PEQ,893,504,CREMA_,CEN,"{O} Nave");
+    }
 }
 static void lanzar_silo(int id)
 {
@@ -425,7 +623,7 @@ static void lanzar_silo(int id)
     if (!pa.libre && pa.fondos<1200) { aviso(ORO_,"Necesitas 1200 fondos"); return; }
     if (confirmar!=id) { confirmar=id; sonido(SO_MOVER); return; }
     if (fabs(orden[id].fase)>.2) { aviso(ORO_,"Fuera de alcance · Usa una nave"); return; }
-    confirmar=-1; silo=id; salida_silo=pa.t; resultado=0; fin_silo=0;
+    confirmar=-1; silo=id; salida_silo=pa.t; resultado=0; fin_silo=0; lente=0;
     if (!pa.libre) pa.fondos-=1200;
     Pila p={0}; Plano plano;
     p.n=3; p.h[0].p=P_NARIZ; p.h[1].p=P_MIRLO; p.h[2].p=P_PETARDO;
@@ -445,6 +643,7 @@ static void vuelo_silo(float dt)
         carga=(Capsula){.id=silo,.r=misil.r,.v=misil.vel,.t=pa.t,.encendido=pa.t};
         if (misil.estado==S_PERDIDA) resultado=-1;
     } else if (!resultado) {
+        aumentos();
         palanca(&carga);
         resultado=mover(&carga,pa.t+dt*6,.04);
         pa.t=carga.t; misil.r=carga.r; misil.vel=carga.v;
@@ -459,8 +658,9 @@ static void vuelo_silo(float dt)
         V3 centro,v; op_contacto(silo,pa.t,&centro,&v);
         if (resultado>0) {
             completar(silo);
-            escena_impacto(BRISA,centro,v,4,1);
+            escena_impacto(BRISA,centro,mul(v3(-centro.y,centro.x,0),cuerpos[BRISA].giro),4,1);
         } else {
+            impacto_fijo=a_fijo(BRISA,misil.r,pa.t);
             if (altura_local(BRISA,misil.r,pa.t)<=0) marcar_impacto(BRISA,misil.r,pa.t);
             if (altura_local(BRISA,misil.r,pa.t)<8)
                 escena_impacto(BRISA,misil.r,mul(v3(-misil.r.y,misil.r.x,0),cuerpos[BRISA].giro),2,1);
@@ -492,13 +692,22 @@ static void arsenal(int *sel)
 {
     int previo=*sel;
     *sel=menu_mover(*sel,1+NBLANCOS);
-    for (int i=0;i<=NBLANCOS;i++) if (tocado(24,110+i*39,342,37)) *sel=i;
+    int paginas=NBLANCOS/FILAS+1;
+    if ((en.nue&B_SELECT) || tocado(672,54,272,38)) {
+        *sel=((*sel/FILAS+1)%paginas)*FILAS;
+        sonido(SO_MOVER);
+    }
+    int base=*sel/FILAS*FILAS;
+    rect(672,54,272,38,PANEL2);
+    texto(T_PEQ,808,62,TURQ_,CEN,"{E} Cambiar sector   %d / %d",base/FILAS+1,paginas);
+    for (int i=base;i<=NBLANCOS && i<base+FILAS;i++)
+        if (tocado(24,110+(i-base)*39,342,37)) *sel=i;
     int actual=op_actual(),i=*sel;
     int id=i?OP_TOTAL+i-1:actual==OP_TOTAL?LEN(orden):actual;
     if (previo!=i) confirmar=-1;
-    for (int j=0;j<=NBLANCOS;j++) {
-        float y=110+j*39;
-        int fin=j?!!destruido(j-1):actual==OP_TOTAL;
+    for (int j=base;j<=NBLANCOS && j<base+FILAS;j++) {
+        float y=110+(j-base)*39;
+        int fin=j?!!resuelto(j-1):actual==OP_TOTAL;
         rect(24,y,342,37,j==i?PANEL2:0x45180806u);
         if (j==i) rect(24,y,4,37,CORAL_);
         texto(T_NOR,38,y+5,fin?GRIS_:CREMA_,IZQ,"%s",j?orden[OP_TOTAL+j-1].nombre:"Frente de Nimbo");
@@ -517,15 +726,17 @@ static void arsenal(int *sel)
         texto(T_NOR,195,438,CREMA_,CEN,"{T} Pilotar en órbita");
         if ((en.nue&B_TRI) || tocado(24,425,342,56)) { pilotar_flota(fl); return; }
     }
-    if (id>=LEN(orden) || (i && destruido(i-1))) {
-        texto(T_NOR,665,260,TURQ_,CEN,i?"Objetivo neutralizado":"Frente completado"); return;
+    if (id>=LEN(orden) || (i && resuelto(i-1))) {
+        texto(T_NOR,665,260,TURQ_,CEN,i?"Operación completada":"Frente completado"); return;
     }
     const Orden *o=orden+id;
     int tierra=o->tipo==ATAQUE && !o->alt && o->astro==BRISA && fabs(o->fase)<=.2;
     miniatura(o,581,110,163);
     texto(T_PEQ,410,124,TURQ_,IZQ,"%s",cuerpos[o->astro].nombre);
-    texto(T_PEQ,916,124,ORO_,DER,"%s",movil(id)?"Patrulla móvil":o->alt?"Órbita":"Superficie");
+    texto(T_PEQ,916,124,ORO_,DER,"%s",marino(id)?"Plataforma marina":movil(id)?"Patrulla móvil":o->alt?"Órbita":"Superficie");
     texto(T_TIT,408,276,CREMA_,IZQ,"%s",o->nombre);
+    if (id>=OP_TOTAL+LEGADO && !pa.libre)
+        texto(T_PEQ,918,287,ORO_,DER,"+%d fondos  ·  +%d ciencia",o->fondos,o->ciencia);
     if (!tiene(o->tec)) texto(T_PEQ,408,322,GRIS_,IZQ,"Investiga   %s",proyecto[o->tec].nombre);
     else if (movil(id)) texto(T_PEQ,408,322,GRIS_,IZQ,pa.libre?"Objetivo móvil   ·   Ajusta el vuelo del Azor": "Patrulla   ·   %d fondos   +%d ciencia",o->fondos,o->ciencia);
     else texto(T_PEQ,408,322,GRIS_,IZQ,"%s",
@@ -567,7 +778,7 @@ void op_cuadro(float dt)
     opcion(16,54,213,"Frente de Nimbo",!tab,1);
     opcion(234,54,213,"Investigación",tab==1,1);
     opcion(452,54,213,"Arsenal",tab==2,1);
-    texto(T_PEQ,930,61,TURQ_,DER,"INTEL    %02d / %02d",actual,OP_TOTAL);
+    if (tab!=2) texto(T_PEQ,930,61,TURQ_,DER,"INTEL    %02d / %02d",actual,OP_TOTAL);
     panel(16,102,358,398); panel(386,102,558,398);
     if (tab==2) {
         arsenal(&sel);
@@ -628,14 +839,49 @@ static V3 transito(V3 r,double t)
     double f=clampd((t-curso.inicio)/(curso.fin-curso.inicio),0,1);
     return mad(curso.salida,sub(r,curso.salida),f);
 }
+/* El segundo sector existe también al volar sin un contrato fijado.
+   Cerca del puesto cada edificio se asienta sobre su propia cota. */
+static void complejo(int id,double t,V3 r,const Cam *cam,V3 pos,Luz luz)
+{
+    int c=orden[id].astro;
+    V3 arriba=norm(r),este=norm(cross(v3(0,0,1),arriba)),norte=cross(arriba,este);
+    for (int j=-1;j<=1;j++) {
+        V3 u=norm(mad(r,este,j*12));
+        V3 p=mul(u,cuerpos[c].radio+suelo(c,a_fijo(c,u,t)));
+        M4 m=m4ejes(este,norte,arriba,sub(p,pos));
+        if (marino(id)) {
+            M4 cubierta=m4escala(m,.46f);
+            modelo_dib(modelo("plataforma"),&cubierta,cam,&luz);
+            if (j) continue;
+            m=m4ejes(este,norte,arriba,sub(mad(p,u,.8),pos));
+        } else if (j) {
+            const char *nombre=j<0?"control":c==CENIZA?"hangar":c==COBALTO?"seguimiento":"centro_investigacion";
+            M4 anexo=m4escala(m,j>0 && c==CENIZA?.21f:.37f);
+            modelo_dib(modelo(nombre),&anexo,cam,&luz);
+            continue;
+        }
+        modelo_dib(modelo("puesto_nimbo"),&m,cam,&luz);
+    }
+}
 void op_escena(const Barco *b,double t,const Cam *cam,V3 pos,Luz luz)
 {
+    camara_visor=*cam; origen_visor=pos;
+    int id=silo>=0?silo:objetivo(); V3 r,v;
+    for (int j=OP_TOTAL+LEGADO;j<LEN(orden);j++) {
+        if (j==id || orden[j].astro!=b->cuerpo || (orden[j].tipo==ATAQUE && resuelto(j-OP_TOTAL))) continue;
+        op_contacto(j,t,&r,&v);
+        if (len(sub(r,pos))>=3000) continue;
+        if (!orden[j].alt) complejo(j,t,r,cam,pos,luz);
+        else nave_dib(rival(orden+j),sub(r,pos),qbase(norm(v),norm(cross(r,v)),norm(r)),cam,luz,-1,0,1,0,0,0);
+    }
     if (silo>=0 && resultado) return;
     if (b==&act && curso.destello>t && orden[curso.id].tipo==ATAQUE) return;
-    int id=silo>=0?silo:objetivo(); V3 r,v;
     if (!op_contacto(id,t,&r,&v) || b->cuerpo!=orden[id].astro) return;
     const Orden *o=orden+id;
-    if (len(sub(r,pos))<12000) {
+    if (len(sub(r,pos))<12000*op_zoom()) {
+        /* Compensar el contraluz del sensor sin cambiar la iluminación
+           del planeta ni la del resto de naves. */
+        if (op_zoom()>1) luz.amb=fmaxf(.42f,luz.amb);
         V3 z=norm(r),x=norm(cross(v3(0,0,1),z)),y=cross(z,x);
         if (!o->alt) {
             M4 m=m4ejes(x,y,z,sub(mad(r,z,-3),pos));
@@ -659,7 +905,8 @@ void op_escena(const Barco *b,double t,const Cam *cam,V3 pos,Luz luz)
                     M4 coche=m4ejes(f,l,cross(f,l),sub(punto,pos));
                     modelo_dib(modelo("rover_tejon"),&coche,cam,&luz);
                 }
-            } else modelo_dib(modelo("puesto_nimbo"),&m,cam,&luz);
+            } else if (id>=OP_TOTAL+LEGADO) complejo(id,t,r,cam,pos,luz);
+            else modelo_dib(modelo("puesto_nimbo"),&m,cam,&luz);
         } else nave_dib(rival(o),sub(r,pos),qbase(x,y,z),cam,luz,-1,0,1,0,0,0);
     }
     if (silo>=0 || !op_en_curso() || o->tipo==FOTO) return;
@@ -717,6 +964,9 @@ void op_mapa(const Barco *b,double t)
             }
         } else if (visible_obj) linea(a,d,x,y,2,ORO_);
     }
+    V3 sitio;
+    int caida=prevision(b,id,t,&sitio);
+    if (caida>0 && mapa_punto(b->cuerpo,sitio,&a,&d)) reticula(a,d,caida);
     if (!visible_obj) return;
     marco(x-9,y-9,18,18,2,CORAL_); disco(x,y,3,CORAL_);
     texto(T_PEQ,clampf(x,95,865),y+11,CORAL_,CEN,"%s",orden[id].nombre);
@@ -731,9 +981,16 @@ void op_hud(const Barco *b,int mapa)
     V3 r,v; op_contacto(id,pa.t,&r,&v);
     int accion=op_en_curso();
     int disparo=accion && o->tipo==ATAQUE;
+    if (!mapa && !efecto && o->tipo==ATAQUE) marca_contacto(r,len(sub(r,b->r)),0);
     const char *f=impedimento(b,o,pa.t,accion);
     float x=mapa?12:736,y=mapa?214:167;
-    int alto=accion||efecto?167:87;
+    V3 sitio;
+    int caida=efecto || (!accion && f)?0:prevision(b,id,pa.t,&sitio);
+    if (caida>0 && !mapa) {
+        float a,d;
+        if (proyecta(&camara_visor,sub(sitio,origen_visor),&a,&d)) reticula(a,d,caida);
+    }
+    int alto=accion||efecto?167:caida?112:87;
     panel(x,y,216,alto);
     rect(x,y,3,alto,efecto?TURQ_:CORAL_);
     texto(T_PEQ,x+12,y+5,CREMA_,IZQ,"%s",o->nombre);
@@ -742,7 +999,10 @@ void op_hud(const Barco *b,int mapa)
     if (accion || efecto) {
         float p=efecto?1:clampf((pa.t-curso.inicio)/(curso.fin-curso.inicio),0,1);
         if (disparo) p=clampf(1-len(sub(r,carga.r))/fmax(1,len(sub(r,curso.salida))),0,1);
-        if (!efecto || o->tipo!=ATAQUE) miniatura(o,x+58,y+31,96);
+        if (!efecto || o->tipo!=ATAQUE) {
+            if (caida>0) miniatura(o,x+69,y+28,76);
+            else miniatura(o,x+58,y+31,96);
+        }
         if (efecto && o->tipo==ATAQUE) {
             float u=1-(curso.destello-pa.t)/1.6f;
             for (int i=0;i<24;i++) {
@@ -750,15 +1010,21 @@ void op_hud(const Barco *b,int mapa)
                 disco(x+108+cosf(a)*rad,y+80+sinf(a)*rad,1+(1-u)*(i%8+3),i%2?ORO_:CORAL_);
             }
         } else if (o->tipo==FOTO) linea(x+20,y+31+p*94,x+196,y+31+p*94,2,TURQ_);
-        else { linea(x+15,y+94,x+15+90*p,y+94,2,ORO_); disco(x+15+90*p,y+94,4,ORO_); }
+        else if (caida<=0) { linea(x+15,y+94,x+15+90*p,y+94,2,ORO_); disco(x+15+90*p,y+94,4,ORO_); }
+        if (caida>0) texto(T_PEQ,x+108,y+108,ORO_,CEN,"Caída   %.1f s",fmax(0,visor.fin-pa.t));
         texto(T_PEQ,x+108,y+132,efecto?TURQ_:CREMA_,CEN,"%s",efecto?
             (o->tipo==ATAQUE?"Objetivo destruido":o->tipo==FOTO?"Intel recibida":curso.botin?"Carga recuperada":"Planos recuperados"):
-            (o->tipo==ATAQUE?(curso.botin?"Caída libre":"{E} Telecontrol"):o->tipo==FOTO?"Reconociendo":"Abordando"));
+            (o->tipo==ATAQUE?(curso.botin?"{E} Cámara de caída":"{E} Telecontrol"):o->tipo==FOTO?"Reconociendo":"Abordando"));
         rect(x+8,y+157,200*p,3,TURQ_);
     } else {
         if (o->tipo==ABORDAJE) texto(T_PEQ,x+12,y+30,GRIS_,IZQ,"Relativa   %.0f / 30 m/s",len(sub(v,b->vel)));
         else if (o->tipo==ATAQUE) texto(T_PEQ,x+12,y+30,GRIS_,IZQ,"%.0f km   ·   Salvas   %d",alcance(o)*.001,salvas(b));
         else texto(T_PEQ,x+12,y+30,GRIS_,IZQ,"Alcance   %.0f km",alcance(o)*.001);
         texto(T_PEQ,x+12,y+56,f?ORO_:TURQ_,IZQ,"%s",f?f:"{O} Acciones");
+        if (caida<0) texto(T_PEQ,x+12,y+81,GRIS_,IZQ,"Sin caída en 180 s");
+        if (caida>0) {
+            reticula(x+23,y+94,caida);
+            texto(T_PEQ,x+47,y+81,caida==2?TURQ_:ORO_,IZQ,"Caída   %.1f s",fmax(0,visor.fin-pa.t));
+        }
     }
 }

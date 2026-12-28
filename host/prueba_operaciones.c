@@ -37,7 +37,7 @@ int main(void)
     setbuf(stdout, NULL);
     mkdir("build",0777); mkdir("build/shots",0777);
     juego_iniciar(); host_sin_dibujo = 1; cuadros(16);
-    partida_nueva(0); assert(pa.nplanos==8);
+    partida_nueva(0); assert(pa.nplanos>=8);
     for (int i=4;i<8;i++) {
         const char *f=plano_aviso(pa.planos+i);
         printf("%s %s\n",pa.planos[i].nombre,f?f:"OK");
@@ -85,7 +85,9 @@ int main(void)
     barco_en_rampa(&b,&propia,pa.t);
     b.solares=1;
     b.estado=S_VUELO; b.t0=0; b.energia=120;
-    op_contacto(9,pa.t,&r,&v); b.r=mad(r,norm(r),1500); b.vel=v;
+    op_contacto(9,pa.t,&r,&v);
+    /* Vista oblicua para comprobar que la lente centra un contacto en 3D. */
+    b.r=mad(r,norm(add(v3(0,0,1),mad(mul(norm(v),.45),norm(r),.28))),1500); b.vel=v;
     assert(barco_guardar_flota(&b)==0); toca(122,204); pulsa(B_CRUZ); foto("bastion");
     assert(partida_cargar(1)); pulsa(B_TRI); cuadros(18); assert(en_vuelo);
     cuadros(122); foto("estacion"); float m=nave_masa(&act.v,NULL,NULL,NULL);
@@ -103,6 +105,16 @@ int main(void)
     assert(op_camara(&act,&f1,&d1,&u1,&cerca) && cerca<lejos && dot(d0,d1)<.7);
     foto("lateral"); en.rx=en.ry=0;
     assert(op_camara(&act,&f1,&d1,&u1,&cerca) && cerca==lejos);
+    float potencia=act.gas;
+    pulsa(B_R); assert(op_zoom()==4);
+    toca(920,407); assert(op_zoom()==16);
+    pulsa(B_R); assert(op_zoom()==64 && potencia==act.gas);
+    assert(op_camara(&act,&f1,&d1,&u1,&cerca));
+    op_contacto(9,pa.t,&r,&v); assert(dot(norm(sub(r,mad(f1,d1,-cerca))),d1)>.999999);
+    foto("optica");
+    en.rx=1; foto("flecha"); en.rx=0;
+    pulsa(B_L); assert(op_zoom()==16);
+    toca(835,406); assert(op_zoom()==1 && potencia==act.gas);
     pulsa(B_CIRC); assert(!op_remoto());
     toca(834,221); assert(op_remoto());
     dedo(544,246); cuadros(3); suelta(); foto("enlace");
@@ -121,6 +133,8 @@ int main(void)
     barco_en_rampa(&b,pa.planos+6,pa.t); b.estado=S_VUELO; b.t0=0;
     op_contacto(1,pa.t,&r,&v); b.r=mul(norm(r),cuerpos[BRISA].radio+70000);
     b.vel=mul(norm(v),sqrt(cuerpos[BRISA].mu/len(b.r)));
+    V3 sitio; double demora;
+    assert(op_prever_caida(&b,pa.t,&sitio,&demora)==-1);
     assert(op_empezar(&b,1));
     pa.t+=181; op_avanza(&b,pa.t);
     assert(!op_en_curso() && op_actual()==1 && !op_empezar(&b,0));
@@ -142,6 +156,60 @@ int main(void)
     assert(partida_cargar(0) && pa.fondos==saldo-1200+5200 && pa.ciencia==12);
     assert(pa.nhuellas==1 && relieve_impacto(BRISA,pa.huella[0].centro,NULL,NULL)<-3);
     pulsa(B_CUAD); pulsa(B_CUAD); cuadros(8); assert(pa.fondos==saldo+4000);
-    puts("OK: campaña, ciencia, silo, abordajes, Nix, plataforma y caída libre");
+    cuadros(60); pulsa(B_SELECT); foto("mareas");
+    pulsa(B_CRUZ); assert(partida_cargar(0) && pa.contacto_extra==7);
+    for (int i=14;i<16;i++) {
+        assert(op_contacto(i,pa.t,&r,&v));
+        printf("Mar %d h=%.1f\n",i,altura(BRISA,a_fijo(BRISA,norm(r),pa.t)));
+        assert(es_agua(BRISA,a_fijo(BRISA,norm(r),pa.t)));
+    }
+    saldo=pa.fondos; pulsa(B_CUAD); pulsa(B_CUAD);
+    for (int j=0;j<2100 && !(pa.bajas_extra&1u);j++) cuadros(1);
+    foto("salitre"); cuadros(96);
+    assert(partida_cargar(0) && pa.nhuellas==1 && pa.fondos==saldo-1200+6800);
+    assert(!pa.contacto_extra && pa.bajas_extra==1 && (pa.fase_ayuda&(1u<<28)));
+    toca(822,69); toca(122,323); foto("legado");
+    assert(op_actual()==0);
+    /* Los siete contactos extra se pueden resolver sin avanzar Nimbo.
+       Las lecturas fuera de rango conservan una selección segura. */
+    pa.contacto_extra=255;
+    barco_en_rampa(&b,pa.planos+6,pa.t);
+    assert(op_accion(&b,0) && !strcmp(op_accion(&b,0),"Reconocer con Lince"));
+    for (int i=0;i<OP_NTEC;i++) pa.hechos[OP_TEC+i]=1;
+    const int mundos[]={BRISA,GUIJA,NACAR,CENIZA,COBALTO,VENDAVAL};
+    for (int id=15;id<=20;id++) {
+        pa.contacto_extra=id-7;
+        barco_en_rampa(&b,pa.planos+6,pa.t);
+        b.t0=0; b.estado=S_VUELO; b.energia=60; b.cuerpo=mundos[id-15];
+        assert(op_contacto(id,pa.t,&r,&v)); b.r=mad(r,norm(r),6500); b.vel=v;
+        saldo=pa.fondos;
+        assert(op_empezar(&b,id==20));
+        for (int j=0;j<3700 && op_en_curso();j++) {
+            pa.t+=.05; op_contacto(id,pa.t,&r,&v);
+            b.r=mad(r,norm(r),6500); b.vel=v;
+            op_avanza(&b,pa.t);
+        }
+        assert(!op_en_curso() && !pa.contacto_extra && op_actual()==0);
+        assert(pa.fondos>saldo && pa.bajas_extra==(1u<<(id-13))-1);
+        if (id==20) assert(pa.fondos==saldo+105000);
+    }
+    assert(partida_guardar() && partida_cargar(0) && pa.bajas_extra==127);
+    partida_nueva(1); avisos_fuera(); pa.contacto_extra=7;
+    barco_en_rampa(&b,pa.planos+6,pa.t);
+    b.t0=0; b.estado=S_VUELO; b.energia=60;
+    b.piloto[0]=1; pa.pil[0].estado=2;
+    op_contacto(14,pa.t,&r,&v); b.r=mad(r,norm(r),1850); b.vel=v;
+    Barco copia=b;
+    int prevision=op_prever_caida(&b,pa.t,&sitio,&demora);
+    assert(prevision>0 && demora>2 && demora<60 && len(sub(sitio,r))<250);
+    assert(!memcmp(&copia,&b,sizeof b));
+    assert(barco_guardar_flota(&b)==0); pilotar_flota(0); cuadros(25); foto("visor");
+    assert(op_empezar(&act,1)); cuadros(3); foto("descenso"); pulsa(B_SELECT);
+    assert(op_remoto()); cuadros(60); foto("caida");
+    for (int j=0;j<800 && op_en_curso() && pa.t<demora-.7;j++) cuadros(1);
+    foto("cubierta");
+    for (int j=0;j<800 && op_en_curso();j++) cuadros(1);
+    assert(!op_en_curso() && pa.bajas_extra==1);
+    puts("OK: campaña, ciencia, silo, abordajes, Nix, mar, espacio profundo, plataforma y caída libre");
     return 0;
 }
