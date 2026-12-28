@@ -30,12 +30,13 @@ static void circular(Barco *b,double altura,double fase,double inclinacion)
     b->r=qrot(plano,rotz(v3(r,0,0),fase));
     b->vel=qrot(plano,rotz(v3(0,sqrt(cuerpos[b->cuerpo].mu/r),0),fase));
 }
-enum { FLOTA, VELO, OPUESTA, RESERVA, NIX, TALOS, LEJOS };
+enum { FLOTA, VELO, OPUESTA, RESERVA, NIX, TALOS, LEJOS, LOBO, ALFIL };
 static void preparar(int caso)
 {
     en_vuelo=0; partida_nueva(0);
     pa.hechos[OP_INICIO]=pa.hechos[OP_INICIO+1]=1;
     pa.tec[1]=pa.tec[3]=pa.tec[4]=pa.tec[5]=pa.tec[6]=pa.tec[7]=1;
+    if (caso==ALFIL) pa.tec[8]=1;
     Pila p={.nombre="Estela",.n=5}; Plano q;
     p.h[0].p=P_NARIZ; p.h[1].p=P_MIRLO; p.h[2].p=P_S2;
     p.h[3].p=P_S1; p.h[4].p=P_YUNQUE;
@@ -76,14 +77,15 @@ static void ordenar(const char *captura,int velo)
     pulsa(B_START); pulsa(B_TRI);
     for (int i=0;i<6;i++) pulsa(B_ABA);
     pulsa(B_CRUZ);
-    if (velo==1) toca(260,216);
-    if (velo==2) pulsa(B_ARR); /* Cambiar de Estela a Velo en el selector. */
+    if (velo==1) toca(260,193);
+    if (velo==2 || velo==3) pulsa(B_ABA);
+    if (velo==4) { pulsa(B_ABA); pulsa(B_ABA); }
     if (captura) foto(captura);
-    if (velo==1) toca(630,391); else pulsa(B_CRUZ);
+    if (velo==1) toca(630,409); else pulsa(B_CRUZ);
 }
 static void meta(int velo,V3 *r,V3 *v)
 {
-    if (velo) { assert(op_contacto(2,pa.t,r,v)); return; }
+    if (velo) { assert(op_contacto(velo==ALFIL?16:velo==LOBO?9:2,pa.t,r,v)); return; }
     assert(pa.flota[0].usada);
     *r=pa.flota[0].r; *v=pa.flota[0].vel;
 }
@@ -91,7 +93,7 @@ static double masa(void) { return nave_masa(&act.v,NULL,NULL,NULL); }
 static void ensayar(int caso)
 {
     preparar(caso);
-    int velo=caso==VELO;
+    int velo=caso==VELO || caso==ALFIL || caso==LOBO?caso:0;
     if (caso==RESERVA) {
         double m0=masa();
         ordenar("reserva19",0); cuadros(6); foto("rechazo19");
@@ -109,18 +111,18 @@ static void ensayar(int caso)
         puts("OK cancelación de la transferencia");
     }
     V3 r,v; meta(velo,&r,&v);
-    int cambio=caso==NIX || caso==TALOS;
-    int astro=caso==NIX?GUIJA:BRISA;
+    int cambio=caso==NIX || caso==TALOS || caso==ALFIL;
+    int astro=caso==NIX || caso==ALFIL?GUIJA:BRISA;
     double inicio=pa.t,m0=masa(),d0=len(sub(act.r,r));
     if (cambio) d0=len(sub(add(act.r,cuerpo_abs(act.cuerpo,pa.t)),add(r,cuerpo_abs(astro,pa.t))));
-    const char *nombre=velo?"Satélite Velo":"Estela";
+    const char *nombre=caso==ALFIL?"Dique Alfil":caso==LOBO?"Satélite Lobo":velo?"Satélite Velo":"Estela";
     printf("Destino %s, separación %.1f km y %.2f m/s\n",nombre,d0/1000,len(sub(act.vel,v)));
     assert(d0>500000);
     if (caso==OPUESTA) assert(dot(norm(act.r),norm(r))<-.999999);
-    ordenar(velo?"selector_velo19":caso==NIX?"selector_lunar19":caso==TALOS?"selector_regreso19":NULL,velo?1:cambio?2:0);
+    ordenar(caso==ALFIL?"selector_alfil19":caso==LOBO?"selector_lobo19":velo?"selector_velo19":caso==NIX?"selector_lunar19":caso==TALOS?"selector_regreso19":NULL,caso==ALFIL?4:caso==LOBO?3:velo?1:cambio?2:0);
     assert(vuelo_encuentro());
     if (!cambio) assert(nexo_meta() && !strcmp(nexo_meta(),nombre));
-    foto(caso==TALOS?"retorno19":cambio?"puente19":caso==LEJOS?"lejos19":velo?"viaje19":caso==OPUESTA?"opuesta19":"transferencia19");
+    if (caso!=ALFIL && caso!=LOBO) foto(caso==TALOS?"retorno19":cambio?"puente19":caso==LEJOS?"lejos19":velo?"viaje19":caso==OPUESTA?"opuesta19":"transferencia19");
     if (caso==FLOTA) { pulsa(B_TRI); foto("mapa19"); pulsa(B_TRI); }
     int ardio=0;
     for (int i=0;i<120000 && (vuelo_encuentro() || nexo_automatico());i++) {
@@ -135,7 +137,7 @@ static void ensayar(int caso)
         assert(pa.t>=t && (cuerpo!=act.cuerpo || len(sub(act.r,anterior))<3000*(pa.t-t)+1));
         if (!ardio && act.empuje>0) {
             ardio=1;
-            if (!cambio && caso!=LEJOS) foto(velo?"impulso_velo19":caso==OPUESTA?"impulso_opuesta19":"impulso19");
+            if (!cambio && caso!=LEJOS && caso!=LOBO) foto(velo?"impulso_velo19":caso==OPUESTA?"impulso_opuesta19":"impulso19");
         }
     }
     meta(velo,&r,&v);
@@ -148,13 +150,14 @@ static void ensayar(int caso)
     assert(ardio && masa()<m0-.001 && pa.t>inicio+100);
     assert(fabs(d-150)<5 && u<.75 && fabs(a.a-b.a)<1);
     assert(op_actual()==2);
+    if (velo) assert(!strcmp(nexo_meta(),nombre));
     /* Que el primer paso cercano no oculte una deriva de fase. */
     V3 u1,u2; double mu=cuerpos[astro].mu;
     kepler(mu,act.r,act.vel,b.per,&u1,NULL);
     kepler(mu,r,v,b.per,&u2,NULL);
     printf("Tras una vuelta, separación %.3f m\n",len(sub(u1,u2)));
     assert(fabs(len(sub(u1,u2))-150)<5);
-    foto(caso==NIX?"nix19":caso==TALOS?"talos19":caso==LEJOS?"alta19":velo?"velo19":caso==OPUESTA?"fase19":"flota19");
+    foto(caso==ALFIL?"alfil19":caso==LOBO?"lobo19":caso==NIX?"nix19":caso==TALOS?"talos19":caso==LEJOS?"alta19":velo?"velo19":caso==OPUESTA?"fase19":"flota19");
 }
 int main(int argc,char **argv)
 {
@@ -163,7 +166,7 @@ int main(int argc,char **argv)
     setbuf(stdout,NULL);
     mkdir("build",0777); mkdir("build/shots",0777);
     juego_iniciar(); host_sin_dibujo=1; cuadros(16);
-    const char *casos[]={"flota","velo","opuesta","reserva","nix","talos","lejos"};
+    const char *casos[]={"flota","velo","opuesta","reserva","nix","talos","lejos","lobo","alfil"};
     int n=0;
     for (int i=0;i<LEN(casos);i++) if (argc==1 || !strcmp(argv[1],casos[i])) {
         printf("Ensayo %s\n",casos[i]);

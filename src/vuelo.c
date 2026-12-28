@@ -1366,7 +1366,7 @@ static void iniciar_cita(int remoto)
     net=etapas(&act.v,9.80665,et,LEN(et));
     Cita plan;
     const Barco *destino=remoto<0?nexo_seguida():remoto==NFLOTA?NULL:pa.flota+remoto;
-    const char *error=cita_plan(&plan,destino,motor && net?et[0].dv:0);
+    const char *error=cita_plan(&plan,destino,-1,motor && net?et[0].dv:0);
     if (error) { no(error); return; }
     recordar("Antes del encuentro");
     nivel=0; meta=0; sucio=1; soltado=0; listado=0;
@@ -2051,7 +2051,8 @@ void vuelo_cuadro(float dt)
     else if (menu==M_DESTINOS) {
         int accion=destinos_cuadro();
         if (accion>0) iniciar_cita(accion-2);
-        if (accion<0) { menu=M_GUIA; msel=6; }
+        if (accion==-1) { menu=M_GUIA; msel=6; }
+        if (accion==-2) { menu=M_NO; suelta_x=1; }
     }
     else if (menu==M_GUIA) menu_guia();
     else if (menu == M_PAUSA) menu_pausa(); else if (menu == M_PERDIDA) menu_perdida(); else if (menu==M_TIEMPO || menu==M_ATRAS) tiempo_menu();

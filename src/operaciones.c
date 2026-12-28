@@ -99,6 +99,37 @@ static int objetivo(void)
     int i=seleccionado(),a=op_actual();
     return i?OP_TOTAL+i-1:a==OP_TOTAL?LEN(orden):a;
 }
+/* La lista de vuelo permite cambiar de encargo al confirmar. Recorrer
+   las filas no modifica la operación activa ni el progreso de la historia. */
+static int visitable(int id)
+{
+    if (id<0 || id>=LEN(orden) || !orden[id].alt) return 0;
+    if (id==objetivo()) return 1;
+    if (!tiene(orden[id].tec)) return 0;
+    return id<OP_TOTAL?id==op_actual():!resuelto(id-OP_TOTAL);
+}
+int op_destinos(int c,int vecino,int *ids,int capacidad)
+{
+    int n=0;
+    for (int id=0;id<LEN(orden) && n<capacidad;id++) {
+        if (orden[id].astro!=c && orden[id].astro!=vecino) continue;
+        if (id!=objetivo() && visitable(id)) ids[n++]=id;
+    }
+    return n;
+}
+const char *op_candidato(int id,int *astro,V3 *r,V3 *v)
+{
+    if (!visitable(id) || !op_contacto(id,pa.t,r,v)) return NULL;
+    *astro=orden[id].astro;
+    return orden[id].nombre;
+}
+int op_marcar_orbita(int id)
+{
+    if (op_en_curso() || !visitable(id)) return 0;
+    elegir(id<OP_TOTAL?0:id-OP_TOTAL+1);
+    return id==objetivo();
+}
+
 static int salvas(const Barco *b)
 {
     int n=0;
@@ -1095,11 +1126,23 @@ void op_hud(const Barco *b,int mapa)
 {
     int efecto=curso.destello>pa.t;
     int id=efecto?curso.id:objetivo();
-    if (id==LEN(orden) || (!efecto && !op_en_curso() && !equipado(b))) return;
+    if (id==LEN(orden)) return;
     const Orden *o=orden+id;
     if (b->cuerpo!=o->astro || b->estado!=S_VUELO) return;
     V3 r,v; op_contacto(id,pa.t,&r,&v);
     int accion=op_en_curso();
+    if (!efecto && !accion) {
+        int equipado_ahora=equipado(b);
+        if (!mapa && b==&act && o->alt && len(sub(r,b->r))<500 && (!equipado_ahora || o->tipo!=ATAQUE)) {
+            nexo_baliza(r);
+            if (!equipado_ahora) {
+                panel(706,164,246,64);
+                texto(T_NOR,718,170,TURQ_,IZQ,"%s",o->nombre);
+                texto(T_PEQ,718,200,CREMA_,IZQ,"%.1f m   ·   %.2f m/s",len(sub(r,b->r)),len(sub(v,b->vel)));
+            }
+        }
+        if (!equipado_ahora) return;
+    }
     int disparo=accion && o->tipo==ATAQUE && !curso.torre;
     if (!mapa && !efecto && o->tipo==ATAQUE) marca_contacto(r,len(sub(r,b->r)),0);
     int solo_torre=o->tipo==ATAQUE && pieza(b,P_TORRE)>=0 && pieza(b,P_AZOR)<0;

@@ -546,7 +546,9 @@ void escena_vuelo(const Barco *b, double t, Vista *vi, int precarga)
     if (c == BRISA && f > 0) { const Sol1 *s = sol_en(c, dot(up, sol)); float q = fmaxf(dot(up, sol), 0); plat_estado(0, 0, 0); nubes(&lej, mul(pos, -1), t, f * clampf((alt - 9000) / 20000, 0, 1), rgbaf(s->a[0] * 1.5f + s->s[0] * q, s->a[1] * 1.5f + s->s[1] * q, s->a[2] * 1.5f + s->s[2] * q, 0)); }
     plat_estado(1, 1, 0); if (c == BRISA && alt < 12000) { base_dib(&cer, pos, t, l); focos(&cer, pos, t, sol); }
     const Barco *contacto=b==&act?nexo_seguida():NULL;
-    if (servicio || (contacto && len(sub(contacto->r,b->r))<350)) {
+    V3 orbital,vel;
+    int proximidad=b==&act && b->estado==S_VUELO && op_orbital(c,t,&orbital,&vel) && len(sub(orbital,b->r))<350;
+    if (servicio || proximidad || (contacto && len(sub(contacto->r,b->r))<350)) {
         /* Luz de trabajo de las cámaras de atraque durante el eclipse. */
         float f=1-suave(.05f,.52f,l.luz);
         l.amb+=.15f*f;

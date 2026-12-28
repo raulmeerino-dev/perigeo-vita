@@ -374,23 +374,25 @@ void nexo_mapa(void)
         }
     }
 }
+void nexo_baliza(V3 pos)
+{
+    float a,b;
+    double d=len(sub(pos,act.r));
+    if (d>=35 && d<12000 && escena_localiza(pos,&a,&b) && a>22 && a<938 && b>80 && b<472) {
+        float radio=clampf(1900/d,10,26);
+        for (int i=0;i<4;i++) {
+            float ang=i*M_PI/2;
+            arco(a,b,radio,radio+2,ang-.37f,ang+.37f,TURQ_);
+        }
+    }
+}
 void nexo_hud(int mapa)
 {
     Barco *o=destino(&act);
     V3 pos,vel;
     if (o) { pos=o->r; vel=o->vel; }
     else if (auto_nexo!=3 || !op_orbital(act.cuerpo,pa.t,&pos,&vel)) return;
-    if (!mapa && !act.enlace) {
-        float a,b;
-        double d=len(sub(pos,act.r));
-        if (d>=35 && d<12000 && escena_localiza(pos,&a,&b) && a>22 && a<938 && b>80 && b<472) {
-            float radio=clampf(1900/d,10,26);
-            for (int i=0;i<4;i++) {
-                float ang=i*M_PI/2;
-                arco(a,b,radio,radio+2,ang-.37f,ang+.37f,TURQ_);
-            }
-        }
-    }
+    if (!mapa && !act.enlace) nexo_baliza(pos);
     float x=mapa?12:704,y=mapa?185:162;
     panel(x,y,248,148);
     rect(x,y,3,148,TURQ_);

@@ -122,7 +122,7 @@ int main(int argc,char **argv)
             assert(ruta_capsula(&act));
         }
         double masa=nave_masa(&act.v,NULL,NULL,NULL);
-        cuadros(15); pulsa(B_START); pulsa(B_TRI); pulsa(B_ARR); foto("salida_nix"); pulsa(B_CRUZ);
+        cuadros(15); pulsa(B_START); pulsa(B_TRI); for (int boton=0;boton<5;boton++) pulsa(B_ABA); foto("salida_nix"); pulsa(B_CRUZ);
         assert(vuelo_ruta());
         int fase=0;
         for (int j=0;j<32000 && vuelo_ruta();j++) {
@@ -146,7 +146,7 @@ int main(int argc,char **argv)
             foto("tren");
             assert(etapas(&act.v,9.81,e,8)==1);
             printf("Margen en Nix %.2f m/s\n",e[0].dv);
-            pulsa(B_START); pulsa(B_TRI); pulsa(B_ARR); foto("regreso"); pulsa(B_CRUZ);
+            pulsa(B_START); pulsa(B_TRI); for (int boton=0;boton<5;boton++) pulsa(B_ABA); foto("regreso"); pulsa(B_CRUZ);
             assert(vuelo_ruta()==R_SUBIR);
             int para=0,plasma=0;
             for (int j=0;j<50000 && vuelo_ruta();j++) {

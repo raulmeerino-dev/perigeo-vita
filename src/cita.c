@@ -33,11 +33,12 @@ int cita_contacto(const Cita *c,V3 *r,V3 *v)
     return op_orbital(act.cuerpo,pa.t,r,v)==c->nombre;
 }
 
-const char *cita_plan(Cita *c,const Barco *b,double reserva)
+const char *cita_plan(Cita *c,const Barco *b,int encargo,double reserva)
 {
     *c=(Cita){.cuerpo=act.cuerpo};
     V3 r,v;
     if (b) { c->nombre=b->nombre; c->cuerpo=b->cuerpo; r=b->r; v=b->vel; }
+    else if (encargo>=0) c->nombre=op_candidato(encargo,&c->cuerpo,&r,&v);
     else c->nombre=cita_satelite(&c->cuerpo,&r,&v);
     if (!c->nombre || (b && b->nodo)) return "Revisa el destino y sus nodos";
     if (act.nodo || act.gas>0 || !barco_en_railes(&act))

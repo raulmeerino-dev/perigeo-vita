@@ -17,6 +17,7 @@ int nexo_automatico(void);
 const char *nexo_rumbo(const Barco *b,V3 *d);
 const char *nexo_opcion(int i);
 int nexo_ejecutar(int i);
+void nexo_baliza(V3 pos);
 void nexo_hud(int mapa);
 void nexo_mapa(void);
 int nexo_hay_destino(void);

@@ -16,7 +16,8 @@ int destinos_hay(void)
     if (act.estado!=S_VUELO || act.enlace || nexo_automatico() || op_en_curso()) return 0;
     int astro,vec=cita_vecino();
     V3 r,v;
-    if (nexo_hay_destino() || cita_satelite(&astro,&r,&v)) return 1;
+    int id;
+    if (nexo_hay_destino() || cita_satelite(&astro,&r,&v) || op_destinos(act.cuerpo,vec,&id,1)) return 1;
     for (int i=0;i<NFLOTA && vec>=0;i++) {
         const Barco *b=pa.flota+i;
         if (b->usada && b->estado==S_VUELO && !b->enlace && b->cuerpo==vec) return 1;
@@ -45,16 +46,23 @@ int destinos_cuadro(void)
 {
     if (!destinos_hay() || (en.nue&(B_CIRC|B_START))) return -1;
     /* Mismo orden y referencia que en la tarjeta de encuentros del mapa. */
-    V3 r,v;
+    V3 r={0},v={0};
     int astro;
     const char *contacto=cita_satelite(&astro,&r,&v);
-    int ids[NFLOTA+1],n=0,k=0;
+    /* 0..NFLOTA-1 son las naves, NFLOTA es la operación actual. */
+    int otros[16],ids[NFLOTA+1+LEN(otros)],n=0,k=0;
     if (contacto) ids[n++]=NFLOTA;
     for (int j=0;j<NFLOTA;j++) {
         const Barco *b=pa.flota+j;
         if (!b->usada || b->estado!=S_VUELO || (b->cuerpo!=act.cuerpo && b->cuerpo!=cita_vecino()) || b->enlace) continue;
         if (j==seleccion) k=n;
         ids[n++]=j;
+    }
+    int num=op_destinos(act.cuerpo,cita_vecino(),otros,LEN(otros));
+    for (int i=0;i<num;i++) {
+        int id=NFLOTA+1+otros[i];
+        if (id==seleccion) k=n;
+        ids[n++]=id;
     }
     if (!n) return -1;
     int visibles=n<FILAS?n:FILAS,paginas=(n+FILAS-1)/FILAS;
@@ -87,16 +95,18 @@ int destinos_cuadro(void)
     seleccion=ids[k];
     if (calculado!=seleccion) {
         calculado=seleccion;
-        error=cita_plan(&plan,seleccion==NFLOTA?NULL:pa.flota+seleccion,reserva);
+        error=cita_plan(&plan,seleccion>=NFLOTA?NULL:pa.flota+seleccion,seleccion-NFLOTA-1,reserva);
     }
     for (int i=base;i<n && i<base+FILAS;i++) {
         int id=ids[i],fila=y+78+(i-base)*PASO;
-        const Barco *b=id==NFLOTA?NULL:pa.flota+id;
+        const Barco *b=id>=NFLOTA?NULL:pa.flota+id;
+        int c=b?b->cuerpo:astro;
         V3 pos=b?b->r:r,vel=b?b->vel:v;
         const char *nombre=b?b->nombre:contacto;
+        if (id>NFLOTA) nombre=op_candidato(id-NFLOTA-1,&c,&pos,&vel);
+        if (!nombre) continue;
         if (!nombre[0]) nombre="Sin nombre";
         int fuente=ancho_texto(T_NOR,nombre)>344?T_PEQ:T_NOR;
-        int c=b?b->cuerpo:astro;
         V3 dr=sub(pos,act.r),dv=sub(vel,act.vel);
         if (c!=act.cuerpo) {
             V3 luna,vl;
@@ -114,7 +124,7 @@ int destinos_cuadro(void)
             double ang=acos(clampd(dot(normal,otra),-1,1))*180/M_PI;
             distancia(d,sizeof d,len(pos)-cuerpos[c].radio);
             if (b) texto(T_PEQ,X0+24,fin-128,TURQ_,IZQ,"%s  ·  Flota %02d",cuerpos[c].nombre,id+1);
-            else texto(T_PEQ,X0+24,fin-128,TURQ_,IZQ,"%s  ·  Operación",cuerpos[c].nombre);
+            else texto(T_PEQ,X0+24,fin-128,TURQ_,IZQ,"%s  ·  %s",cuerpos[c].nombre,id==NFLOTA?"Operación":"Encargo");
             texto(T_PEQ,X1-24,fin-128,CREMA_,DER,"Altitud %s     ·     Inclinación relativa %.1f°",d,ang);
         }
     }
@@ -129,9 +139,14 @@ int destinos_cuadro(void)
               len(plan.ruta.dv1)+len(plan.ruta.dv2),reserva);
     }
     opcion(X0+12,fin-51,185,"{O} Volver",0,1);
-    opcion(X1-338,fin-51,326,"{X} Iniciar encuentro",1,1);
+    opcion(X1-338,fin-51,326,seleccion>NFLOTA?"{X} Fijar encargo y viajar":"{X} Iniciar encuentro",1,!error);
     if (toque_breve(X0+12,fin-55,185,48)) return -1;
     if (!(en.nue&B_CRUZ) && !toque_breve(X1-338,fin-55,326,48)) return 0;
+    if (error) { aviso(ORO_,"%s",error); sonido(SO_NO); return -2; }
+    if (seleccion>NFLOTA) {
+        if (!op_marcar_orbita(seleccion-NFLOTA-1)) return -1;
+        seleccion=NFLOTA;
+    }
     if (plan.cuerpo!=act.cuerpo) return seleccion+2;
     nexo_marcar(seleccion);
     return 1;

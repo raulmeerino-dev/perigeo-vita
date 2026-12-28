@@ -58,15 +58,15 @@ int main(int argc,char **argv)
     assert(motor_tira(&b.v,p.n-1));
     assert(barco_guardar_flota(&b)==0); pilotar_flota(0); cuadros(125);
     if (argc>2) {
-        pulsa(B_START); pulsa(B_TRI); pulsa(B_ARR); pulsa(B_CRUZ); assert(vuelo_ruta());
+        pulsa(B_START); pulsa(B_TRI); for (int boton=0;boton<5;boton++) pulsa(B_ABA); pulsa(B_CRUZ); assert(vuelo_ruta());
         pulsa(B_CIRC); assert(!vuelo_ruta() && !act.nodo && !act.gas);
         act.v.h[4].comb=.02; cuadros(10);
-        pulsa(B_START); pulsa(B_TRI); pulsa(B_ARR); pulsa(B_CRUZ);
+        pulsa(B_START); pulsa(B_TRI); for (int boton=0;boton<5;boton++) pulsa(B_ABA); pulsa(B_CRUZ);
         assert(!vuelo_ruta()); puts("OK cancelación y combustible insuficiente"); return 0;
     }
     (void)argv;
     double masa=nave_masa(&act.v,NULL,NULL,NULL);
-    pulsa(B_START); pulsa(B_TRI); pulsa(B_ARR); foto("llevame"); pulsa(B_CRUZ);
+    pulsa(B_START); pulsa(B_TRI); for (int boton=0;boton<5;boton++) pulsa(B_ABA); foto("llevame"); pulsa(B_CRUZ);
     assert(vuelo_ruta());
     int anterior=-1,captura=0,zona=0;
     for (int i=0;i<35000 && vuelo_ruta();i++) {
@@ -106,7 +106,7 @@ int main(int argc,char **argv)
         sin=act; sin.v.h[2].abla=0; assert(!ruta_capsula(&sin));
         Etapa e[8]; int n=etapas(&act.v,9.81,e,8);
         printf("Margen %.1f, %d etapas, cápsula %d, piloto %d, lat %.1f\n",e[0].dv,n,ruta_capsula(&act),act.piloto[0],asin(norm(act.r).z)*180/M_PI);
-        pulsa(B_START); pulsa(B_TRI); pulsa(B_ARR); foto("volver"); pulsa(B_CRUZ);
+        pulsa(B_START); pulsa(B_TRI); for (int boton=0;boton<5;boton++) pulsa(B_ABA); foto("volver"); pulsa(B_CRUZ);
         assert(vuelo_ruta()==R_SUBIR);
         int pasada=0;
         for (int j=0;j<60000 && vuelo_ruta();j++) {
