@@ -2,6 +2,41 @@
 
 Lo más reciente, arriba. Formato: quién, hecho, siguiente, necesito.
 
+## 2026-12-28 · Codex y equipo · SPACE EMPEROR 0.19
+
+- **Hecho**. El piloto automático permite elegir una nave o un contacto
+  orbital por botones o pantalla táctil. Incluye la operación en curso y
+  los encargos orbitales disponibles. Al recorrer la lista se conserva la
+  misión. Solo cambia al confirmar otro encargo.
+- **Vuelo**. Se buscan ventanas de transferencia con Lambert y propagación
+  de Kepler. La guía pasa los impulsos a nodos de vuelo, espera, orienta el
+  vehículo, usa sus motores y actualiza la corrección y el frenado con los
+  estados alcanzados. La fase final iguala periodos a unos 150 m. La cámara
+  encuadra el destino y el stick permite recuperar el control.
+- **Alcance**. Entre órbitas estables de un mismo astro se comprueba la
+  trayectoria, sin límite fijo de distancia. Entre Talos y Nix se encadena
+  el traslado, la captura y una nueva planificación con el combustible
+  restante. No hay cambio automático de etapas ni una red de transferencias
+  entre todos los planetas.
+- **Pruebas**. Pasaron 49 grupos de PC y 11 controles numéricos. Los nueve
+  escenarios de transferencia incluyen ocho llegadas, una negativa por
+  falta de combustible y una cancelación antes de repetir la salida.
+  Se probaron el cambio de plano, el desfase de 180°, la órbita alta,
+  Velo, Lobo, Alfil y ambos sentidos entre Talos y Nix. Al propagar una
+  vuelta después del encuentro quedaron entre 149,94 y 150,02 m.
+  VitaSDK generó el VPK 00.19. Integridad correcta y 67 modelos validados.
+- **Siguiente**. Verificar rendimiento del planificador, memoria y tacto
+  en una Vita física. Ampliar la planificación entre esferas a Sira.
+- **Para Claude**. Sincronizar main. Revisar consumo y tiempos de espera
+  con sondas de poca autonomía. Mantener la separación entre las órdenes
+  de encuentro, atraque, operación militar y aterrizaje.
+
+## Coordinación de la 0.19
+
+- **Aviso para Claude**. Estamos ampliando el piloto automático, el selector
+  de contactos y los encuentros orbitales. Sincronizar main antes de editar
+  vuelo, Nexo y las pruebas de navegación.
+
 ## 2026-12-28 · Codex y equipo · SPACE EMPEROR 0.18
 
 - **Hecho**. El centro agrupa contratos, Nimbo, encargos, hitos y obras en

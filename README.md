@@ -8,7 +8,14 @@ piezas, los pilotos (gatos alienígenas con casco), los textos, la música y el 
 
 El repositorio y la carpeta de partidas conservan el nombre antiguo, `perigeo`.
 
-## Versión 0.18
+## Versión 0.19
+
+Ya puedes pedir un encuentro desde cualquier distancia en órbita del mismo
+astro, con ruta segura y combustible suficiente. También puedes salir de
+una órbita baja de Talos para reunirte con una nave en Nix o hacer el
+recorrido inverso. En vuelo pulsa **START → △ → Acercarme a la nave**.
+
+### Campaña
 
 Pulsa **△ en la base** para abrir **Campaña**. Elige contratos de exploración,
 sigue la historia de Nimbo o escoge un encargo libre. Puedes combinar las tres
@@ -168,7 +175,48 @@ cerrada e indica el astro, la entrada prevista y la altura del Pe cuando hay
 encuentro. Un sobrevuelo deja escapar la nave. Ajusta la maniobra para pasar
 sobre el terreno y la atmósfera, y reserva combustible para frenar al llegar.
 
-### Encuentros orbitales
+### Encuentros automáticos
+
+1. Pon la nave en una órbita estable y corta el gas. Resuelve o borra los
+   nodos pendientes. Para trayectos largos lleva un motor regulable, depósitos
+   conectados y batería. Los paneles se despliegan solos si los hay.
+2. Pulsa **START → △ → Acercarme a la nave**. La opción aparece cuando
+   hay otra nave disponible en la flota o un contacto orbital accesible. Puedes elegir con la cruceta o tocar una fila. Usa L y R para
+   pasar de página si hay más de cinco destinos.
+3. Comprueba el astro, la altitud, la distancia y la velocidad relativa. Para
+   transferencias locales, compara el coste previsto en m/s con el disponible
+   en tu etapa y deja margen para las correcciones. La hora de llegada indica
+   el frenado previsto. El ajuste final requiere algo más de tiempo y combustible.
+4. Confirma con **X**. El piloto espera la oportunidad de salida, orienta la
+   nave, enciende el motor, corrige el rumbo cuando hace falta y frena para
+   igualar la órbita. Acelera el reloj entre maniobras. **△** permite ver
+   el mapa durante el viaje. **O** interrumpe la transferencia y corta el motor.
+5. Con el objetivo a menos de 25 km y 90 m/s relativos puede pasar directamente
+   a los propulsores de traslación. En esta fase usa **O → Cancelar aproximación**
+   para interrumpir. Al llegar, la cámara intenta mostrar ambos vehículos.
+   Puedes volver a moverla con el stick derecho o el dedo.
+6. La meta es quedar a unos **150 m** en la misma órbita, por delante o por
+   detrás del objetivo. Para acoplar, escanear o abordar debes dar otra orden.
+
+El selector incluye las naves de tu flota que vuelan sin acoplar, el contacto
+orbital de la operación activa y los encargos orbitales disponibles. Al pulsar
+**Fijar encargo y viajar**, ese contacto pasa a ser el objetivo de la operación.
+Puedes revisar otros destinos sin cambiar de encargo. Los requisitos de
+investigación y el avance de la historia se mantienen.
+
+El planificador busca transferencias elípticas
+alrededor del mismo astro. Si encuentra una espera más económica puede dejar
+pasar varias vueltas. Con poco combustible o una trayectoria insegura te avisará.
+El piloto puede activar una etapa de encendido simple y conserva los separadores.
+Si se agota la energía o cambia la órbita del destino, comprueba los avisos.
+
+**Talos y Nix** admiten además encuentros entre ambos astros. Al seleccionar una
+nave del otro mundo, el piloto encadena la salida, el cambio de esfera y la
+captura orbital. Una vez en órbita recalcula el encuentro con el combustible
+restante. Si falta margen tendrás que retomar el vuelo desde allí. Los demás
+trayectos entre astros requieren que llegues primero a la órbita del destino.
+
+### Planificar a mano en el mapa
 
 1. Para buscar una nave de tu flota, pulsa **O → Buscar nave en órbita**.
    Con **Otro destino** cambias de nave. Si quieres seguir al satélite de la
@@ -180,17 +228,15 @@ sobre el terreno y la atmósfera, y reserva combustible para frenar al llegar.
    corresponde al contacto. El punto dorado y el recuadro turquesa muestran dónde
    estará cada nave **en el mismo instante**. Ajusta la hora y los tres ejes
    hasta reducir tanto la distancia como la velocidad relativa. Las cifras se
-   vuelven turquesas dentro de los límites de aproximación.
+   vuelven turquesas dentro de los límites de aproximación directa. En vuelo
+   automático, el mapa muestra el paso previsto tras la maniobra en curso.
+   Todavía puede quedar pendiente el frenado para igualar velocidades.
 4. El cálculo usa un impulso instantáneo y busca el paso más cercano en el
    tramo previsto, hasta una vuelta propia o dos del contacto. Una entrada en
    la atmósfera o un cambio de esfera pueden acortarlo. Tras el encendido real,
    comprueba de nuevo la distancia.
-5. Con las naves en órbitas estables del mismo astro, a menos de **25 km y
-   90 m/s relativos**, corta el gas y ejecuta o borra los nodos pendientes.
-   Pulsa **START → △ → Acercarme a la nave**. Comprueba el nombre del destino.
-   La asistencia consume combustible líquido y batería, frena a unos 150 m y
-   deja el control en tus manos. Pulsa **O → Cancelar aproximación** para
-   interrumpirla. Puedes acercarte sin puertos. Para unirte sigue estos pasos.
+5. Para delegar el resto del encuentro, corta el gas y ejecuta o borra el nodo.
+   Abre **START → △ → Acercarme a la nave** y confirma el destino.
 
 ### Acoplamiento y observatorios
 
