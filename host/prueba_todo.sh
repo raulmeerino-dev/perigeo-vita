@@ -7,7 +7,7 @@ una() {
   n=$1; b=$2; shift 2; d=build/r/d_$n
   # Las pruebas de mandos rechazan una carpeta con partidas anteriores.
   case "$n" in
-    sas|sira|transferencia|encuentro|salva|programa|formacion|ampliacion|motor_mapa|talos_nix|ida_vuelta|ruta|ruta_tripulada|ruta_cancelar|guia|tiempo|nexo|bastion|eva|tactil|operaciones|exterior) if [ -e "$d/build" ]; then d=$(mktemp -d "build/r/d_$n.XXXXXX") || exit 1; fi;;
+    sas|suelo|sira|transferencia|encuentro|salva|programa|formacion|ampliacion|motor_mapa|talos_nix|ida_vuelta|ruta|ruta_tripulada|ruta_cancelar|guia|tiempo|nexo|bastion|eva|tactil|operaciones|exterior) if [ -e "$d/build" ]; then d=$(mktemp -d "build/r/d_$n.XXXXXX") || exit 1; fi;;
   esac
   mkdir -p $d/build/shots; ln -sfn $R/data $d/data; ln -sfn $R/build/data $d/build/data
   (cd $d && timeout 170 $R/build/r/$b "$@" > ../$n.log 2>&1); s=$?; m=$(grep -c '^ *MAL' build/r/$n.log)
@@ -26,6 +26,7 @@ programa programa
 encuentro encuentro
 transferencia transferencia
 sira sira
+suelo suelo
 escolta escolta
 formacion formacion
 motor_mapa sas motor
