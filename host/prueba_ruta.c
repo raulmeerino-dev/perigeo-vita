@@ -121,7 +121,10 @@ int main(int argc,char **argv)
         printf("FINAL regreso %d estado %d %s h %.1f v %.2f t %.1f\n",vuelo_ruta(),act.estado,cuerpos[act.cuerpo].nombre,barco_altura(&act,pa.t),len(barco_vsup(&act)),pa.t);
         foto("encasa");
         assert(pasada==R_PARA && act.estado==S_POSADA && act.cuerpo==BRISA && act.piloto[0]==1);
-        pulsa(B_CIRC); pulsa(B_CRUZ); cuadros(22); foto("informe");
+        printf("Franjas de entrada %d\n",ensayos_termicos(&act));
+        assert(ensayos_termicos(&act)==3);
+        pulsa(B_CIRC); pulsa(B_CRUZ); cuadros(70); foto("informe");
+        assert(pa.logros&(1u<<FARO_TERMICO));
         assert(!en_vuelo && pa.pil[0].estado==1 && pa.pil[0].vuelos==1);
     }
     puts("OK viaje completo");
