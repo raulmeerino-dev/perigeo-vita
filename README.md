@@ -8,12 +8,12 @@ piezas, los pilotos (gatos alienígenas con casco), los textos, la música y el 
 
 El repositorio y la carpeta de partidas conservan el nombre antiguo, `perigeo`.
 
-## Versión 0.21
+## Versión 0.22
 
-Elige **Sira → Suelo** para que el piloto viaje hasta la segunda luna
-de Talos y aterrice. Puedes salir a explorar, recoger datos, volver a
-despegar y traer la cápsula a casa. La campaña incluye dos nuevos hitos
-de exploración en Sira.
+Al salir al espacio, el traje arranca en **Estable**. Suelta los mandos
+para frenar respecto a la nave o pulsa **△** para viajar por inercia.
+En el mapa puedes marcar una zona de Nix o Sira y enviar distintas
+naves al mismo lugar.
 
 ### Campaña
 
@@ -149,6 +149,30 @@ automático desactivado. Guarda antes de salir.
    lo permiten. **O cancela** la orden. El lugar de llegada depende del vuelo.
 5. Tras tocar tierra o agua pulsa **O** y confirma **Recuperar la nave** con X
    para recuperar a la tripulación y entregar los datos de los experimentos.
+
+### Aterrizar cerca de una base
+
+1. En el sistema de Talos, con el piloto en manual y fuera del editor de
+   maniobras, abre **△ Mapa** y pulsa **SELECT** o toca **Aterrizaje**.
+   El tiempo se detiene mientras eliges el lugar.
+2. Cambia entre **Nix** y **Sira** con **L/R**. Arrastra para girar el
+   globo y pellizca para acercar la vista. Toca la superficie o un cuadrado
+   turquesa para apuntar a un módulo o a una nave posada. **SELECT** marca
+   el centro de la pantalla. Ajusta la posición con la cruceta en pasos de 20 m.
+3. Pulsa **✕ Guardar zona** para compartir una marca por luna entre las
+   naves de la partida. Si el juego avisa de que falta guardar el vuelo,
+   hazlo cuando la nave esté a salvo. **□ Auto** y luego **✕** borran
+   la marca de esa luna. **○** descarta los cambios.
+4. Si ya estás en órbita, usa **△ Ir a zona** y confirma el viaje o el
+   descenso. Desde la órbita de la propia luna necesitas un periapsis por
+   encima de 12 km. También puedes usar la marca guardada desde **Viajes y
+   encuentros → Suelo** o **Bajar a la marca**. La orden independiente
+   **Llévame a Nix** sigue eligiendo el terreno automáticamente.
+
+El planificador tiene en cuenta la rotación de la luna. Da preferencia al
+terreno llano y despejado en un radio de 45 m. El desvío que ves en el
+mapa es una previsión. El punto de contacto final depende de la nave y de
+la maniobra. Un cambio grande de plano puede exigir más combustible.
 
 ### Sira, ida y vuelta
 
@@ -451,13 +475,18 @@ automática, de superficie y orbital. El SAS controla la orientación.
 2. En **○ Acciones** elige **Salir de la nave** y el piloto. Puedes hacerlo con la nave
    posada o con motores apagados y una órbita segura. El stick izquierdo mueve al piloto.
    El derecho o el dedo giran la cámara. Pellizca para cambiar el zoom.
-3. En órbita usa L y R para bajar y subir. El traje conserva el impulso. □ recoge el
-   cable y ○ permite entrar a menos de 2,4 m de la escotilla y con poca velocidad relativa.
+3. En órbita usa **L** para bajar y **R** para subir. En **Estable**, al soltar
+   los mandos el traje gasta gas para frenar y mantener la posición respecto
+   a la escotilla. Deja espacio para frenar. Pulsa **△** o toca **Traje**
+   para cambiar a **Inercia** y conservar el impulso. Vuelve a pulsar para
+   estabilizarte. **□** recoge o suelta el cable, que también funciona sin gas.
+   Para entrar pulsa **○** a menos de 2,4 m y con poca velocidad relativa.
 4. En tierra abre **△ Expedición**. Orienta la cámara para colocar un módulo a 3,3 m,
    en terreno despejado y a menos de 35 m de la nave. Cada bodega aporta un rover
    Tejón, un laboratorio Refugio y un generador Alba. Se admiten 24 módulos por partida.
-5. Pulsa ✕ junto al rover para subir. Conduce con el stick izquierdo, frena con □
-   y pulsa ✕ para bajar casi parado. Puedes cargar la batería a menos de 12 m del
+5. Pulsa ✕ junto al rover para subir. Conduce con el stick izquierdo. Pulsa □
+   o toca **Freno** para dejarlo puesto hasta que aceleres o des marcha atrás.
+   Pulsa ✕ para bajar casi parado. Puedes cargar la batería a menos de 12 m del
    generador cuando reciba luz solar.
 6. Recoge una muestra en **Expedición** tras aterrizar. Analízala junto al laboratorio
    con un generador iluminado a menos de 16 m. El primer análisis de cada laboratorio

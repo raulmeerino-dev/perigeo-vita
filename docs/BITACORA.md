@@ -2,6 +2,39 @@
 
 Lo más reciente, arriba. Formato: quién, hecho, siguiente, necesito.
 
+## 2026-12-29 · Codex · SPACE EMPEROR 0.22
+
+- **Hecho**. El traje sale sin impulso lateral y arranca en Estable.
+  Al soltar los mandos frena respecto a la escotilla usando su reserva de gas.
+  Con △ o un toque en Traje se alterna con Inercia. El cable sigue disponible
+  con □. En tierra el piloto acompaña la rotación del astro incluso con
+  Expedición abierto. El rover mantiene el freno hasta volver a acelerar.
+- **Mapa y vuelo**. SELECT abre Aterrizaje desde el mapa. Se guarda una
+  marca por luna y partida. La ruta compensa la rotación del destino,
+  calcula una transferencia con corrección y busca entre 37 puntos en un
+  radio de 45 m para priorizar zonas llanas con espacio para las patas.
+  Se puede enviar otra nave a una base. La orden clásica «Llévame a Nix»
+  conserva el descenso automático. Hay migración de partidas y guardados
+  rápidos de la 0.21.
+- **Pruebas**. Pasaron 51 grupos de PC y 11 controles numéricos. En EVA
+  se midieron 0,163 mm de deriva respecto a la nave al cabo de 60 s,
+  0,001 mm en los 30 s tras frenar y ninguna deriva apreciable a pie.
+  Se ensayaron la inercia, el arrastre táctil, el cable, el regreso y el
+  freno del rover. De 17 ensayos de descenso, seis usaron marcas. La
+  segunda nave aterrizó a 29,84 m de la marca del laboratorio en Sira con
+  cuatro apoyos. Compilación Release para Vita, VPK 00.22 y 67 modelos
+  verificados. Pendiente probar la consola física.
+- **Siguiente**. Probar los sticks y el tacto en Vita, medir el tiempo de
+  cálculo de la trayectoria y ampliar las pruebas con bases densas en ladera.
+- **Para Claude**. Si retomas la física, conserva los ensayos eva, exterior
+  y suelo. Revisar la reserva de combustible para descensos con cambios de
+  plano grandes antes de iniciar el viaje desde Talos.
+
+## Coordinación de la 0.22
+
+- **Aviso para Claude**. Trabajo en la selección de zonas en el mapa,
+  su guardado por luna y el descenso a una posición que gira con el astro.
+
 ## 2026-12-28 · Codex · SPACE EMPEROR 0.21
 
 - **Hecho**. El selector de viajes añade «Suelo» para Sira y Nix.
