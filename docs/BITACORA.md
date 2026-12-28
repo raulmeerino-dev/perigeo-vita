@@ -2,6 +2,39 @@
 
 Lo más reciente, arriba. Formato: quién, hecho, siguiente, necesito.
 
+## 2026-12-28 · Codex y equipo · SPACE EMPEROR 0.17
+
+- **Hecho**. El hangar permite partir de una mesa vacía, elegir el Ala Vencejo
+  en Tanques y alas y montar el resto por piezas. Se ven las prestaciones del
+  motor en vacío y en el astro elegido. Vencejo X y Alción son ejemplos
+  editables. En libre se pueden sumar dos escoltas del diseño propio en pista.
+  Simulan traslación, sustentación, motor y consumo de forma simplificada.
+  Sin colisión entre escoltas ni ataques coordinados por ahora.
+- **Vuelo**. HUD compacto con brújula de 204 × 31, marcas de 5° y esfera
+  táctil. SELECT mantenido alterna telemetría completa. Potencia regulable
+  en el mapa y tres grupos de acciones con O seguido de △. El apoyo visible
+  de las patas, el radar y la colisión comparten geometría. El indicador
+  de toma cuenta apoyos efectivos. Sonido y música por situación, plasma y
+  frente de presión. La luz y el humo son aproximaciones para la portátil.
+- **Campaña**. Doce hitos de Faros, ampliaciones de rampa y hangar,
+  recuperación del perfil Ámbar de reentrada y siete encargos opcionales
+  adicionales. El visor Azor tiene indicador de dirección, cinco aumentos y
+  previsión de caída. Hasta 24 cráteres con relieve y lava local. Partida v6,
+  con lectura de la v5 y de su punto rápido.
+- **Pruebas**. Pasaron 44 grupos en PC y 11 referencias numéricas. La
+  construcción de un avión propio se comprobó en hangar. La prueba de
+  formación llegó a 211 m de altura con dos acompañantes. En la ida y vuelta
+  a Nix hubo cuatro apoyos y 0,466 m de margen bajo el casco. Verificados
+  los 63 modelos, la compilación VitaSDK y la integridad del VPK 00.17.
+  Queda medir en Vita física.
+- **Siguiente**. Probar rendimiento y legibilidad en Vita con la escuadrilla,
+  óptica y humo. Separar ala, tren y depósito en piezas independientes,
+  estudiar motores atmosféricos y torretas tripuladas. La escolta actual es
+  temporal. Quedan pendientes combate aéreo autónomo y daños planetarios.
+- **Para Claude**. Sincronizar main antes de retomar. Mantener el montaje
+  libre y la brújula graduada en ambas vistas del HUD. Revisar la interfaz
+  de la escolta antes de persistirla en la flota.
+
 ## 2026-12-27 · Coordinación de la 0.17
 
 - **Aviso de cambio de guardado para Claude**. Amplío Partida al final para

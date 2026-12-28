@@ -8,15 +8,17 @@ piezas, los pilotos (gatos alienígenas con casco), los textos, la música y el 
 
 El repositorio y la carpeta de partidas conservan el nombre antiguo, `perigeo`.
 
-## Versión 0.16 en desarrollo
+## Versión 0.17
 
-La 0.16 incorpora el regreso automático de Nix a Talos, una búsqueda local
-de terreno para alunizar, la vista lateral del Azor y fragmentos 3D en los
-impactos. También corrige una fuga de memoria al descender lejos de la base.
-Se ha probado con el ejecutable de PC y empaquetado con VitaSDK.
-Falta comprobar reposo, batería, rendimiento y memoria en una PS Vita física.
-Se admiten partidas normales de 0.11 a 0.15. Antes de actualizar, copia
-la carpeta completa de partidas `ux0:data/perigeo/`.
+El hangar permite montar un avión desde cero y salir a la pista de Talos.
+El ala Vencejo, los depósitos, los motores y las cargas se eligen por separado.
+Los planos Vencejo X y Alción se pueden modificar. La campaña añade cuatro
+hitos, mejoras de instalaciones y siete encargos opcionales. En vuelo
+puedes regular el motor desde el mapa, configurar tres grupos de acciones
+y ampliar la imagen del Azor. La brújula graduada se mantiene en el HUD compacto.
+
+Se ha probado en PC y empaquetado con VitaSDK. Falta comprobar reposo,
+batería, rendimiento y memoria en una PS Vita física.
 
 ## Instalar en la consola
 
@@ -42,7 +44,7 @@ Puedes cambiar de pestaña con L y R o tocar su nombre.
 |---|---|---|---|
 | Stick izquierdo | Cabeceo y guiñada | Acercar y alejar | Mover el cursor o la pieza |
 | Stick derecho | Girar la cámara | Girar el mapa | Girar y acercar la cámara |
-| Cruceta | ◄ ► alabeo, ▲ ▼ velocidad del tiempo | ▲ ▼ velocidad del tiempo | Elegir pieza |
+| Cruceta | ◄ ► alabeo, ▲ ▼ velocidad del tiempo | ◄ ► potencia, ▲ ▼ velocidad del tiempo | Elegir pieza |
 | X | Siguiente etapa | Avanzar hasta un punto | Coger y poner |
 | □ | Toque para cambiar de modo SAS, mantener para elegir rumbo | Crear o cambiar una maniobra | Borrar la pieza |
 | △ | Mapa | Volver a la nave | Opciones y planos |
@@ -175,17 +177,29 @@ sobre el terreno y la atmósfera, y reserva combustible para frenar al llegar.
    dos naves. Desacopla antes de volver a encender. Cada pareja admite dos naves.
 
 En campaña, pulsa **□ en el centro espacial** para abrir el Programa Faros.
-Completa los ocho hitos en el orden que prefieras y cobra cada recompensa una vez.
+Completa los doce hitos en el orden que prefieras y cobra cada recompensa una vez.
 Cada nave con Nexo en la punta, antena y paneles desplegados que dejes en la
 flota en órbita estable de Talos genera un punto de ciencia por día simulado
 de Talos. Cuentan hasta tres observatorios. Recoge los puntos enteros en Faros
 antes de llegar al límite de 12. El reloj se detiene durante el reposo.
 
+Usa **L o R en Faros** para abrir la segunda pestaña. El hangar admite
+24, 64 o 128 piezas según el nivel. La rampa admite 38 t, 100 t y finalmente
+cualquier masa. Si te pasas del límite de tu instalación, puedes pagar un
+refuerzo para ese lanzamiento. La primera mejora cuesta 5 600 y la segunda
+16 500 por instalación. En modo libre cuentas con la capacidad máxima.
+
+Para el **Archivo Ámbar** lleva termómetro y escudo expuesto en la base.
+Al volver a Talos por encima de 900 m/s, las tres marcas del escudo
+registran las franjas de 50 a 35, de 35 a 25 y de 25 a 15 km. Recupera la nave.
+
 ### Instrumentos y pantalla táctil
 
 Arriba, en el centro, están la altura y la velocidad vertical. Cerca de tierra la altura se
 mide desde el suelo. A la derecha, el punto más alto (Ap) y el más bajo (Pe) de la órbita. Abajo,
-las etapas con su combustible, la velocidad sobre la esfera de actitud y la barra de potencia.
+la etapa activa, la velocidad junto a la esfera de actitud y la barra de potencia.
+La brújula compacta conserva los grados y los puntos cardinales. Al pilotar
+con el dedo se amplía. En tierra queda visible la escala de rumbo.
 La fuerza, la presión, el calor y la energía solo aparecen cuando importan.
 La escala de rumbo marca cada 5° y muestra norte, este, sur y oeste. Arrastra
 sobre la esfera para pilotar. Un toque breve abre el SAS. La telemetría y los
@@ -206,6 +220,34 @@ avisos de reentrada indican el estado del escudo térmico.
 
 En Ajustes → Gráficos puedes elegir **Equilibrado**, **Fluido** o **Detalle**.
 Fluido reduce el detalle de terreno y nubes. La simulación física es la misma.
+
+**Potencia en el mapa.** Con el motor líquido activado, pulsa △. Un toque
+de ◄ o ► ajusta un punto porcentual y mantenerlo cambia la potencia de
+forma continua. También puedes arrastrar la barra, tocar CORTAR o MÁXIMO.
+El ajuste se oculta al editar una maniobra, durante la guía automática y al
+usar solo propulsores sólidos. L y R cambian el centro del mapa.
+
+**Grupos de acciones.** Pulsa O y después △. Con L y R elige G1, G2 o G3.
+Pulsa X o toca cada acción para activarla y elige «Ejecutar grupo». Puedes
+combinar corte, orientación SAS, patas, paneles, registro y transmisión.
+El reloj se detiene mientras configuras un grupo.
+
+### Construye tu avión
+
+1. En el hangar pulsa △ y elige **Crear desde cero**. En modo fácil
+   coloca una cápsula Gorrión, selecciona **Ver Ala Vencejo** o entra en
+   **Tanques y alas**, y coloca el ala con X. Incluye tren fijo y un depósito
+   de 3,8 t. En campaña se investiga en Vuelo estable.
+2. Prueba el motor Yunque y un cono o un paracaídas en la punta. Elige un
+   astro en la ficha para comparar el empuje y el impulso específico con el vacío.
+   Puedes añadir cámaras Lince o cargas Azor. La vista del hangar es vertical.
+3. Pulsa **START · A pista**. En modo libre, antes de arrancar, pulsa
+   **O → Formar escuadrilla** si quieres dos escoltas de tu mismo diseño.
+   Usan una simulación simplificada con combustible propio y duran ese vuelo.
+   Se retiran al cambiar de configuración por etapas, al rebobinar o si se alejan demasiado.
+4. Con X enciende el motor. En el montaje anterior deja que acelere hasta
+   unos 150 m/s y tira suavemente del stick izquierdo. La velocidad necesaria
+   cambia con la carga. Corta el gas al tomar tierra para frenar.
 
 ### Hangar
 
@@ -280,14 +322,22 @@ automática, de superficie y orbital. El SAS controla la orientación.
   de 5 km y con visibilidad sobre Nimbo. Investiga Control Azor. En Arsenal, selecciona
   el frente o un objetivo opcional. ✕ fija el contacto de vuelo. Para contactos cercanos
   en la superficie de Talos, □ permite lanzar desde la base tras confirmar el coste.
+- En Arsenal pulsa **SELECT** o toca la pestaña para cambiar de sector.
+  Puedes seleccionar encargos de reconocimiento, ataque o abordaje sin
+  completar la historia de Nimbo. El visor estima hasta 180 s de caída libre.
+  Los impactos en terreno deformable dejan hasta 24 cráteres. Tres impactos
+  próximos en el mismo cráter muestran lava como efecto de ficción.
 - **Caravana Duna** recorre Talos y **Columna Ópalo** patrulla Nix. El mapa
   señala su recorrido previsto. La campaña recuerda qué patrullas se han
   neutralizado. Cada recompensa se cobra una vez.
 - **Telecontrol**. Tras disparar un Azor desde una nave, pulsa SELECT o toca
   el panel del contacto para ver la cámara del misil. El stick izquierdo o el
   dedo en la zona central desvían el vuelo. Suelta para recuperar la asistencia.
-  Con el stick derecho gira la cámara a los lados y cambia la distancia
-  arriba y abajo. Suéltalo para volver a la vista trasera.
+  En telecontrol usa **L y R** o **− y +** para cambiar entre 1×, 4×,
+  16×, 64× y 256×. Toca el aumento para volver a 1×. El stick derecho
+  mueve la cámara y al soltarlo se centra el contacto. Una flecha muestra
+  por dónde buscar el objetivo si se sale de la pantalla. Los cambios de
+  lente dejan intacto el acelerador de la nave.
   O o SELECT devuelven el control a tu nave. La carga de caída libre carece de
   telecontrol. En el silo el enlace se abre tras los primeros diez segundos
   simulados. El guiado del Azor es una asistencia simplificada del juego.
